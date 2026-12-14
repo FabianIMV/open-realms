@@ -246,6 +246,14 @@ impl RealmWorld {
                     self.hourglass_tool(events, true);
                 }
             }
+            RealmId::Reverie => {
+                // X: blink (dream layer / waking layer); Y: the memory door
+                if fire_pressed {
+                    self.blink_tool(events);
+                } else if spin_pressed {
+                    self.door_tool(events);
+                }
+            }
         }
     }
 
@@ -843,6 +851,10 @@ impl RealmWorld {
             RealmId::Temple => {
                 self.fx(fxk::RING, cx, fy, fxc::GOLD, 18);
                 self.fx(fxk::DUST, cx, fy, fxc::CREAM, 12);
+            }
+            RealmId::Reverie => {
+                self.fx(fxk::RING, cx, fy, fxc::PINK, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::SKY, 12);
             }
         }
 

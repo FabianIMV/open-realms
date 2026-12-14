@@ -23,7 +23,7 @@ pub const PENDULUM_LEN: f32 = 112.0;
 
 impl RealmWorld {
     pub(super) fn enemy_dormant(&self, idx: usize) -> bool {
-        self.enemies[idx].night_only && !self.is_night
+        (self.enemies[idx].night_only && !self.is_night) || self.reverie_faint(idx)
     }
 
     pub fn damage_enemy(
@@ -96,6 +96,10 @@ impl RealmWorld {
             }
             if kind == EnemyKind::Shadeling {
                 self.shades_lit += 1;
+            }
+            // R-25: critters of the dream layer
+            if matches!(kind, EnemyKind::DaydreamMoth | EnemyKind::Doorling) {
+                self.dream_critters += 1;
             }
             if self.realm == RealmId::Roots && kind != EnemyKind::Shade && self.frame % 3 == 0 {
                 self.player.seeds = (self.player.seeds + 1).min(self.player.max_seeds);
@@ -1147,6 +1151,11 @@ impl RealmWorld {
                     EnemyKind::SunScarab => self.sun_scarab_step(idx, dx, dy),
                     EnemyKind::DustMummy => self.dust_mummy_step(idx, dx, dy),
                     EnemyKind::GlyphHawk => self.glyph_hawk_step(idx, dx, dy),
+                    // R-25: Pastel Reverie
+                    EnemyKind::FloatieTelly => self.telly_step(events, idx, dx, dy),
+                    EnemyKind::PoolDucky => self.ducky_step(events, idx, dx, dy),
+                    EnemyKind::DaydreamMoth => self.moth_step(idx, dx, dy),
+                    EnemyKind::Doorling => self.doorling_step(events, idx, dx, dy),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1533,6 +1542,20 @@ impl RealmWorld {
                 return;
             }
             g.stun = (g.stun - 60).max(1);
+        } else if g.kind == GuardianKind::DreamingSet {
+            // R-25: a dream can't hurt it, and only a drop from the walkway
+            // of dreams above it does (`stun` = 1 only during that stomp)
+            if self.eyes_closed {
+                self.text(gx, gy - 14.0, "OPEN YOUR EYES OVER IT! (X)", fxc::PINK);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "DROP ON IT FROM THE DREAM ABOVE!", fxc::PINK);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = 0;
         }
         if end_freeze {
             self.time_freeze = self.time_freeze.min(24);
@@ -2197,6 +2220,9 @@ impl RealmWorld {
                 GuardianKind::EonSphinx => {
                     // R-24: moves in update_temple (prowls, pounces and crashes into its pit)
                 }
+                GuardianKind::DreamingSet => {
+                    // R-25: moves in update_reverie (drifts high and fires static)
+                }
                 GuardianKind::ArmoredBeetle => {
                     // Camina hacia ti, escarba y embiste de lado a lado; en la
                     // fase 2 también salta (temblor al caer). Sólo un gigante lo
@@ -2391,6 +2417,10 @@ impl RealmWorld {
             && p.y + p.h > g.y + 4.0
             && p.y < g.y + g.h
         {
+            // R-25: with your eyes closed the Dreaming Set is only a picture
+            if g.kind == GuardianKind::DreamingSet && self.eyes_closed {
+                return;
+            }
             // R-23: only a ghost can touch the Phantom Duke (then he is stomped)
             if g.kind == GuardianKind::PhantomDuke {
                 self.duke_contact(events);
@@ -2419,6 +2449,8 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::PhantomDuke && g.stun > 0)
                 || (g.kind == GuardianKind::EonSphinx && g.stun > 0);
             let whale = g.kind == GuardianKind::FoamWhale;
+            let dream_set = g.kind == GuardianKind::DreamingSet;
+            let set_fresh = g.hurt_timer == 0;
             let beetle = g.kind == GuardianKind::ArmoredBeetle;
             let charging = g.state == 2;
             let slamming = p.slamming;
@@ -2445,6 +2477,20 @@ impl RealmWorld {
             if stomp || self.player.slamming {
                 self.player.vy = -10.5;
                 self.player.slamming = false;
+                if dream_set {
+                    // R-25: a drop onto the Set; then it dashes away
+                    let fresh = set_fresh;
+                    if let Some(g) = self.guardian.as_mut() {
+                        if fresh {
+                            g.stun = 1;
+                            g.state = 1;
+                            g.state_timer = 0;
+                        }
+                    }
+                    if fresh {
+                        self.set_drops += 1;
+                    }
+                }
                 if whale {
                     // R-10: el pisotón en el lomo es lo único que le duele; te
                     // lanza de costado y vuelve a subir

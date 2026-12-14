@@ -28,6 +28,7 @@ mod globe;
 mod bamboo;
 mod manor;
 mod temple;
+mod reverie;
 
 use crate::types::*;
 
@@ -407,6 +408,17 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         ancient_trees: 0,
         critters_aged: 0,
         sphinx_falls: 0,
+        eyes_closed: false,
+        blink_cool: 0,
+        door_cool: 0,
+        blink_pending: Vec::new(),
+        door_c: -1,
+        door_r: -1,
+        set_dir: -1.0,
+        blinks: 0,
+        door_trips: 0,
+        dream_critters: 0,
+        set_drops: 0,
         home: Home::default(),
         star_kills: 0,
         golden_kills: 0,
@@ -1248,7 +1260,8 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         20 => globe::build(),
         21 => bamboo::build(),
         22 => manor::build(),
-        _ => temple::build(),
+        23 => temple::build(),
+        _ => reverie::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los

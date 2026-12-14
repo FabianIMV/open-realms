@@ -42,7 +42,7 @@ pub fn room_col(i: usize) -> i32 {
 
 /// The name of house `i` of a realm (shown in the hints)
 pub fn house_name(level: usize, i: usize) -> &'static str {
-    const NAMES: [&str; 24] = [
+    const NAMES: [&str; 25] = [
         "YOUR HOUSE",
         "INKWELL COTTAGE",
         "LODESTONE COTTAGE",
@@ -67,6 +67,7 @@ pub fn house_name(level: usize, i: usize) -> &'static str {
         "BAMBOO TEAHOUSE",
         "CARETAKER'S COTTAGE",
         "SANDSTONE COTTAGE",
+        "PINWHEEL COTTAGE",
     ];
     match (level, i) {
         (0, 1) => "GUEST COTTAGE",
@@ -79,7 +80,7 @@ pub fn house_name(level: usize, i: usize) -> &'static str {
 /// them): (wallpaper, floor), indexes into `WALLPAPERS` and `FLOORS`. The
 /// pattern book still offers only what is unlocked.
 pub fn starter_look(level: usize) -> (u8, u8) {
-    const LOOK: [(u8, u8); 24] = [
+    const LOOK: [(u8, u8); 25] = [
         (0, 0), // R-1 Root Village (unchanged)
         (0, 1), // R-2 ink: cream stripes, checker tiles
         (2, 1), // R-3 magnet: sky dots, checker tiles
@@ -104,6 +105,7 @@ pub fn starter_look(level: usize) -> (u8, u8) {
         (1, 2), // R-22 bamboo: meadow leaves, woven straw
         (3, 1), // R-23 manor: rose damask, checker tiles
         (5, 2), // R-24 temple: royal gold, woven straw
+        (2, 1), // R-25 reverie: sky dots, checker tiles
     ];
     LOOK.get(level).copied().unwrap_or((0, 0))
 }
@@ -582,8 +584,10 @@ impl RealmWorld {
             return;
         }
         // 3.33: not as a giant or tiny (R-12), upside down (R-13), in a
-        // bubble (R-10), in the mine cart (R-18) or as a ghost (R-23)
+        // bubble (R-10), in the mine cart (R-18), as a ghost (R-23) or with
+        // your eyes closed (R-25)
         let changed = self.size_state != 0
+            || self.eyes_closed
             || self.grav_inv
             || self.riding.is_some()
             || self.float_timer > 0

@@ -120,9 +120,14 @@ impl RealmWorld {
             tiles[r as usize * self.cols + c as usize] = tile::FOLD;
         }
         // R-24: fossils turn back into scarabs on load: their stone isn't saved
+        // R-25: the dream and waking layers are saved with your eyes open
         for t in tiles.iter_mut() {
             if *t == tile::FOSSIL {
                 *t = tile::AIR;
+            } else if *t == tile::DREAM_SOLID {
+                *t = tile::DREAM_FAINT;
+            } else if *t == tile::WAKE_FAINT {
+                *t = tile::WAKE_SOLID;
             }
         }
         // R-16: los bichos dormidos se despiertan al cargar: su nube no se guarda
@@ -362,6 +367,15 @@ impl RealmWorld {
                     "{},{},{},{},{}",
                     self.time_rewinds, self.time_ages, self.ancient_trees, self.critters_aged, self.sphinx_falls
                 ),
+            );
+        }
+        // R-25 (3.34): blinks, trips through the memory door, dream critters
+        // beaten and times the Dreaming Set was dropped on. Your eyes and the
+        // door aren't saved: you always load awake, with no door planted.
+        if self.realm == RealmId::Reverie {
+            kv(
+                "ensueno",
+                format!("{},{},{},{}", self.blinks, self.door_trips, self.dream_critters, self.set_drops),
             );
         }
         kv(
@@ -760,6 +774,15 @@ impl RealmWorld {
                 self.ancient_trees = f[2].max(0);
                 self.critters_aged = f[3].max(0);
                 self.sphinx_falls = f[4].max(0);
+            }
+        }
+        if let Some(v) = map.get("ensueno") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 4 {
+                self.blinks = f[0].max(0);
+                self.door_trips = f[1].max(0);
+                self.dream_critters = f[2].max(0);
+                self.set_drops = f[3].max(0);
             }
         }
         // Vetas (3.11): opcional, las partidas viejas no la tienen

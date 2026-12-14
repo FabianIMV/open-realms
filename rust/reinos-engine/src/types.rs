@@ -33,10 +33,11 @@ pub enum RealmId {
     Bamboo = 21,
     Manor = 22,
     Temple = 23,
+    Reverie = 24,
 }
 
-/// Number of realms (R-1 to R-24)
-pub const REALM_COUNT: usize = 24;
+/// Number of realms (R-1 to R-25)
+pub const REALM_COUNT: usize = 25;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -64,7 +65,8 @@ impl RealmId {
             20 => RealmId::Globe,
             21 => RealmId::Bamboo,
             22 => RealmId::Manor,
-            _ => RealmId::Temple,
+            23 => RealmId::Temple,
+            _ => RealmId::Reverie,
         }
     }
 
@@ -94,6 +96,7 @@ impl RealmId {
             RealmId::Bamboo => "bamboo",
             RealmId::Manor => "manor",
             RealmId::Temple => "temple",
+            RealmId::Reverie => "reverie",
         }
     }
 }
@@ -347,7 +350,19 @@ pub mod tile {
     pub const CROWN: u8 = 122;
     /// Fossil (R-24): a scarab aged into stone, solid for a while
     pub const FOSSIL: u8 = 123;
-    pub const COUNT: u8 = 124;
+    /// Checkerboard tiles (R-25): solid pastel floor
+    pub const CHECKER: u8 = 124;
+    /// Dream step (R-25) while your eyes are open: a faint outline you walk
+    /// through. Close your eyes (X) and it's solid
+    pub const DREAM_FAINT: u8 = 125;
+    /// Dream step (R-25) while your eyes are closed: solid
+    pub const DREAM_SOLID: u8 = 126;
+    /// Waking wall (R-25) while your eyes are open: solid. Close your eyes
+    /// (X) and it fades away
+    pub const WAKE_SOLID: u8 = 127;
+    /// Waking wall (R-25) while your eyes are closed: you walk through it
+    pub const WAKE_FAINT: u8 = 128;
+    pub const COUNT: u8 = 129;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -402,6 +417,8 @@ pub fn is_solid(t: u8) -> bool {
             | tile::SAPLING
             | tile::TRUNK
             | tile::CROWN
+            | tile::DREAM_FAINT
+            | tile::WAKE_FAINT
     )
 }
 
@@ -444,6 +461,7 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::TENT
             | tile::RAIL
             | tile::BUMPER
+            | tile::CHECKER
     )
 }
 
@@ -754,6 +772,19 @@ pub enum EnemyKind {
     /// Glyph hawk (R-24): circles high and dives at you. Rewind it (X) and
     /// it's a chick; age it (Y) and it's too old to fly
     GlyphHawk,
+    /// Floatie telly (R-25, waking): a little floating TV that drifts after
+    /// you and fires slow static sparks. With your eyes closed it's only a
+    /// faint picture that can't touch you
+    FloatieTelly,
+    /// Pool ducky (R-25, waking): a big rubber duck that waddles and hops at
+    /// you with a squeak. With your eyes closed it's a still toy
+    PoolDucky,
+    /// Daydream moth (R-25, dream): a pastel moth that only exists while your
+    /// eyes are closed; then it flutters after you
+    DaydreamMoth,
+    /// Doorling (R-25, dream): a little door on legs. With your eyes closed
+    /// it walks after you and swings open at you
+    Doorling,
 }
 
 impl EnemyKind {
@@ -782,6 +813,8 @@ impl EnemyKind {
                 | EnemyKind::SmokePuff
                 | EnemyKind::BelfryBat
                 | EnemyKind::GlyphHawk
+                | EnemyKind::FloatieTelly
+                | EnemyKind::DaydreamMoth
         )
     }
 
@@ -865,6 +898,10 @@ impl EnemyKind {
             EnemyKind::SunScarab => "sun_scarab",
             EnemyKind::DustMummy => "dust_mummy",
             EnemyKind::GlyphHawk => "glyph_hawk",
+            EnemyKind::FloatieTelly => "floatie_telly",
+            EnemyKind::PoolDucky => "pool_ducky",
+            EnemyKind::DaydreamMoth => "daydream_moth",
+            EnemyKind::Doorling => "doorling",
         }
     }
 
@@ -943,6 +980,10 @@ impl EnemyKind {
             EnemyKind::SunScarab => (26.0, 20.0, 1),
             EnemyKind::DustMummy => (22.0, 30.0, 2),
             EnemyKind::GlyphHawk => (30.0, 20.0, 1),
+            EnemyKind::FloatieTelly => (26.0, 24.0, 1),
+            EnemyKind::PoolDucky => (26.0, 24.0, 1),
+            EnemyKind::DaydreamMoth => (28.0, 20.0, 1),
+            EnemyKind::Doorling => (22.0, 32.0, 2),
         }
     }
 
@@ -1093,6 +1134,12 @@ pub enum GuardianKind {
     /// onto the plank bridge of its hall and age the bridge (Y): it crashes
     /// into the pit, stuck, and can be stomped
     EonSphinx,
+    /// The Dreaming Set (R-25): a giant pastel television that floats high
+    /// over its stage, out of reach, and fires static. Close your eyes (X) to
+    /// climb the dream stairs above it, then open them right over it: you
+    /// drop onto it and stomp it. With your eyes closed it can't be touched.
+    /// In its fury it drifts faster and fires three sparks at a time
+    DreamingSet,
 }
 
 impl GuardianKind {
@@ -1122,6 +1169,7 @@ impl GuardianKind {
             GuardianKind::JadeMantis => "jade_mantis",
             GuardianKind::PhantomDuke => "phantom_duke",
             GuardianKind::EonSphinx => "eon_sphinx",
+            GuardianKind::DreamingSet => "dreaming_set",
         }
     }
 }
@@ -1544,6 +1592,11 @@ pub enum DecorKind {
     /// Obelisk and sundial of the Temple of Ages (R-24)
     Obelisk,
     Sundial,
+    /// A door standing alone in a field, a giant flower and an empty swing
+    /// set of Pastel Reverie (R-25)
+    LoneDoor,
+    GiantFlower,
+    SwingSet,
 }
 
 impl DecorKind {
@@ -1614,6 +1667,9 @@ impl DecorKind {
             DecorKind::Candelabra => "candelabra",
             DecorKind::Obelisk => "obelisk",
             DecorKind::Sundial => "sundial",
+            DecorKind::LoneDoor => "lone_door",
+            DecorKind::GiantFlower => "giant_flower",
+            DecorKind::SwingSet => "swing_set",
         }
     }
 }
@@ -1680,6 +1736,9 @@ pub enum ProjectileKind {
     LeafBlade,
     /// Ghost flame of the Phantom Duke (R-23): drifts right through walls
     GhostFlame,
+    /// Static spark of the floatie tellies and the Dreaming Set (R-25):
+    /// drifts straight through anything
+    StaticSpark,
 }
 
 impl ProjectileKind {
@@ -1713,6 +1772,7 @@ impl ProjectileKind {
             ProjectileKind::Candy => "candy",
             ProjectileKind::LeafBlade => "leaf_blade",
             ProjectileKind::GhostFlame => "ghost_flame",
+            ProjectileKind::StaticSpark => "static_spark",
         }
     }
 }
@@ -2501,6 +2561,25 @@ pub struct RealmWorld {
     pub ancient_trees: i32,
     pub critters_aged: i32,
     pub sphinx_falls: i32,
+    /// R-25: your eyes are closed (the dream layer is solid and the waking
+    /// one faint), and the cooldowns of the blink (X) and the door (Y)
+    pub eyes_closed: bool,
+    pub blink_cool: i32,
+    pub door_cool: i32,
+    /// R-25: cells that turn solid as soon as you step out of them (not
+    /// saved)
+    pub blink_pending: Vec<usize>,
+    /// R-25: your memory door (column and foot row, -1 if none; not saved)
+    pub door_c: i32,
+    pub door_r: i32,
+    /// R-25: where the Dreaming Set drifts and faces (not saved)
+    pub set_dir: f32,
+    /// R-25: blinks, trips through your door, dream critters beaten and
+    /// times you dropped onto the Dreaming Set
+    pub blinks: i32,
+    pub door_trips: i32,
+    pub dream_critters: i32,
+    pub set_drops: i32,
     /// 3.32: the little houses you can walk into and decorate (R-1 has two,
     /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,
