@@ -40,7 +40,8 @@ impl RealmWorld {
             | RealmId::Globe
             | RealmId::Bamboo
             | RealmId::Manor
-            | RealmId::Temple => tile::BUILT,
+            | RealmId::Temple
+            | RealmId::Highlands => tile::BUILT,
             RealmId::Magnet => {
                 if self.player.polarity == 1 {
                     tile::MAGNET_BLUE
@@ -143,7 +144,8 @@ impl RealmWorld {
             | RealmId::Globe
             | RealmId::Bamboo
             | RealmId::Manor
-            | RealmId::Temple => fxc::ORANGE,
+            | RealmId::Temple
+            | RealmId::Highlands => fxc::ORANGE,
             RealmId::Magnet => {
                 if t == tile::MAGNET_RED {
                     fxc::RED
@@ -219,6 +221,9 @@ impl RealmWorld {
                 }
                 RealmId::Temple => {
                     "Cedar crate! Time can't touch it • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Highlands => {
+                    "Hay crate! The wind can't budge it • B (Dash) or ▼ in the air takes it back"
                 }
             };
             self.show_hint(tip, 300);

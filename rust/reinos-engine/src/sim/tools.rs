@@ -246,6 +246,14 @@ impl RealmWorld {
                     self.hourglass_tool(events, true);
                 }
             }
+            RealmId::Highlands => {
+                // X: opens or folds the glider; Y: turns the wind
+                if fire_pressed {
+                    self.glider_tool(events);
+                } else if spin_pressed {
+                    self.wind_tool(events);
+                }
+            }
         }
     }
 
@@ -843,6 +851,10 @@ impl RealmWorld {
             RealmId::Temple => {
                 self.fx(fxk::RING, cx, fy, fxc::GOLD, 18);
                 self.fx(fxk::DUST, cx, fy, fxc::CREAM, 12);
+            }
+            RealmId::Highlands => {
+                self.fx(fxk::RING, cx, fy, fxc::SKY, 18);
+                self.fx(fxk::DUST, cx, fy, fxc::GREEN, 12);
             }
         }
 

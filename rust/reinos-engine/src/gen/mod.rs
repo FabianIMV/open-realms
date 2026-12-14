@@ -28,6 +28,7 @@ mod globe;
 mod bamboo;
 mod manor;
 mod temple;
+mod highlands;
 
 use crate::types::*;
 
@@ -407,6 +408,18 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         ancient_trees: 0,
         critters_aged: 0,
         sphinx_falls: 0,
+        wind: 0,
+        wind_cool: 0,
+        glider: false,
+        on_updraft: false,
+        sail_spans: Vec::new(),
+        sail_creak: 0,
+        kite_dir: -1.0,
+        wind_turns: 0,
+        glider_opens: 0,
+        updraft_rides: 0,
+        ram_stops: 0,
+        kite_drops: 0,
         star_kills: 0,
         golden_kills: 0,
         drill_breaks: 0,
@@ -1247,7 +1260,8 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         20 => globe::build(),
         21 => bamboo::build(),
         22 => manor::build(),
-        _ => temple::build(),
+        23 => temple::build(),
+        _ => highlands::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los

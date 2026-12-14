@@ -1147,6 +1147,10 @@ impl RealmWorld {
                     EnemyKind::SunScarab => self.sun_scarab_step(idx, dx, dy),
                     EnemyKind::DustMummy => self.dust_mummy_step(idx, dx, dy),
                     EnemyKind::GlyphHawk => self.glyph_hawk_step(idx, dx, dy),
+                    // R-25: the Windmill Highlands
+                    EnemyKind::Tumbleweed => self.tumbleweed_step(idx, dx, dy),
+                    EnemyKind::Kestrel => self.kestrel_step(events, idx, dx, dy),
+                    EnemyKind::WoollyRam => self.woolly_ram_step(events, idx, dx, dy),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1276,6 +1280,10 @@ impl RealmWorld {
                 }
                 // R-24: young critters are harmless and fossils are stone
                 if self.temple_contact(idx) {
+                    continue;
+                }
+                // R-25: a ram dizzy from a headwind is harmless
+                if self.highlands_contact(idx) {
                     continue;
                 }
                 let e = &self.enemies[idx];
@@ -1529,6 +1537,13 @@ impl RealmWorld {
         } else if g.kind == GuardianKind::EonSphinx {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "AGE THE BRIDGE UNDER IT! (Y)", fxc::GOLD);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = (g.stun - 60).max(1);
+        } else if g.kind == GuardianKind::TempestKite {
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "CALM THE WIND (Y) TO GROUND IT!", fxc::SKY);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
@@ -2197,6 +2212,9 @@ impl RealmWorld {
                 GuardianKind::EonSphinx => {
                     // R-24: moves in update_temple (prowls, pounces and crashes into its pit)
                 }
+                GuardianKind::TempestKite => {
+                    // R-25: moves in update_highlands (flies on the wind, swoops and falls when it's calm)
+                }
                 GuardianKind::ArmoredBeetle => {
                     // Camina hacia ti, escarba y embiste de lado a lado; en la
                     // fase 2 también salta (temblor al caer). Sólo un gigante lo
@@ -2417,7 +2435,8 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::GingerbreadGolem && g.stun > 0)
                 || (g.kind == GuardianKind::JadeMantis && g.stun > 0)
                 || (g.kind == GuardianKind::PhantomDuke && g.stun > 0)
-                || (g.kind == GuardianKind::EonSphinx && g.stun > 0);
+                || (g.kind == GuardianKind::EonSphinx && g.stun > 0)
+                || (g.kind == GuardianKind::TempestKite && g.stun > 0);
             let whale = g.kind == GuardianKind::FoamWhale;
             let beetle = g.kind == GuardianKind::ArmoredBeetle;
             let charging = g.state == 2;

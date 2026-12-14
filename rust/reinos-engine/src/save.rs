@@ -364,6 +364,18 @@ impl RealmWorld {
                 ),
             );
         }
+        // R-25 (3.32): the wind, times it was turned, glider opens, updrafts
+        // ridden, rams stopped by a headwind and times the Kite was grounded.
+        // The sail-bridges follow the wind when the game loads.
+        if self.realm == RealmId::Highlands {
+            kv(
+                "altos",
+                format!(
+                    "{},{},{},{},{},{}",
+                    self.wind, self.wind_turns, self.glider_opens, self.updraft_rides, self.ram_stops, self.kite_drops
+                ),
+            );
+        }
         kv(
             "vetas",
             format!(
@@ -747,6 +759,21 @@ impl RealmWorld {
                 self.critters_aged = f[3].max(0);
                 self.sphinx_falls = f[4].max(0);
             }
+        }
+        // Windmill Highlands (3.32): optional, older saves don't have it
+        if let Some(v) = map.get("altos") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 6 {
+                self.wind = f[0].clamp(-1, 1);
+                self.wind_turns = f[1].max(0);
+                self.glider_opens = f[2].max(0);
+                self.updraft_rides = f[3].max(0);
+                self.ram_stops = f[4].max(0);
+                self.kite_drops = f[5].max(0);
+            }
+        }
+        if self.realm == RealmId::Highlands {
+            self.set_sails_now();
         }
         // Vetas (3.11): opcional, las partidas viejas no la tienen
         if let Some(v) = map.get("vetas") {

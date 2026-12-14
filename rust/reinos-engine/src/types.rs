@@ -33,10 +33,11 @@ pub enum RealmId {
     Bamboo = 21,
     Manor = 22,
     Temple = 23,
+    Highlands = 24,
 }
 
-/// Number of realms (R-1 to R-24)
-pub const REALM_COUNT: usize = 24;
+/// Number of realms (R-1 to R-25)
+pub const REALM_COUNT: usize = 25;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -64,7 +65,8 @@ impl RealmId {
             20 => RealmId::Globe,
             21 => RealmId::Bamboo,
             22 => RealmId::Manor,
-            _ => RealmId::Temple,
+            23 => RealmId::Temple,
+            _ => RealmId::Highlands,
         }
     }
 
@@ -94,6 +96,7 @@ impl RealmId {
             RealmId::Bamboo => "bamboo",
             RealmId::Manor => "manor",
             RealmId::Temple => "temple",
+            RealmId::Highlands => "highlands",
         }
     }
 }
@@ -347,7 +350,21 @@ pub mod tile {
     pub const CROWN: u8 = 122;
     /// Fossil (R-24): a scarab aged into stone, solid for a while
     pub const FOSSIL: u8 = 123;
-    pub const COUNT: u8 = 124;
+    /// Sail-bridge of the west wind, lowered (R-25): its windmill lays it
+    /// down while the wind blows west. You stand on it and jump through it
+    /// from below
+    pub const SAIL_WEST: u8 = 124;
+    /// Sail-bridge of the west wind, raised (R-25): just air
+    pub const SAIL_WEST_UP: u8 = 125;
+    /// Sail-bridge of the east wind, lowered (R-25): down while the wind
+    /// blows east
+    pub const SAIL_EAST: u8 = 126;
+    /// Sail-bridge of the east wind, raised (R-25): just air
+    pub const SAIL_EAST_UP: u8 = 127;
+    /// Updraft vent (R-25): a solid grate. While your pinwheel glider is open
+    /// above it, its warm air lifts you
+    pub const UPDRAFT: u8 = 128;
+    pub const COUNT: u8 = 129;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -402,6 +419,10 @@ pub fn is_solid(t: u8) -> bool {
             | tile::SAPLING
             | tile::TRUNK
             | tile::CROWN
+            | tile::SAIL_WEST
+            | tile::SAIL_WEST_UP
+            | tile::SAIL_EAST
+            | tile::SAIL_EAST_UP
     )
 }
 
@@ -473,6 +494,8 @@ pub fn is_one_way(t: u8, is_night: bool) -> bool {
         || t == tile::BRIDGE
         || t == tile::PLANKS
         || t == tile::CROWN
+        || t == tile::SAIL_WEST
+        || t == tile::SAIL_EAST
         || (t == tile::NIGHT_PLAT && is_night)
 }
 
@@ -754,6 +777,16 @@ pub enum EnemyKind {
     /// Glyph hawk (R-24): circles high and dives at you. Rewind it (X) and
     /// it's a chick; age it (Y) and it's too old to fly
     GlyphHawk,
+    /// Tumbleweed (R-25): a ball of dry brush the wind rolls along (and off
+    /// ledges). In calm air it just wobbles toward you
+    Tumbleweed,
+    /// Kestrel (R-25): hovers into the wind over the hills and dives at you
+    /// when you pass below
+    Kestrel,
+    /// Woolly ram (R-25): charges at you head down. A headwind stops it in
+    /// its tracks and leaves it dizzy (harmless for a while); a tailwind
+    /// makes it faster
+    WoollyRam,
 }
 
 impl EnemyKind {
@@ -782,6 +815,7 @@ impl EnemyKind {
                 | EnemyKind::SmokePuff
                 | EnemyKind::BelfryBat
                 | EnemyKind::GlyphHawk
+                | EnemyKind::Kestrel
         )
     }
 
@@ -865,6 +899,9 @@ impl EnemyKind {
             EnemyKind::SunScarab => "sun_scarab",
             EnemyKind::DustMummy => "dust_mummy",
             EnemyKind::GlyphHawk => "glyph_hawk",
+            EnemyKind::Tumbleweed => "tumbleweed",
+            EnemyKind::Kestrel => "kestrel",
+            EnemyKind::WoollyRam => "woolly_ram",
         }
     }
 
@@ -943,6 +980,9 @@ impl EnemyKind {
             EnemyKind::SunScarab => (26.0, 20.0, 1),
             EnemyKind::DustMummy => (22.0, 30.0, 2),
             EnemyKind::GlyphHawk => (30.0, 20.0, 1),
+            EnemyKind::Tumbleweed => (24.0, 24.0, 1),
+            EnemyKind::Kestrel => (28.0, 20.0, 1),
+            EnemyKind::WoollyRam => (30.0, 26.0, 2),
         }
     }
 
@@ -1093,6 +1133,10 @@ pub enum GuardianKind {
     /// onto the plank bridge of its hall and age the bridge (Y): it crashes
     /// into the pit, stuck, and can be stomped
     EonSphinx,
+    /// Tempest Kite (R-25): a giant living kite that only flies while the
+    /// wind blows. Calm the wind (Y) and it flutters down to the grass, where
+    /// it can be stomped; when it takes off again it whips the wind back up
+    TempestKite,
 }
 
 impl GuardianKind {
@@ -1122,6 +1166,7 @@ impl GuardianKind {
             GuardianKind::JadeMantis => "jade_mantis",
             GuardianKind::PhantomDuke => "phantom_duke",
             GuardianKind::EonSphinx => "eon_sphinx",
+            GuardianKind::TempestKite => "tempest_kite",
         }
     }
 }
@@ -1544,6 +1589,9 @@ pub enum DecorKind {
     /// Obelisk and sundial of the Temple of Ages (R-24)
     Obelisk,
     Sundial,
+    /// Windmill and hay bale of the Windmill Highlands (R-25)
+    Windmill,
+    HayBale,
 }
 
 impl DecorKind {
@@ -1614,6 +1662,8 @@ impl DecorKind {
             DecorKind::Candelabra => "candelabra",
             DecorKind::Obelisk => "obelisk",
             DecorKind::Sundial => "sundial",
+            DecorKind::Windmill => "windmill",
+            DecorKind::HayBale => "hay_bale",
         }
     }
 }
@@ -2455,6 +2505,27 @@ pub struct RealmWorld {
     pub ancient_trees: i32,
     pub critters_aged: i32,
     pub sphinx_falls: i32,
+    /// R-25: the wind (-1 blows west, 0 calm, 1 blows east) and the cooldown
+    /// of turning it (Y)
+    pub wind: i32,
+    pub wind_cool: i32,
+    /// R-25: the pinwheel glider is open (X), and you are riding an updraft
+    /// right now (not saved)
+    pub glider: bool,
+    pub on_updraft: bool,
+    /// R-25: sail-bridge spans [first col, last col, row, wind side] (rebuilt
+    /// from the tiles; not saved) and the frames they still creak
+    pub sail_spans: Vec<[i32; 4]>,
+    pub sail_creak: i32,
+    /// R-25: the Tempest Kite faces this way (not saved)
+    pub kite_dir: f32,
+    /// R-25: times you turned the wind, opened the glider, rode an updraft,
+    /// stopped a ram with a headwind and grounded the Kite
+    pub wind_turns: i32,
+    pub glider_opens: i32,
+    pub updraft_rides: i32,
+    pub ram_stops: i32,
+    pub kite_drops: i32,
     /// Enemigos arrollados con la Estrella Prisma
     pub star_kills: i32,
     /// Enemigos dorados derrotados

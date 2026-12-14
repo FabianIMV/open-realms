@@ -747,6 +747,13 @@ impl RealmWorld {
             j.kint("ageCool", self.age_cool as i64);
             j.kint("sphinxDir", if self.sphinx_dir < 0.0 { -1 } else { 1 });
         }
+        if self.realm == RealmId::Highlands {
+            j.kint("wind", self.wind as i64);
+            j.kint("windCool", self.wind_cool as i64);
+            j.kb("glider", self.glider);
+            j.kb("onUpdraft", self.on_updraft);
+            j.kint("kiteDir", if self.kite_dir < 0.0 { -1 } else { 1 });
+        }
         if self.realm == RealmId::Lantern {
             // [id, x, y, apoyo] de los faroles encendidos
             j.key("faroles");
@@ -870,6 +877,11 @@ impl RealmWorld {
         j.kint("ancientTrees", self.ancient_trees as i64);
         j.kint("crittersAged", self.critters_aged as i64);
         j.kint("sphinxFalls", self.sphinx_falls as i64);
+        j.kint("windTurns", self.wind_turns as i64);
+        j.kint("gliderOpens", self.glider_opens as i64);
+        j.kint("updraftRides", self.updraft_rides as i64);
+        j.kint("ramStops", self.ram_stops as i64);
+        j.kint("kiteDrops", self.kite_drops as i64);
         j.kint("veinsBroken", self.veins_broken as i64);
         j.kint("gemsBroken", self.gems_broken as i64);
         j.kint("starKills", self.star_kills as i64);

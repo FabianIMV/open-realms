@@ -28,6 +28,7 @@ pub(crate) mod globe;
 pub(crate) mod bamboo;
 pub(crate) mod manor;
 pub(crate) mod temple;
+pub(crate) mod highlands;
 mod fishing;
 mod interact;
 mod storm;
@@ -225,6 +226,13 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "caves"
             } else {
                 "temple"
+            }
+        }
+        RealmId::Highlands => {
+            if pr > 80 {
+                "caves"
+            } else {
+                "highlands"
             }
         }
     }
@@ -659,6 +667,7 @@ impl RealmWorld {
         self.update_bamboo(&mut events);
         self.update_manor(&mut events);
         self.update_temple(&mut events);
+        self.update_highlands(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
         self.update_symphony(&mut events);
@@ -908,6 +917,10 @@ impl RealmWorld {
                 let drift = if on_ice { globe::DRIFT_ICE } else { globe::DRIFT };
                 target_vx += self.tilt as f32 * drift;
             }
+            // R-25: with the glider open the wind carries you
+            if let Some(v) = self.glide_target_vx(dir_x) {
+                target_vx = v;
+            }
             let p = &mut self.player;
             if (p.vx - target_vx).abs() <= accel {
                 p.vx = target_vx;
@@ -962,6 +975,8 @@ impl RealmWorld {
                 let p = &mut self.player;
                 p.gliding = false;
                 p.vy = (p.vy - GRAVITY).max(-MAX_FALL);
+            } else if self.highlands_float() {
+                // R-25: the pinwheel glider (and the warm air of the vents)
             } else if self.manor_float(input) {
                 // R-23: a ghost floats down and a possessed bat flies
             } else {
