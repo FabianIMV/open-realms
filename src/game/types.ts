@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'highlands';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -50,6 +50,7 @@ export type BgmTrackId =
   | 'bamboo'
   | 'manor'
   | 'temple'
+  | 'highlands'
   | 'power'
   | 'boss';
 
@@ -83,6 +84,7 @@ export const ALL_BGM: BgmTrackId[] = [
   'bamboo',
   'manor',
   'temple',
+  'highlands',
   'power',
   'boss',
 ];
@@ -253,6 +255,19 @@ export const ALL_SFX = [
   'sphinx_land',
   'sphinx_crash',
   'sphinx_sand',
+  'wind_turn',
+  'wind_calm',
+  'glider_open',
+  'glider_close',
+  'sail_creak',
+  'bridge_down',
+  'ram_charge',
+  'ram_dizzy',
+  'kestrel_dive',
+  'kite_whip',
+  'kite_swoop',
+  'kite_fall',
+  'kite_crash',
   'grow',
   'gargoyle',
   'gate_close',
@@ -547,8 +562,18 @@ export const T = {
   CROWN: 122,
   /** Fossil (R-24): an aged scarab, solid stone for a while */
   FOSSIL: 123,
+  /** Sail-bridge of the west wind (R-25): one-way, down while the wind blows west */
+  SAIL_WEST: 124,
+  /** Folded sail of the west wind (R-25): just air */
+  SAIL_WEST_UP: 125,
+  /** Sail-bridge of the east wind (R-25): one-way, down while the wind blows east */
+  SAIL_EAST: 126,
+  /** Folded sail of the east wind (R-25): just air */
+  SAIL_EAST_UP: 127,
+  /** Updraft vent (R-25): a solid grate; its warm air lifts an open glider */
+  UPDRAFT: 128,
 } as const;
-export const TILE_COUNT = 124;
+export const TILE_COUNT = 129;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -600,7 +625,11 @@ export function isSolidTile(t: number): boolean {
     t === T.ROTTEN ||
     t === T.SAPLING ||
     t === T.TRUNK ||
-    t === T.CROWN
+    t === T.CROWN ||
+    t === T.SAIL_WEST ||
+    t === T.SAIL_WEST_UP ||
+    t === T.SAIL_EAST ||
+    t === T.SAIL_EAST_UP
   );
 }
 
@@ -705,9 +734,12 @@ export type EnemyKind =
   | 'sun_scarab'
   | 'dust_mummy'
   | 'glyph_hawk'
+  | 'tumbleweed'
+  | 'kestrel'
+  | 'woolly_ram'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'tempest_kite';
 
 export type PickupKind =
   | 'orb'
@@ -797,7 +829,9 @@ export type DecorKind =
   | 'gravestone'
   | 'candelabra'
   | 'obelisk'
-  | 'sundial';
+  | 'sundial'
+  | 'windmill'
+  | 'hay_bale';
 
 export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame';
 
@@ -1380,6 +1414,21 @@ export interface RealmView {
   ancientTrees: number;
   crittersAged: number;
   sphinxFalls: number;
+  /** R-25: the wind (-1 blows west, 0 calm, 1 blows east), the cooldown of
+   * turning it (Y), the pinwheel glider (X), whether you ride an updraft and
+   * where the Tempest Kite faces */
+  wind: number;
+  windCool: number;
+  glider: boolean;
+  onUpdraft: boolean;
+  kiteDir: number;
+  /** R-25: times the wind was turned, glider opens, updrafts ridden, rams
+   * stopped by a headwind and times the Kite was grounded */
+  windTurns: number;
+  gliderOpens: number;
+  updraftRides: number;
+  ramStops: number;
+  kiteDrops: number;
   /** 3.11: vetas y vetas de gemas rotas en este reino */
   veinsBroken: number;
   gemsBroken: number;
@@ -1654,6 +1703,16 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'AGE',
     accent: '#fbbf24',
   },
+  {
+    id: 'highlands',
+    code: 'R-25',
+    name: 'WINDMILL HIGHLANDS',
+    tagline: 'Turn the wind to lower the sail-bridges of the windmills, and open your pinwheel glider to ride it over the hills and up the warm air of the vents',
+    guardianName: 'TEMPEST KITE',
+    toolX: 'GLIDER',
+    toolY: 'WIND',
+    accent: '#7dd3fc',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -1742,6 +1801,9 @@ export interface PlayerStats {
   /** 3.31: things rewound and aged in R-24 */
   rewinds: number;
   ages: number;
+  /** 3.32: times you turned the wind and updrafts ridden in R-25 */
+  winds: number;
+  updrafts: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

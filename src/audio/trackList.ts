@@ -42,6 +42,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   { id: 'bamboo', name: 'Mist on the Terraces', desc: 'R-22: a pentatonic flute over a plucked koto, climbing step by step like bamboo toward the summit', icon: '🎋' },
   { id: 'manor', name: 'Midnight Waltz', desc: 'R-23: a creaky harpsichord waltz with a wavering theremin, for the ghosts that still dance in the ballroom', icon: '👻' },
   { id: 'temple', name: 'Sands of the Ages', desc: 'R-24: a reedy lead winds over an old desert scale, with a plucked lute and a hand drum', icon: '⏳' },
+  { id: 'highlands', name: 'Over the Windmill Hills', desc: 'R-25: a whistling tin flute and a bouncy accordion in a breezy jig, with the sails of the windmills turning in the bass', icon: '🌾' },
   { id: 'power', name: 'Prism Rush', desc: 'Invincible with the Prism Star!', icon: '🌈' },
   { id: 'boss', name: 'Guardian', desc: 'The battle against the bosses', icon: '🔥' },
 ];

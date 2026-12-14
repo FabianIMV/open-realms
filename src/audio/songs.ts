@@ -1119,6 +1119,44 @@ function templeSong(): Song {
   };
 }
 
+/**
+ * R-25 Windmill Highlands: "Over the Windmill Hills", a jig in D major (6/8)
+ * at 140 bpm. A whistling tin flute skips over a bouncy accordion that
+ * pumps the chords, the bass turns like the sails of a windmill and a
+ * bodhran keeps the lilt.
+ */
+function highlandsSong(): Song {
+  const W = 12;
+  const ch = ['D', 'G', 'D', 'A', 'D', 'G', 'A', 'D', 'Bm', 'G', 'D', 'A', 'G', 'D', 'A', 'D'];
+  const lead = barsOf(
+    W,
+    'A4 . D5 . F#5 . A5 . F#5 . D5 .',
+    'B4 . D5 . G5 . B5 . A5 . G5 .',
+    'F#5 . A5 . D6 . A5 . F#5 . D5 .',
+    'E5 . . . C#5 . E5 . A5 . . .',
+    'A4 . D5 . F#5 . A5 . B5 . A5 .',
+    'G5 . B5 . D6 . B5 . G5 . B4 .',
+    'A5 . G5 . F#5 . E5 . C#5 . E5 .',
+    'D5 . . . . . - . . . . .',
+    'F#5 . B5 . D6 . F#6 . D6 . B5 .',
+    'G5 . B5 . D6 . G6 . D6 . B5 .',
+    'A5 . F#5 . D5 . F#5 . A5 . D6 .',
+    'C#6 . . . A5 . E5 . . . A5 .',
+    'B5 . A5 . G5 . D5 . G5 . B5 .',
+    'A5 . F#5 . D5 . F#5 . A5 . F#5 .',
+    'E5 . G5 . A5 . C#6 . B5 . A5 .',
+    'D6 . . . A5 . D5 . . . - .'
+  );
+  return {
+    bpm: 140,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_BRIGHT, gain: 0.15, vibrato: 0.4, vibratoRate: 6, slide: 0.3 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.07, duty: 0.25 }, steps: arp(ch, '0 . 1 2 . 1 0 . 1 2 . 1', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . . . . . 5 . . . . .', 2, W) },
+    drums: { steps: drumLoop('K . . H . . K . . H . .', 16, 'K . . H . . K . S . S S'), gain: 0.05 },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // ESTRELLA PRISMA — "Carrera Prisma" (la menor, 168 bpm: diez segundos a toda
 // velocidad; el arpegio sube como un arcoíris y el bajo salta de octava)
@@ -1175,6 +1213,7 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   bamboo: bambooSong,
   manor: manorSong,
   temple: templeSong,
+  highlands: highlandsSong,
   power: powerSong,
   boss: bossSong,
 };

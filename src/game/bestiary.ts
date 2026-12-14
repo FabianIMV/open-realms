@@ -111,6 +111,9 @@ export const BEASTS: BeastInfo[] = [
   { kind: 'sun_scarab', name: 'Sun Scarab', realms: [23], tip: 'It rolls at you when you get close. Rewind it (X) and it turns back into a harmless egg; age it (Y) and it hardens into a fossil you can stand on for a while.' },
   { kind: 'dust_mummy', name: 'Dust Mummy', realms: [23], tip: 'It shuffles along the halls and lunges when it sees you. Rewind it (X) into a little mummy that runs away, or age it (Y) and it crumbles into dust.' },
   { kind: 'glyph_hawk', name: 'Glyph Hawk', realms: [23], tip: 'It circles above the courts and dives at you. Rewind it (X) into a chick, or age it (Y) until it is too old to fly. Age it once more and it turns to dust.' },
+  { kind: 'tumbleweed', name: 'Tumbleweed', realms: [24], tip: 'A ball of dry brush that goes wherever the wind goes, even off a cliff. In calm air it only wobbles toward you. Turn the wind (Y) to roll it away, or stomp it.' },
+  { kind: 'kestrel', name: 'Kestrel', realms: [24], tip: 'It hovers into the wind high above the hills and dives at you when you pass below. It drifts downwind, so turn the wind (Y) to move it out of your way.' },
+  { kind: 'woolly_ram', name: 'Woolly Ram', realms: [24], tip: 'It lowers its head and charges. Blow the wind in its face (Y) and the headwind stops it dead: dizzy, it cannot hurt you. A tailwind only makes it faster!' },
 ];
 
 export const GUARDIANS: GuardianInfo[] = [
@@ -138,6 +141,7 @@ export const GUARDIANS: GuardianInfo[] = [
   { kind: 'jade_mantis', name: 'JADE MANTIS', realm: 21, sprite: 'b_mantis0', tip: 'Its jade armour shrugs off stomps, and its scythes fell any bamboo in its way. Lure it over a shoot and water it (X): it flips on its back. Then stomp its belly!' },
   { kind: 'phantom_duke', name: 'PHANTOM DUKE', realm: 22, sprite: 'b_duke0', tip: 'Your blows pass right through him, and he hides inside the haunted pillars of his ballroom. Turn into a ghost (X) and touch him: spooked, he falls to the floor. Back in your body, stomp him!' },
   { kind: 'eon_sphinx', name: 'EON SPHINX', realm: 23, sprite: 'b_sphinx0', tip: 'Time cannot touch it, but it can touch the floor. Wait for it to prowl over the plank bridge, age the planks (Y) and it crashes into the pit. Stomp it while it is stuck, then rewind the bridge (X) to mend it.' },
+  { kind: 'tempest_kite', name: 'TEMPEST KITE', realm: 24, sprite: 'b_kite0', tip: 'A giant living kite that only flies while the wind blows, swooping down at you. Calm the wind (Y) and it flutters down to the grass: stomp it before it whips the wind up and takes off again!' },
 ];
 
 const BY_KIND = new Map<string, BeastInfo>(BEASTS.map((b) => [b.kind, b]));

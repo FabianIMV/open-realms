@@ -97,6 +97,10 @@ const plan: Array<{
   cells?: Array<[number, number, number]>;
   /** 3.31 (R-24): during `until`, rot the plank bridge while the Sphinx prowls over it */
   rotUnder?: boolean;
+  /** 3.32 (R-25): the wind after placing the player (pe_debug 19: 0 west, 1 calm, 2 east) */
+  wind?: number;
+  /** 3.32 (R-25): during `until`, calm the wind once the Kite is up in the air */
+  calmKite?: boolean;
   /** 3.18: entrada para cada fotograma de `until` */
   auto?: (w: RealmView) => Partial<InputState>;
 }> = [
@@ -315,6 +319,12 @@ const plan: Array<{
   { realm: 23, name: 'frame_temple_archive', frames: 40, pos: [197, 74], cells: [[190, 66, 1], [191, 73, 1]] },
   { realm: 23, name: 'frame_temple_boss', frames: 100, boss: true, pos: [246, 66] },
   { realm: 23, name: 'frame_temple_crash', frames: 30, boss: true, pos: [233, 66], rotUnder: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
+  { realm: 24, name: 'frame_highlands_village', frames: 60, input: { right: true } },
+  { realm: 24, name: 'frame_highlands_bridge', frames: 30, pos: [64, 66], wind: 2, input: { right: true } },
+  { realm: 24, name: 'frame_highlands_updraft', frames: 1, pos: [44, 74], actions: [[{ fire: true }, 1], [{}, 70]] },
+  { realm: 24, name: 'frame_highlands_mills', frames: 20, pos: [92, 66], wind: 0 },
+  { realm: 24, name: 'frame_highlands_boss', frames: 100, boss: true, pos: [250, 66] },
+  { realm: 24, name: 'frame_highlands_grounded', frames: 20, boss: true, pos: [252, 66], calmKite: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 22, name: 'frame_manor_spook', frames: 30, boss: true, pos: [245, 72], form: 1, chaseDuke: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 19, name: 'frame_seasons_slip', frames: 12, boss: true, season: 3, pos: [270, 70], until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 17, name: 'frame_railway_village', frames: 60, input: { right: true } },
@@ -427,6 +437,7 @@ for (const p of plan) {
     Engine.pe_debug(s.handle, 17, 2);
   }
   if (p.tilt != null) Engine.pe_debug(s.handle, 15, p.tilt);
+  if (p.wind != null) Engine.pe_debug(s.handle, 19, p.wind);
   for (const c of p.grow ?? []) Engine.pe_debug(s.handle, 16, c);
   for (const [c, r, older] of p.cells ?? []) Engine.pe_debug(s.handle, 18, (c << 16) | (r << 1) | older);
   if (p.cells) stepRealmSession(s, blank(), VW, VH);
@@ -457,6 +468,7 @@ for (const p of plan) {
       const gx = (g.x + g.w / 2) / 32;
       if (gx > 238.6 && gx < 243.4) Engine.pe_debug(s.handle, 18, (240 << 16) | (66 << 1) | 1);
     }
+    if (p.calmKite && g && f > 90 && (g.state === 0 || g.state === 2) && s.world.wind !== 0) Engine.pe_debug(s.handle, 19, 1);
     if (p.growUnder && g && g.state === 0 && f > 30) {
       const c = p.growUnder.find((col) => (col + 0.5) * 32 > g.x + 8 && (col + 0.5) * 32 < g.x + g.w - 8);
       if (c !== undefined) Engine.pe_debug(s.handle, 16, c);

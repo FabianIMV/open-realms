@@ -115,6 +115,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'milenios', title: 'Ancient History', desc: 'Age 40 things or critters with the hourglass' },
   { id: 'milenario', title: 'Old Growth', desc: 'Grow 10 ancient trees in the Temple of Ages' },
   { id: 'esfinge', title: 'Riddle Solved', desc: 'Defeat the Eon Sphinx' },
+  { id: 'veleta', title: 'Weathervane', desc: 'Turn the wind 40 times' },
+  { id: 'termica', title: 'Thermal Rider', desc: 'Ride 25 updrafts with the pinwheel glider' },
+  { id: 'contraviento', title: 'Headwind', desc: 'Stop 10 charging rams with a headwind in the Windmill Highlands' },
+  { id: 'volantin', title: 'Cut the String', desc: 'Defeat the Tempest Kite' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -197,6 +201,8 @@ interface Snapshot {
   possessions: number;
   rewinds: number;
   ages: number;
+  winds: number;
+  updrafts: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -276,6 +282,8 @@ function snap(w: RealmView): Snapshot {
     possessions: w.possessions ?? 0,
     rewinds: w.timeRewinds ?? 0,
     ages: w.timeAges ?? 0,
+    winds: w.windTurns ?? 0,
+    updrafts: w.updraftRides ?? 0,
   };
 }
 
@@ -373,6 +381,8 @@ export class AchievementTracker {
     add('possessions', now.possessions - b.possessions);
     add('rewinds', now.rewinds - b.rewinds);
     add('ages', now.ages - b.ages);
+    add('winds', now.winds - b.winds);
+    add('updrafts', now.updrafts - b.updrafts);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -504,6 +514,10 @@ export class AchievementTracker {
       milenios: stats.ages >= 40,
       milenario: w.realm === 'temple' && w.ancientTrees >= 10,
       esfinge: w.realm === 'temple' && w.guardian?.defeated === true,
+      veleta: stats.winds >= 40,
+      termica: stats.updrafts >= 25,
+      contraviento: w.realm === 'highlands' && w.ramStops >= 10,
+      volantin: w.realm === 'highlands' && w.guardian?.defeated === true,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,
