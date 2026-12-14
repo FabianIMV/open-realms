@@ -34,10 +34,11 @@ pub enum RealmId {
     Manor = 22,
     Temple = 23,
     Reverie = 24,
+    Halls = 25,
 }
 
-/// Number of realms (R-1 to R-25)
-pub const REALM_COUNT: usize = 25;
+/// Number of realms (R-1 to R-26)
+pub const REALM_COUNT: usize = 26;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -66,7 +67,8 @@ impl RealmId {
             21 => RealmId::Bamboo,
             22 => RealmId::Manor,
             23 => RealmId::Temple,
-            _ => RealmId::Reverie,
+            24 => RealmId::Reverie,
+            _ => RealmId::Halls,
         }
     }
 
@@ -97,6 +99,7 @@ impl RealmId {
             RealmId::Manor => "manor",
             RealmId::Temple => "temple",
             RealmId::Reverie => "reverie",
+            RealmId::Halls => "halls",
         }
     }
 }
@@ -362,7 +365,22 @@ pub mod tile {
     pub const WAKE_SOLID: u8 = 127;
     /// Waking wall (R-25) while your eyes are closed: you walk through it
     pub const WAKE_FAINT: u8 = 128;
-    pub const COUNT: u8 = 129;
+    /// Damp beige carpet (R-26): the floor of the Humming Halls
+    pub const CARPET: u8 = 129;
+    /// Office wall (R-26): yellow wallpaper, with drop-ceiling tiles where
+    /// there's a room under it
+    pub const HALL_WALL: u8 = 130;
+    /// A seam in the wallpaper (R-26): a hairline crack that's really a
+    /// hidden doorway. Chalk a door on it (Y) and it opens
+    pub const SEAM: u8 = 131;
+    /// An opened seam (R-26): a chalk-outlined doorway you walk through
+    pub const SEAM_OPEN: u8 = 132;
+    /// Filing cabinet (R-26): solid. While the lights are off it shuffles
+    /// across the floor towards you
+    pub const CABINET: u8 = 133;
+    /// White pool tiles (R-26): the floors and edges of the Pool Rooms
+    pub const POOL_TILE: u8 = 134;
+    pub const COUNT: u8 = 135;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -419,6 +437,7 @@ pub fn is_solid(t: u8) -> bool {
             | tile::CROWN
             | tile::DREAM_FAINT
             | tile::WAKE_FAINT
+            | tile::SEAM_OPEN
     )
 }
 
@@ -462,6 +481,9 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::RAIL
             | tile::BUMPER
             | tile::CHECKER
+            | tile::CARPET
+            | tile::HALL_WALL
+            | tile::POOL_TILE
     )
 }
 
@@ -785,6 +807,19 @@ pub enum EnemyKind {
     /// Doorling (R-25, dream): a little door on legs. With your eyes closed
     /// it walks after you and swings open at you
     Doorling,
+    /// Flicker tube (R-26): a fluorescent tube that creeps along the ceiling
+    /// and drops buzzing sparks. Switch the lights off (X) and it drops to
+    /// the floor, dazed and harmless, until the lights come back
+    FlickerTube,
+    /// Swivel chair (R-26): an office chair that sits perfectly still while
+    /// the lights are on, and rolls after you in the dark
+    SwivelChair,
+    /// Caution hopper (R-26): a yellow wet-floor sign that hops after you
+    /// while it can see you (lights on)
+    CautionHopper,
+    /// Buzzfly (R-26): a little moth of light that circles its lamp, and in
+    /// the dark drifts after the only light left: you
+    Buzzfly,
 }
 
 impl EnemyKind {
@@ -815,6 +850,7 @@ impl EnemyKind {
                 | EnemyKind::GlyphHawk
                 | EnemyKind::FloatieTelly
                 | EnemyKind::DaydreamMoth
+                | EnemyKind::Buzzfly
         )
     }
 
@@ -902,6 +938,10 @@ impl EnemyKind {
             EnemyKind::PoolDucky => "pool_ducky",
             EnemyKind::DaydreamMoth => "daydream_moth",
             EnemyKind::Doorling => "doorling",
+            EnemyKind::FlickerTube => "flicker_tube",
+            EnemyKind::SwivelChair => "swivel_chair",
+            EnemyKind::CautionHopper => "caution_hopper",
+            EnemyKind::Buzzfly => "buzzfly",
         }
     }
 
@@ -984,6 +1024,10 @@ impl EnemyKind {
             EnemyKind::PoolDucky => (26.0, 24.0, 1),
             EnemyKind::DaydreamMoth => (28.0, 20.0, 1),
             EnemyKind::Doorling => (22.0, 32.0, 2),
+            EnemyKind::FlickerTube => (30.0, 12.0, 1),
+            EnemyKind::SwivelChair => (24.0, 28.0, 2),
+            EnemyKind::CautionHopper => (22.0, 28.0, 2),
+            EnemyKind::Buzzfly => (22.0, 18.0, 1),
         }
     }
 
@@ -1140,6 +1184,13 @@ pub enum GuardianKind {
     /// drop onto it and stomp it. With your eyes closed it can't be touched.
     /// In its fury it drifts faster and fires three sparks at a time
     DreamingSet,
+    /// Old Flicker (R-26): a giant fluorescent light fixture that slides
+    /// along the ceiling rail of the Grand Room and drops buzzing sparks.
+    /// Switch the lights off (X): it loses its power and crashes to the
+    /// floor, dazed, and can be stomped. Then it switches the lights back on
+    /// and climbs back up. In its fury it slides faster, drops three sparks
+    /// and runs on its backup battery a little longer before it falls
+    OldFlicker,
 }
 
 impl GuardianKind {
@@ -1170,6 +1221,7 @@ impl GuardianKind {
             GuardianKind::PhantomDuke => "phantom_duke",
             GuardianKind::EonSphinx => "eon_sphinx",
             GuardianKind::DreamingSet => "dreaming_set",
+            GuardianKind::OldFlicker => "old_flicker",
         }
     }
 }
@@ -1597,6 +1649,14 @@ pub enum DecorKind {
     LoneDoor,
     GiantFlower,
     SwingSet,
+    /// Humming Halls (R-26): an honest exit sign (it only glows in the dark),
+    /// a lying exit sign (it only glows while the lights are on), a door set
+    /// into the wall that doesn't open, a water cooler and an office plant
+    ExitSign,
+    FalseExit,
+    WallDoor,
+    WaterCooler,
+    OfficePlant,
 }
 
 impl DecorKind {
@@ -1670,6 +1730,11 @@ impl DecorKind {
             DecorKind::LoneDoor => "lone_door",
             DecorKind::GiantFlower => "giant_flower",
             DecorKind::SwingSet => "swing_set",
+            DecorKind::ExitSign => "exit_sign",
+            DecorKind::FalseExit => "false_exit",
+            DecorKind::WallDoor => "wall_door",
+            DecorKind::WaterCooler => "water_cooler",
+            DecorKind::OfficePlant => "office_plant",
         }
     }
 }
@@ -1739,6 +1804,9 @@ pub enum ProjectileKind {
     /// Static spark of the floatie tellies and the Dreaming Set (R-25):
     /// drifts straight through anything
     StaticSpark,
+    /// Buzz spark of the flicker tubes and Old Flicker (R-26): falls from
+    /// the ceiling and fizzles out on the floor
+    BuzzSpark,
 }
 
 impl ProjectileKind {
@@ -1773,6 +1841,7 @@ impl ProjectileKind {
             ProjectileKind::LeafBlade => "leaf_blade",
             ProjectileKind::GhostFlame => "ghost_flame",
             ProjectileKind::StaticSpark => "static_spark",
+            ProjectileKind::BuzzSpark => "buzz_spark",
         }
     }
 }
@@ -2580,6 +2649,27 @@ pub struct RealmWorld {
     pub door_trips: i32,
     pub dream_critters: i32,
     pub set_drops: i32,
+    /// R-26: the lights are off (X), and the cooldowns of the light switch
+    /// and the chalk (Y)
+    pub lights_off: bool,
+    pub switch_cool: i32,
+    pub chalk_cool: i32,
+    /// R-26: your chalk marks (column, row, facing), the oldest first
+    pub chalk_marks: Vec<(i32, i32, i8)>,
+    /// R-26: the Looping Hallway stopped looping (a chalk mark gave it away)
+    pub loop_broken: bool,
+    /// R-26: times the Looping Hallway sent you back (not saved)
+    pub loop_trips: i32,
+    /// R-26: frames until the filing cabinets shuffle again (not saved)
+    pub cabinet_timer: i32,
+    /// R-26: where Old Flicker slides along its rail (not saved)
+    pub flicker_dir: f32,
+    /// R-26: switches flipped, chalk marks drawn, seams opened and times Old
+    /// Flicker crashed to the floor
+    pub switches_flipped: i32,
+    pub chalk_drawn: i32,
+    pub seams_opened: i32,
+    pub flicker_falls: i32,
     /// 3.32: the little houses you can walk into and decorate (R-1 has two,
     /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,

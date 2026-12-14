@@ -378,6 +378,20 @@ impl RealmWorld {
                 format!("{},{},{},{}", self.blinks, self.door_trips, self.dream_critters, self.set_drops),
             );
         }
+        // R-26 (3.35): switches flipped, chalk drawn, seams opened, times Old
+        // Flicker fell and whether the Looping Hallway was broken, plus the
+        // chalk marks. The lights aren't saved: you always load with them on.
+        if self.realm == RealmId::Halls {
+            kv(
+                "zumbido",
+                format!(
+                    "{},{},{},{},{}",
+                    self.switches_flipped, self.chalk_drawn, self.seams_opened, self.flicker_falls, self.loop_broken as i32
+                ),
+            );
+            let marks: Vec<String> = self.chalk_marks.iter().map(|(c, r, d)| format!("{},{},{}", c, r, d)).collect();
+            kv("tiza", marks.join(";"));
+        }
         kv(
             "vetas",
             format!(
@@ -774,6 +788,26 @@ impl RealmWorld {
                 self.ancient_trees = f[2].max(0);
                 self.critters_aged = f[3].max(0);
                 self.sphinx_falls = f[4].max(0);
+            }
+        }
+        // R-26 (3.35): optional, older saves don't have them
+        if let Some(v) = map.get("zumbido") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 5 {
+                self.switches_flipped = f[0].max(0);
+                self.chalk_drawn = f[1].max(0);
+                self.seams_opened = f[2].max(0);
+                self.flicker_falls = f[3].max(0);
+                self.loop_broken = f[4] == 1;
+            }
+        }
+        if let Some(v) = map.get("tiza") {
+            self.chalk_marks.clear();
+            for part in v.split(';').take(crate::sim::halls::MAX_MARKS) {
+                let f: Vec<i32> = part.split(',').filter_map(|x| x.parse().ok()).collect();
+                if f.len() == 3 && f[0] > 0 && f[1] > 0 && (f[0] as usize) < self.cols && (f[1] as usize) < self.rows {
+                    self.chalk_marks.push((f[0], f[1], f[2].signum() as i8));
+                }
             }
         }
         if let Some(v) = map.get("ensueno") {

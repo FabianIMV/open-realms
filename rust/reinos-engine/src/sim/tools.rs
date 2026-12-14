@@ -254,6 +254,14 @@ impl RealmWorld {
                     self.door_tool(events);
                 }
             }
+            RealmId::Halls => {
+                // X: the light switch; Y: the chalk
+                if fire_pressed {
+                    self.switch_tool(events);
+                } else if spin_pressed {
+                    self.chalk_tool(events);
+                }
+            }
         }
     }
 
@@ -855,6 +863,10 @@ impl RealmWorld {
             RealmId::Reverie => {
                 self.fx(fxk::RING, cx, fy, fxc::PINK, 18);
                 self.fx(fxk::SPARKLE, cx, fy, fxc::SKY, 12);
+            }
+            RealmId::Halls => {
+                self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
+                self.fx(fxk::DUST, cx, fy, fxc::CREAM, 12);
             }
         }
 

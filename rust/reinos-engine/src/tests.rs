@@ -138,7 +138,8 @@ fn reachable(w: &RealmWorld) -> Vec<bool> {
         // Temple walls (R-24) crumble when aged
         // Bamboo stalks (R-22) are felled with the sickle
         // Waking walls (R-25) fade away when you close your eyes
-        if !is_solid(t) || t == tile::CRACKED || t == tile::VEIN || t == tile::GEM_VEIN || t == tile::GATE || t == tile::BEAT_RED || t == tile::BEAT_BLUE || t == tile::ICE_WALL || t == tile::BRAZIER || t == tile::UMBRA || t == tile::RATONERA || t == tile::GALLETA || t == tile::METEOR || t == tile::PAPER || t == tile::FOLD || t == tile::DUNE || t == tile::NIGHTMARE || t == tile::POWDER || t == tile::GIFT || t == tile::BAMBOO || t == tile::HAUNTED || t == tile::IRON_GATE || t == tile::RUIN || t == tile::WAKE_SOLID {
+        // Seams (R-26) open when you chalk a door on them
+        if !is_solid(t) || t == tile::CRACKED || t == tile::VEIN || t == tile::GEM_VEIN || t == tile::GATE || t == tile::BEAT_RED || t == tile::BEAT_BLUE || t == tile::ICE_WALL || t == tile::BRAZIER || t == tile::UMBRA || t == tile::RATONERA || t == tile::GALLETA || t == tile::METEOR || t == tile::PAPER || t == tile::FOLD || t == tile::DUNE || t == tile::NIGHTMARE || t == tile::POWDER || t == tile::GIFT || t == tile::BAMBOO || t == tile::HAUNTED || t == tile::IRON_GATE || t == tile::RUIN || t == tile::WAKE_SOLID || t == tile::SEAM {
             return true;
         }
         w.realm == RealmId::Roots && tile_hardness(t, true) < i32::MAX

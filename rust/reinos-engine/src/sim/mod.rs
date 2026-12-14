@@ -29,6 +29,7 @@ pub(crate) mod bamboo;
 pub(crate) mod manor;
 pub(crate) mod temple;
 pub(crate) mod reverie;
+pub(crate) mod halls;
 pub mod home;
 mod fishing;
 mod interact;
@@ -240,6 +241,13 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "reverie"
             }
         }
+        RealmId::Halls => {
+            if pr > 74 && pr <= 87 {
+                "caves"
+            } else {
+                "halls"
+            }
+        }
     }
 }
 
@@ -356,6 +364,7 @@ impl RealmWorld {
         self.reset_gravity();
         self.manor_reset();
         self.reverie_wake();
+        self.halls_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
         self.player.vx = 0.0;
@@ -384,6 +393,7 @@ impl RealmWorld {
         self.reset_gravity();
         self.manor_reset();
         self.reverie_wake();
+        self.halls_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
         self.player.y = s.y - self.player.h;
@@ -694,6 +704,7 @@ impl RealmWorld {
         self.update_manor(&mut events);
         self.update_temple(&mut events);
         self.update_reverie(&mut events);
+        self.update_halls(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
         self.update_symphony(&mut events);
@@ -1211,6 +1222,7 @@ impl RealmWorld {
                             && t != tile::DUNE
                             && t != tile::DREAM_SOLID
                             && t != tile::WAKE_SOLID
+                            && t != tile::CABINET
                         {
                             self.player.last_safe_x = self.player.x;
                             self.player.last_safe_y = self.player.y;

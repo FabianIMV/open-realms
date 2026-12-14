@@ -1156,6 +1156,11 @@ impl RealmWorld {
                     EnemyKind::PoolDucky => self.ducky_step(events, idx, dx, dy),
                     EnemyKind::DaydreamMoth => self.moth_step(idx, dx, dy),
                     EnemyKind::Doorling => self.doorling_step(events, idx, dx, dy),
+                    // R-26: the Humming Halls
+                    EnemyKind::FlickerTube => self.tube_step(events, idx, dx, dy),
+                    EnemyKind::SwivelChair => self.chair_step(idx, dx, dy),
+                    EnemyKind::CautionHopper => self.hopper_step(events, idx, dx, dy),
+                    EnemyKind::Buzzfly => self.buzzfly_step(idx, dx, dy),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1285,6 +1290,10 @@ impl RealmWorld {
                 }
                 // R-24: young critters are harmless and fossils are stone
                 if self.temple_contact(idx) {
+                    continue;
+                }
+                // R-26: critters that sleep in the light or in the dark
+                if self.halls_contact(idx) {
                     continue;
                 }
                 let e = &self.enemies[idx];
@@ -1556,6 +1565,17 @@ impl RealmWorld {
                 return;
             }
             g.stun = 0;
+        } else if g.kind == GuardianKind::OldFlicker {
+            // R-26: up on its rail nothing reaches it; only a stomp while it
+            // lies dazed on the floor (after it fell in the dark) hurts it
+            if g.stun <= 0 {
+                self.text(gx, gy + 56.0, "SWITCH OFF ITS LIGHT! (X)", fxc::YELLOW);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = 0;
+            g.state = super::halls::FL_RISE;
+            g.state_timer = 0;
         }
         if end_freeze {
             self.time_freeze = self.time_freeze.min(24);
@@ -2223,6 +2243,9 @@ impl RealmWorld {
                 GuardianKind::DreamingSet => {
                     // R-25: moves in update_reverie (drifts high and fires static)
                 }
+                GuardianKind::OldFlicker => {
+                    // R-26: moves in update_halls (rides its rail, falls in the dark)
+                }
                 GuardianKind::ArmoredBeetle => {
                     // Camina hacia ti, escarba y embiste de lado a lado; en la
                     // fase 2 también salta (temblor al caer). Sólo un gigante lo
@@ -2447,7 +2470,8 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::GingerbreadGolem && g.stun > 0)
                 || (g.kind == GuardianKind::JadeMantis && g.stun > 0)
                 || (g.kind == GuardianKind::PhantomDuke && g.stun > 0)
-                || (g.kind == GuardianKind::EonSphinx && g.stun > 0);
+                || (g.kind == GuardianKind::EonSphinx && g.stun > 0)
+                || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE));
             let whale = g.kind == GuardianKind::FoamWhale;
             let dream_set = g.kind == GuardianKind::DreamingSet;
             let set_fresh = g.hurt_timer == 0;
@@ -2559,6 +2583,7 @@ impl RealmWorld {
                 ProjectileKind::PaperDart => pr.vy = (pr.vy + 0.05).min(5.0),
                 ProjectileKind::SandClump => pr.vy = (pr.vy + 0.22).min(8.0),
                 ProjectileKind::Stinger => pr.vy = (pr.vy + 0.2).min(8.0),
+                ProjectileKind::BuzzSpark => pr.vy = (pr.vy + 0.22).min(7.0),
                 ProjectileKind::Ember => {
                     pr.vy = (pr.vy + 0.12).min(6.0);
                     if pr.life % 4 == 0 {
@@ -2638,6 +2663,7 @@ impl RealmWorld {
                         | ProjectileKind::Acorn
                         | ProjectileKind::Candy
                         | ProjectileKind::LeafBlade
+                        | ProjectileKind::BuzzSpark
                 ) {
                     let c = (pr.x / TS).floor() as i32;
                     let r = (pr.y / TS).floor() as i32;
@@ -2654,6 +2680,7 @@ impl RealmWorld {
                             ProjectileKind::Light => fxc::CYAN,
                             ProjectileKind::Foam => fxc::WHITE,
                             ProjectileKind::LeafBlade => fxc::GREEN,
+                            ProjectileKind::BuzzSpark => fxc::YELLOW,
                             _ => fxc::BROWN,
                         };
                         self.fx(fxk::DEBRIS, pr.x, pr.y, col, 8);

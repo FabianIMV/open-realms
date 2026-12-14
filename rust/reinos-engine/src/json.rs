@@ -829,6 +829,27 @@ impl RealmWorld {
             j.kint("doorR", self.door_r as i64);
             j.kint("setDir", if self.set_dir < 0.0 { -1 } else { 1 });
         }
+        if self.realm == RealmId::Halls {
+            j.kb("lightsOff", self.lights_off);
+            j.kint("switchCool", self.switch_cool as i64);
+            j.kint("chalkCool", self.chalk_cool as i64);
+            j.kb("loopBroken", self.loop_broken);
+            j.kint("flickerDir", if self.flicker_dir < 0.0 { -1 } else { 1 });
+            // [c, r, dir] of the chalk marks on the walls
+            j.key("chalkMarks");
+            j.ch('[');
+            for &(c, r, d) in self.chalk_marks.iter() {
+                j.ch('[');
+                j.int(c as i64);
+                j.ch(',');
+                j.int(r as i64);
+                j.ch(',');
+                j.int(d as i64);
+                j.raw("],");
+            }
+            j.close(']');
+            j.ch(',');
+        }
         if self.realm == RealmId::Lantern {
             // [id, x, y, apoyo] de los faroles encendidos
             j.key("faroles");
@@ -956,6 +977,10 @@ impl RealmWorld {
         j.kint("doorTrips", self.door_trips as i64);
         j.kint("dreamCritters", self.dream_critters as i64);
         j.kint("setDrops", self.set_drops as i64);
+        j.kint("switchesFlipped", self.switches_flipped as i64);
+        j.kint("chalkDrawn", self.chalk_drawn as i64);
+        j.kint("seamsOpened", self.seams_opened as i64);
+        j.kint("flickerFalls", self.flicker_falls as i64);
         j.kint("veinsBroken", self.veins_broken as i64);
         j.kint("gemsBroken", self.gems_broken as i64);
         j.kint("starKills", self.star_kills as i64);
