@@ -97,9 +97,23 @@ const plan: Array<{
   cells?: Array<[number, number, number]>;
   /** 3.31 (R-24): during `until`, rot the plank bridge while the Sphinx prowls over it */
   rotUnder?: boolean;
+  /** 3.32: furniture to place (pe_debug 19: [slot, id]; slot 7 wallpaper, 8 floor), then walk into `house` and stand at spot `at` (cells from the left wall) */
+  home?: { house: number; place: Array<[number, number]>; at: number; night?: boolean };
   /** 3.18: entrada para cada fotograma de `until` */
   auto?: (w: RealmView) => Partial<InputState>;
 }> = [
+  {
+    realm: 0,
+    name: 'frame_home_cozy',
+    frames: 40,
+    home: { house: 0, at: 13, place: [[0, 1], [1, 2], [2, 3], [3, 7], [4, 13], [5, 14], [6, 16], [7, 1], [8, 0]] },
+  },
+  {
+    realm: 0,
+    name: 'frame_home_cottage',
+    frames: 40,
+    home: { house: 1, at: 18, place: [[0, 6], [1, 8], [2, 11], [3, 12], [4, 15], [5, 13], [6, 14], [7, 4], [8, 1]] },
+  },
   { realm: 0, name: 'frame_outfit_minero', frames: 30, outfit: 'minero', outfitToast: true, walk: 150, input: { right: true } },
   { realm: 6, name: 'frame_outfit_glaciar', frames: 30, outfit: 'glaciar', walk: 50, input: { right: true, run: true } },
   { realm: 7, name: 'frame_outfit_magma', frames: 30, outfit: 'magma', walk: 40, input: { right: true } },
@@ -495,6 +509,15 @@ for (const p of plan) {
     }
     for (let f = 0; f < 22 && w.player.hooked; f++) stepRealmSession(s, blank({ right: true }), VW, VH);
     w.player.invuln = 0;
+  }
+  if (p.home) {
+    const hm = p.home;
+    for (const [slot, id] of hm.place) Engine.pe_debug(s.handle, 19, hm.house | (slot << 8) | ((id + 1) << 16));
+    Engine.pe_debug(s.handle, 19, hm.house);
+    for (let f = 0; f < 4; f++) stepRealmSession(s, blank(), VW, VH);
+    const g = s.world.home?.rooms[hm.house];
+    if (g) Engine.pe_debug(s.handle, 5, ((Math.floor(g.x / 32) + 1 + hm.at) << 16) | Math.round(g.floorY / 32));
+    for (let f = 0; f < 50; f++) stepRealmSession(s, blank(), VW, VH);
   }
   if (p.companion) Engine.pe_debug(s.handle, 6, 0);
   s.world.introTimer = p.intro ? 150 : 0;

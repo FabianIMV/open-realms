@@ -28,6 +28,7 @@ pub(crate) mod globe;
 pub(crate) mod bamboo;
 pub(crate) mod manor;
 pub(crate) mod temple;
+pub mod home;
 mod fishing;
 mod interact;
 mod storm;
@@ -80,6 +81,10 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
     }
     if w.active_brawl.is_some() {
         return "boss";
+    }
+    // 3.32: inside a house, a calm tune
+    if w.home_room_at(w.pcx(), w.pcy()) >= 0 {
+        return "roots_night";
     }
     let pc = (((w.player.x + w.player.w * 0.5) / TS) as i32).clamp(0, w.cols as i32 - 1);
     let pr = ((w.player.y + w.player.h * 0.5) / TS) as i32;
@@ -256,6 +261,10 @@ impl RealmWorld {
         if c <= 0 || r < 0 || c >= self.cols as i32 - 1 || r >= self.rows as i32 - 1 {
             return;
         }
+        // 3.32: nothing breaks or fills the rooms of the houses
+        if self.home_protects(c, r) {
+            return;
+        }
         let idx = r as usize * self.cols + c as usize;
         if self.tiles[idx] != t {
             self.tiles[idx] = t;
@@ -265,6 +274,9 @@ impl RealmWorld {
 
     pub fn set_paint(&mut self, c: i32, r: i32, col: u8) {
         if c < 0 || r < 0 || c >= self.cols as i32 || r >= self.rows as i32 {
+            return;
+        }
+        if self.home_protects(c, r) {
             return;
         }
         let idx = r as usize * self.cols + c as usize;
@@ -544,8 +556,11 @@ impl RealmWorld {
         }
         p.anim = p.anim.wrapping_add(1);
 
+        // 3.32: inside a house X and Y decorate (no tools, no going back)
+        let at_home = self.home.enabled && self.home_room_at(self.pcx(), self.pcy()) >= 0;
+
         // Mantener Y: volver al último santuario
-        self.return_hold = if input.spin { self.return_hold + 1 } else { 0 };
+        self.return_hold = if input.spin && !at_home { self.return_hold + 1 } else { 0 };
         if self.return_hold == RETURN_HOLD_FRAMES {
             let target = self.respawn_shrine;
             if self.teleport_to_shrine(target) {
@@ -555,7 +570,8 @@ impl RealmWorld {
 
         // Super Taladro hacia arriba (B + ▲); si no, dash táctico con B
         // R-13: con la gravedad invertida no hay Super Taladro hacia arriba
-        let drilled_up = run_pressed && input.up && !self.grav_inv && self.try_drill_up(&mut events);
+        let drilled_up =
+            run_pressed && input.up && !self.grav_inv && !at_home && self.try_drill_up(&mut events);
         if run_pressed
             && !drilled_up
             && !input.up
@@ -606,13 +622,21 @@ impl RealmWorld {
 
         // Pesca (X junto a un lugar de pesca); si no, herramientas (X) y secundaria (Y)
         let was_fishing = self.fishing.is_some();
-        if !self.update_fishing(&mut events, input, fire_pressed, jump_pressed) {
+        let (at_home, home_up) = if self.home.enabled && !drilled_up {
+            self.update_home(&mut events, fire_pressed, spin_pressed, up_pressed)
+        } else {
+            (false, false)
+        };
+        let up_pressed = up_pressed && !home_up;
+        if at_home {
+            // X and Y belong to the decorating
+        } else if !self.update_fishing(&mut events, input, fire_pressed, jump_pressed) {
             self.use_tools(&mut events, input, fire_pressed, spin_pressed);
         }
         let jump_pressed = jump_pressed && !was_fishing && self.fishing.is_none();
 
         // Construir bloques (🧱) y recarga lenta para no quedar varado
-        if build_pressed {
+        if build_pressed && !at_home {
             self.try_build(&mut events, input);
         }
         if self.realm != RealmId::Roots && self.player.blocks < 6 && self.frame % 240 == 0 {
@@ -1408,6 +1432,15 @@ impl RealmWorld {
         } else {
             0.62
         };
+        // 3.32: inside a house the room fills the screen
+        if let Some((hx, hy)) = self.home_camera(view_w, view_h) {
+            // Just walked in: no long glide from the village
+            let far = (hx - self.camera_x).abs() > 300.0 || (hy - self.camera_y).abs() > 200.0;
+            let k = if far { 1.0 } else { 0.25 };
+            self.camera_x += (hx - self.camera_x) * k;
+            self.camera_y += (hy - self.camera_y) * k;
+            return;
+        }
         let mut ty = self.pcy() - view_h * frac + look_y;
         // Pescando: baja la cámara para ver el corcho (sin perder al jugador)
         if let Some(spot) = self.fishing.and_then(|(i, _, _)| self.fishing_spots.get(i)) {
@@ -1422,7 +1455,7 @@ impl RealmWorld {
             }
         }
         let max_x = (self.cols as f32 * TS - view_w).max(0.0);
-        let max_y = (self.rows as f32 * TS - view_h).max(0.0);
+        let max_y = (self.play_rows() as f32 * TS - view_h).max(0.0);
         self.camera_x += (tx.clamp(0.0, max_x) - self.camera_x) * 0.14;
         self.camera_y += (ty.clamp(0.0, max_y) - self.camera_y) * 0.14;
     }

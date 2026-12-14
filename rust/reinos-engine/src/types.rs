@@ -2038,6 +2038,47 @@ pub struct Farol {
     pub age: i32,
 }
 
+/// 3.32: what stands in one room of a house. Each spot holds a furniture id
+/// (0 = empty); `paper` and `flooring` index the wallpapers and floors.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HomeRoom {
+    pub floor: [u8; HOME_FLOOR_SLOTS],
+    pub wall: [u8; HOME_WALL_SLOTS],
+    pub paper: u8,
+    pub flooring: u8,
+}
+
+pub const HOME_FLOOR_SLOTS: usize = 4;
+pub const HOME_WALL_SLOTS: usize = 3;
+
+/// 3.32: the two houses of Root Village (only R-1 has them)
+#[derive(Clone, Debug)]
+pub struct Home {
+    pub enabled: bool,
+    /// Rows of the realm you play in (the rooms go in rows under them)
+    pub base_rows: usize,
+    /// 0 = your house (House A), 1 = the guest cottage (House B)
+    pub rooms: [HomeRoom; 2],
+    /// Bits of the furniture ids bought from the Barter Owl
+    pub owned: u32,
+    /// From the client: guardians beaten, fish caught, chests opened,
+    /// achievements earned (they unlock furniture)
+    pub prog: [i32; 4],
+    /// The room you are in (-1 = outdoors)
+    pub inside: i8,
+    /// The spot you stand at inside (-1 = none)
+    pub at: i8,
+    /// The door you stand at outdoors (-1 = none)
+    pub near: i8,
+    /// Outdoor doors (x center, y of the ground)
+    pub doors: [(f32, f32); 2],
+    /// Top-left cell of each room's shell
+    pub origin: [(i32, i32); 2],
+    /// Changes whenever the layout changes (the client saves it then)
+    pub seq: u32,
+    pub sent_seq: u32,
+}
+
 pub struct RealmWorld {
     pub realm: RealmId,
     pub level_index: usize,
@@ -2455,6 +2496,9 @@ pub struct RealmWorld {
     pub ancient_trees: i32,
     pub critters_aged: i32,
     pub sphinx_falls: i32,
+    /// 3.32: the two little houses of Root Village (R-1) you can walk into
+    /// and decorate (see `sim/home.rs`)
+    pub home: Home,
     /// Enemigos arrollados con la Estrella Prisma
     pub star_kills: i32,
     /// Enemigos dorados derrotados

@@ -15,8 +15,10 @@ import { MEDAL_ICON, MEDAL_NAME } from './game/medals';
 import { OUTFITS, outfitUnlocked, resolveOutfit, unlockedOutfits } from './game/outfits';
 import { setPlayerOutfit } from './game/render/assets';
 import {
+  applyHomeData,
   createRealmSession,
   destroyRealmSession,
+  homeProgress,
   saveRealmSession,
   stepRealmSession,
   teleportRealmSession,
@@ -48,6 +50,7 @@ import {
   saveProgress,
   saveRealmSave,
   saveSettings,
+  sanitizeHome,
 } from './storage/saveStorage';
 import { AchievementsModal } from './ui/AchievementsModal';
 import { BestiaryModal } from './ui/BestiaryModal';
@@ -96,6 +99,10 @@ export const GameView: React.FC = () => {
   const [bookOpen, setBookOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [musicTrack, setMusicTrack] = useState<BgmTrackId | null>(null);
+  // 3.32: inside a house of Root Village, X and Y decorate
+  const [atHome, setAtHome] = useState(false);
+  const atHomeRef = useRef(false);
+  const homeVersionRef = useRef(0);
 
   const progressRef = useRef<SaveProgress>(DEFAULT_PROGRESS);
   const settingsRef = useRef<GameSettings>(DEFAULT_SETTINGS);
@@ -288,6 +295,10 @@ export const GameView: React.FC = () => {
           return;
         }
       }
+      // 3.32: the houses' furniture lives in the progress (clearing R-1 keeps it)
+      const pr = progressRef.current;
+      applyHomeData(next, pr.home, homeProgress(pr.stats, pr.achievements.length));
+      homeVersionRef.current = next.world.home?.textVersion ?? 0;
       destroyRealmSession(sessionRef.current);
       sessionRef.current = next;
       trackerRef.current.begin(sessionRef.current.world);
@@ -353,6 +364,16 @@ export const GameView: React.FC = () => {
               const evs = stepRealmSession(sess, inputRef.current, viewW, LOGICAL_HEIGHT);
               if (evs.length > 0) handleEvents(evs);
               if (sess.world.music !== musicRef.current && !sess.world.cleared) playMusic(sess.world.music);
+              // 3.32: the houses' layout changed: keep it in the progress
+              const home = sess.world.home;
+              if (home && home.textVersion !== homeVersionRef.current && home.text) {
+                homeVersionRef.current = home.textVersion;
+                const kept = sanitizeHome(home.text);
+                if (kept && kept !== progressRef.current.home) {
+                  progressRef.current = { ...progressRef.current, home: kept };
+                  void saveProgress(progressRef.current);
+                }
+              }
               if (++autosave >= AUTOSAVE_STEPS) {
                 autosave = 0;
                 persistRef.current();
@@ -363,6 +384,8 @@ export const GameView: React.FC = () => {
                 if (np !== progressRef.current) {
                   progressRef.current = np;
                   noteOutfits(np);
+                  // 3.32: new progress may unlock furniture
+                  if (sess.world.home) applyHomeData(sess, undefined, homeProgress(np.stats, np.achievements.length));
                 }
                 // 3.19: especie nueva en el Bestiario
                 for (const b of discovered) {
@@ -402,6 +425,11 @@ export const GameView: React.FC = () => {
       }
 
       const world = sessionRef.current.world;
+      const inside = !inTitleRef.current && (world.home?.inside ?? -1) >= 0;
+      if (inside !== atHomeRef.current) {
+        atHomeRef.current = inside;
+        setAtHome(inside);
+      }
       if (!toastRef.current && toastQueue.current.length > 0) toastRef.current = toastQueue.current.shift() ?? null;
       const toast = toastRef.current;
       if (toast && --toast.t <= 0) toastRef.current = null;
@@ -509,7 +537,13 @@ export const GameView: React.FC = () => {
         inputRef={inputRef}
         controlScale={settings.controlScale}
         visible={!inTitle && modalMode === 'none' && !mapOpen}
-        labels={{ a: tr('JUMP'), b: tr('DASH'), x: tr(meta.toolX), y: tr(meta.toolY), build: tr('BLOCK') }}
+        labels={{
+          a: tr('JUMP'),
+          b: tr('DASH'),
+          x: atHome ? tr('NEXT') : tr(meta.toolX),
+          y: atHome ? tr('BACK') : tr(meta.toolY),
+          build: tr('BLOCK'),
+        }}
       />
 
       {/* Encima de los controles táctiles: si no, la capa de controles se

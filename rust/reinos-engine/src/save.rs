@@ -409,6 +409,10 @@ impl RealmWorld {
         if self.fury_wins > 0 {
             kv("fury", format!("{},{}", self.fury_wins, self.fury_best));
         }
+        // 3.32: what's in the houses of Root Village (optional keys)
+        if self.home.enabled {
+            out.push_str(&self.home.to_text());
+        }
         out
     }
 
@@ -419,6 +423,15 @@ impl RealmWorld {
             if let Some((k, v)) = line.split_once('=') {
                 map.insert(k.trim(), v);
             }
+        }
+        // 3.32: only the houses' layout and the progress that unlocks
+        // furniture (the client keeps them, so clearing R-1 never loses them)
+        if map.contains_key("homeonly") {
+            if !self.home.enabled {
+                return false;
+            }
+            self.home.apply(&map);
+            return true;
         }
         if num::<u32>(map.get("v")) != Some(VERSION)
             || num::<usize>(map.get("level")) != Some(self.level_index)
@@ -874,6 +887,8 @@ impl RealmWorld {
         self.player.last_safe_y = self.player.y;
         self.camera_x = self.pcx() - 320.0;
         self.camera_y = self.pcy() - 190.0;
+        self.home.apply(&map);
+        self.home_after_load();
         self.dirty_tiles.clear();
         self.dirty_paint.clear();
         self.dirty_explore.clear();

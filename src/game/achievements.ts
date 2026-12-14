@@ -126,6 +126,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'furia', title: 'Fury Tamed', desc: 'Win a guardian\'s fury rematch (ring its gong)' },
   { id: 'domador', title: 'Fury Tamer', desc: 'Win the fury rematch in 6 realms' },
   { id: 'sin_miedo', title: 'Fearless', desc: `Win the fury rematch in all ${REALM_COUNT} realms` },
+  { id: 'hogar_dulce', title: 'Home Sweet Home', desc: 'Fill every spot of a house in Root Village' },
   { id: 'naturalista', title: 'Naturalist', desc: 'Discover 20 Bestiary species' },
   { id: 'enciclopedia', title: 'Living Encyclopedia', desc: `Discover all ${BEASTS.length} Bestiary species` },
   { id: 'gran_cazador', title: 'Big Game Hunter', desc: 'Defeat 500 enemies (Bestiary count)' },
@@ -217,6 +218,13 @@ function inMouseHole(w: RealmView): boolean {
   const c = Math.floor((p.x + p.w / 2) / 32);
   const r = Math.floor((p.y + p.h / 2) / 32);
   return c >= 0 && c < w.cols && r >= 0 && r < w.rows && w.tiles[r * w.cols + c] === T.RATONERA;
+}
+
+/** 3.32: every floor and wall spot of a house holds furniture you own */
+function homeFull(w: RealmView): boolean {
+  const h = w.home;
+  if (!h) return false;
+  return h.layout.some((l, i) => l.floor.every((id) => id > 0) && l.wall.every((id) => id > 0) && h.ghosts[i] === 0);
 }
 
 function snap(w: RealmView): Snapshot {
@@ -409,6 +417,7 @@ export class AchievementTracker {
     const explored = w.explored.length ? (w.explored.reduce((a, v) => a + (v > 0 ? 1 : 0), 0) * 100) / w.explored.length : 0;
     const prow = (w.player.y + w.player.h / 2) / 32;
     const cond: Record<string, boolean> = {
+      hogar_dulce: homeFull(w),
       primer_cofre: stats.chests >= 1,
       cazatesoros: stats.chests >= 15,
       arquitecto: stats.blocks >= 50,
