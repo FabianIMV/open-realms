@@ -204,6 +204,8 @@ pub fn build() -> RealmWorld {
     );
 
     // Decoración del mundo (>= 12)
+    // 3.33: the realm's cottage (▲ at its door walks in; see sim/home.rs)
+    g.decor(DecorKind::HouseA, 35, GROUND);
     g.decor(DecorKind::NightLamp, 4, GROUND);
     g.decor(DecorKind::Sign, 7, GROUND);
     g.decor(DecorKind::Bed, 19, GROUND);

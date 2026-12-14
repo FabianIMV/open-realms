@@ -1,8 +1,13 @@
 // ============================================================================
-// 3.32: the little houses of Root Village (R-1). Press ▲ at a door to walk in;
-// inside, X and Y change what stands on each spot and the pattern book
-// changes the wallpaper and the floor. The rooms are sealed pockets of
-// bedrock in extra rows under the map, so no tool can reach or break them.
+// 3.32: the little houses of Root Village (R-1); 3.33: one in every realm.
+// Press ▲ at a door to walk in; inside, X and Y change what stands on each
+// spot and the pattern book changes the wallpaper and the floor. The rooms
+// are sealed pockets of bedrock in extra rows under the map, so no tool can
+// reach or break them.
+//
+// A realm gets its house(s) just by placing `DecorKind::HouseA` or
+// `DecorKind::HouseB` decor: the first `houses_in(level)` of them that its
+// generator places (in order) get a door and a room. See AGENTS.md.
 // ============================================================================
 
 use crate::types::*;
@@ -11,12 +16,111 @@ use std::collections::HashMap;
 /// Size of a room's shell in cells (walls, ceiling and floor included)
 pub const ROOM_W: i32 = 22;
 pub const ROOM_H: i32 = 11;
-/// Rows added under R-1 for the two rooms
+/// Rows added under a realm with houses for their rooms
 pub const EXTRA_ROWS: usize = 16;
 /// The shells start this many rows under the realm you play in
 pub const ROOM_TOP: i32 = 2;
-/// First column of each shell (far apart, so the camera never shows both)
-pub const ROOM_COLS: [i32; 2] = [20, 80];
+/// First column of the first shell, and the gap to the next one (far apart,
+/// so the camera never shows two rooms)
+pub const ROOM_COL0: i32 = 20;
+pub const ROOM_STEP: i32 = 60;
+/// At most this many houses in one realm
+pub const MAX_HOUSES: usize = 4;
+
+/// How many houses each realm opens: (realm index, houses). Realms that
+/// aren't listed (R-2 to R-24 and any new realm) open one.
+pub const HOUSES: &[(usize, usize)] = &[(0, 2)];
+
+pub fn houses_in(level: usize) -> usize {
+    HOUSES.iter().find(|h| h.0 == level).map(|h| h.1).unwrap_or(1).min(MAX_HOUSES)
+}
+
+/// First column of room `i`'s shell
+pub fn room_col(i: usize) -> i32 {
+    ROOM_COL0 + ROOM_STEP * i as i32
+}
+
+/// The name of house `i` of a realm (shown in the hints)
+pub fn house_name(level: usize, i: usize) -> &'static str {
+    const NAMES: [&str; 24] = [
+        "YOUR HOUSE",
+        "INKWELL COTTAGE",
+        "LODESTONE COTTAGE",
+        "THUNDER COTTAGE",
+        "CLOCKMAKER'S COTTAGE",
+        "SONGBIRD COTTAGE",
+        "FROST COTTAGE",
+        "FORGE COTTAGE",
+        "LOOKING-GLASS COTTAGE",
+        "SOAPSUD COTTAGE",
+        "LANTERN COTTAGE",
+        "THIMBLE COTTAGE",
+        "STARGAZER COTTAGE",
+        "ORIGAMI COTTAGE",
+        "OASIS COTTAGE",
+        "DAYDREAM COTTAGE",
+        "FAIRGROUND COTTAGE",
+        "STATION COTTAGE",
+        "HARBOR COTTAGE",
+        "ORCHARD COTTAGE",
+        "GINGERBREAD COTTAGE",
+        "BAMBOO TEAHOUSE",
+        "CARETAKER'S COTTAGE",
+        "SANDSTONE COTTAGE",
+    ];
+    match (level, i) {
+        (0, 1) => "GUEST COTTAGE",
+        (l, 0) if l < NAMES.len() => NAMES[l],
+        _ => "COTTAGE",
+    }
+}
+
+/// The starter wallpaper and floor of a realm's rooms (before you change
+/// them): (wallpaper, floor), indexes into `WALLPAPERS` and `FLOORS`. The
+/// pattern book still offers only what is unlocked.
+pub fn starter_look(level: usize) -> (u8, u8) {
+    const LOOK: [(u8, u8); 24] = [
+        (0, 0), // R-1 Root Village (unchanged)
+        (0, 1), // R-2 ink: cream stripes, checker tiles
+        (2, 1), // R-3 magnet: sky dots, checker tiles
+        (2, 0), // R-4 storm: sky dots, oak
+        (5, 0), // R-5 clockworks: royal gold, oak
+        (3, 1), // R-6 symphony: rose damask, checker (piano keys)
+        (2, 3), // R-7 glacier: sky dots, marble
+        (0, 3), // R-8 forge: cream stripes, marble
+        (3, 3), // R-9 mirror palace: rose damask, marble
+        (2, 1), // R-10 bubble lagoon: sky dots, checker tiles
+        (1, 0), // R-11 lantern woods: meadow leaves, oak
+        (1, 2), // R-12 garden: meadow leaves, woven straw
+        (4, 3), // R-13 observatory: starry night, marble
+        (0, 0), // R-14 paper workshop: cream stripes, oak
+        (0, 2), // R-15 dunes: cream stripes, woven straw
+        (4, 0), // R-16 dreams: starry night, oak
+        (4, 1), // R-17 fireworks fair: starry night, checker tiles
+        (0, 0), // R-18 railway: cream stripes, oak
+        (2, 2), // R-19 harbor: sky dots, woven straw
+        (1, 0), // R-20 season grove: meadow leaves, oak
+        (3, 0), // R-21 snow globe: rose damask, oak
+        (1, 2), // R-22 bamboo: meadow leaves, woven straw
+        (3, 1), // R-23 manor: rose damask, checker tiles
+        (5, 2), // R-24 temple: royal gold, woven straw
+    ];
+    LOOK.get(level).copied().unwrap_or((0, 0))
+}
+
+/// The save key of house `i` of a realm. R-1 keeps `homea` and `homeb`
+/// (3.32); the others are `home<realm number>` (`home2` for R-2…), with a
+/// letter from the second house on (`home25b`).
+pub fn save_key(level: usize, i: usize) -> String {
+    let letter = (b'a' + i as u8) as char;
+    if level == 0 {
+        format!("home{}", letter)
+    } else if i == 0 {
+        format!("home{}", level + 1)
+    } else {
+        format!("home{}{}", level + 1, letter)
+    }
+}
 /// Spots inside, counted in cells from the left wall (0 = first free cell)
 pub const EXIT_I: i32 = 1;
 pub const FLOOR_I: [i32; HOME_FLOOR_SLOTS] = [4, 8, 12, 16];
@@ -128,15 +232,16 @@ impl Default for Home {
     fn default() -> Self {
         Home {
             enabled: false,
+            level: 0,
             base_rows: 0,
-            rooms: [HomeRoom::default(); 2],
+            rooms: Vec::new(),
             owned: 0,
             prog: [0; 4],
             inside: -1,
             at: -1,
             near: -1,
-            doors: [(0.0, 0.0); 2],
-            origin: [(0, 0); 2],
+            doors: Vec::new(),
+            origin: Vec::new(),
             seq: 0,
             sent_seq: 0,
         }
@@ -184,7 +289,8 @@ impl Home {
     /// The layout as saved: previews you didn't buy are left out
     pub fn to_text(&self) -> String {
         let mut out = String::new();
-        for (key, i) in [("homea", 0), ("homeb", 1)] {
+        for i in 0..self.rooms.len() {
+            let key = save_key(self.level, i);
             let r = &self.rooms[i];
             let mut parts: Vec<String> = Vec::with_capacity(9);
             for &id in r.floor.iter().chain(r.wall.iter()) {
@@ -193,7 +299,7 @@ impl Home {
             }
             parts.push(r.paper.to_string());
             parts.push(r.flooring.to_string());
-            out.push_str(key);
+            out.push_str(&key);
             out.push('=');
             out.push_str(&parts.join("."));
             out.push('\n');
@@ -204,9 +310,10 @@ impl Home {
         out
     }
 
-    /// Reads the layout (`homea`, `homeb`, `homeown`) and the client's
-    /// progress (`homeprog`) from a save. Every key is optional. Returns
-    /// true if the layout changed.
+    /// Reads the layout (`homea`, `homeb` in R-1, `home<n>` in the other
+    /// realms, `homeown`) and the client's progress (`homeprog`) from a save.
+    /// Keys of other realms are ignored. Every key is optional. Returns true
+    /// if the layout changed.
     pub fn apply(&mut self, map: &HashMap<&str, &str>) -> bool {
         if let Some(v) = map.get("homeprog") {
             let f: Vec<i32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
@@ -224,8 +331,9 @@ impl Home {
                 changed = true;
             }
         }
-        for (key, i) in [("homea", 0), ("homeb", 1)] {
-            let Some(v) = map.get(key) else {
+        for i in 0..self.rooms.len() {
+            let key = save_key(self.level, i);
+            let Some(v) = map.get(key.as_str()) else {
                 continue;
             };
             let f: Vec<u8> = v.split('.').map(|x| x.trim().parse().unwrap_or(0)).collect();
@@ -255,30 +363,49 @@ impl Home {
 }
 
 impl RealmWorld {
-    /// Adds the two rooms under R-1 (after everything else is generated, so
-    /// nothing in the realm moves).
+    /// Adds the rooms of the realm's houses under its map (after everything
+    /// else is generated, so nothing in the realm moves). The first
+    /// `houses_in(level)` HouseA/HouseB decors the generator placed get a
+    /// door; a realm without house decor gets no rooms.
     pub fn add_home_rooms(&mut self) {
+        let level = self.level_index;
+        let mut doors: Vec<(f32, f32)> = self
+            .decor
+            .iter()
+            .filter(|d| matches!(d.kind, DecorKind::HouseA | DecorKind::HouseB))
+            .take(houses_in(level))
+            .map(|d| (d.x, d.y))
+            .collect();
+        // Every room has to fit inside the map's columns
+        while doors.last().is_some() && room_col(doors.len() - 1) + ROOM_W + 1 > self.cols as i32 {
+            doors.pop();
+        }
+        if doors.is_empty() {
+            return;
+        }
         let base = self.rows;
         let rows = base + EXTRA_ROWS;
         self.tiles.resize(self.cols * rows, tile::BEDROCK);
         self.paint.resize(self.cols * rows, paint::NONE);
         self.tile_damage.resize(self.cols * rows, 0);
         self.rows = rows;
-        let mut h = Home { enabled: true, base_rows: base, ..Home::default() };
-        for i in 0..2 {
-            let (oc, or) = (ROOM_COLS[i], base as i32 + ROOM_TOP);
-            h.origin[i] = (oc, or);
+        let (paper, flooring) = starter_look(level);
+        let n = doors.len();
+        let mut h = Home {
+            enabled: true,
+            level,
+            base_rows: base,
+            rooms: vec![HomeRoom { paper, flooring, ..HomeRoom::default() }; n],
+            doors,
+            ..Home::default()
+        };
+        for i in 0..n {
+            let (oc, or) = (room_col(i), base as i32 + ROOM_TOP);
+            h.origin.push((oc, or));
             for r in (or + 1)..(or + ROOM_H - 1) {
                 for c in (oc + 1)..(oc + ROOM_W - 1) {
                     self.tiles[r as usize * self.cols + c as usize] = tile::AIR;
                 }
-            }
-        }
-        for d in &self.decor {
-            match d.kind {
-                DecorKind::HouseA => h.doors[0] = (d.x, d.y),
-                DecorKind::HouseB => h.doors[1] = (d.x, d.y),
-                _ => {}
             }
         }
         self.home = h;
@@ -317,12 +444,14 @@ impl RealmWorld {
         -1
     }
 
-    /// No tool may change a cell of a room's shell or what's inside
+    /// No tool may change a cell of a room's shell or what's inside (nor
+    /// the bedrock around the rooms, under the realm's map)
     pub fn home_protects(&self, c: i32, r: i32) -> bool {
         self.home.enabled
-            && self.home.origin.iter().any(|&(oc, or)| {
-                c >= oc && c < oc + ROOM_W && r >= or && r < or + ROOM_H
-            })
+            && (r >= self.home.base_rows as i32
+                || self.home.origin.iter().any(|&(oc, or)| {
+                    c >= oc && c < oc + ROOM_W && r >= or && r < or + ROOM_H
+                }))
     }
 
     /// The camera inside a room: the room fills the screen (centered when
@@ -386,7 +515,7 @@ impl RealmWorld {
         self.home.inside = room;
         if room < 0 {
             self.home.at = -1;
-            // Outdoors: the doors of the two houses
+            // Outdoors: the doors of the houses
             let foot = self.player.y + self.player.h;
             let mut near = -1;
             for (i, &(dx, dy)) in self.home.doors.iter().enumerate() {
@@ -397,10 +526,12 @@ impl RealmWorld {
             if near != self.home.near {
                 self.home.near = near;
                 if near >= 0 {
-                    self.show_hint(
-                        if near == 0 { "▲ ENTER YOUR HOUSE" } else { "▲ ENTER THE GUEST COTTAGE" },
-                        150,
-                    );
+                    let name = house_name(self.home.level, near as usize);
+                    if name == "YOUR HOUSE" {
+                        self.show_hint("▲ ENTER YOUR HOUSE", 150);
+                    } else {
+                        self.show_hint(&format!("▲ ENTER THE {}", name), 150);
+                    }
                 }
             }
             if near >= 0 && up_pressed && !self.player.climbing {
@@ -450,6 +581,20 @@ impl RealmWorld {
             events.push(RealmEvent::Sfx("goal_locked"));
             return;
         }
+        // 3.33: not as a giant or tiny (R-12), upside down (R-13), in a
+        // bubble (R-10), in the mine cart (R-18) or as a ghost (R-23)
+        let changed = self.size_state != 0
+            || self.grav_inv
+            || self.riding.is_some()
+            || self.float_timer > 0
+            || self.cart_on
+            || self.ghost_timer > 0
+            || self.possess_idx >= 0;
+        if changed {
+            self.show_hint("You can't go in like this: go back to normal first", 180);
+            events.push(RealmEvent::Sfx("goal_locked"));
+            return;
+        }
         self.fail_trial();
         self.fishing = None;
         let x = self.home_x(i, EXIT_I);
@@ -472,12 +617,9 @@ impl RealmWorld {
         self.home.at = SPOT_EXIT;
         self.home.near = -1;
         self.return_hold = 0;
+        let name = house_name(self.home.level, i);
         self.show_hint(
-            if i == 0 {
-                "YOUR HOUSE • stand on a spot: X and Y change what goes there • ▲ at the door goes out"
-            } else {
-                "GUEST COTTAGE • stand on a spot: X and Y change what goes there • ▲ at the door goes out"
-            },
+            &format!("{} • stand on a spot: X and Y change what goes there • ▲ at the door goes out", name),
             300,
         );
         self.fx(fxk::SPARKLE, x, y - 20.0, fxc::YELLOW, 14);
@@ -515,7 +657,11 @@ impl RealmWorld {
         self.home.near = i as i8;
         self.camera_x = self.pcx() - 320.0;
         self.camera_y = self.pcy() - 190.0;
-        self.show_hint("Back in Root Village", 150);
+        if self.home.level == 0 {
+            self.show_hint("Back in Root Village", 150);
+        } else {
+            self.show_hint("Back outside", 150);
+        }
         events.extend([RealmEvent::Sfx("gate_open"), RealmEvent::Haptic("light")]);
     }
 
@@ -673,18 +819,21 @@ impl RealmWorld {
         self.home.near = -1;
     }
 
-    /// pe_debug 19: `arg & 0xff` is the house (0 your house, 1 the guest
-    /// cottage, 2 goes back outside). With `arg >> 16` = id + 1 it places
-    /// furniture id on spot `(arg >> 8) & 0xff` of that house instead
-    /// (0..3 floor, 4..6 wall, 7 wallpaper, 8 floor), and marks it as owned.
+    /// pe_debug 19, in any realm with houses: `arg & 0xff` is the house to
+    /// walk into (0 the first; in R-1 0 is your house and 1 the guest
+    /// cottage); a number past the last house (R-1: 2, elsewhere 1, or 0xff
+    /// anywhere) goes back outside. With `arg >> 16` = id + 1 it places
+    /// furniture id on spot `(arg >> 8) & 0xff` of that house instead (0..3
+    /// floor, 4..6 wall, 7 wallpaper, 8 floor), and marks it as owned.
     pub fn home_debug(&mut self, arg: u32) -> u32 {
         if !self.home.enabled {
             return 0;
         }
+        let n = self.home.rooms.len();
         let house = (arg & 0xff) as usize;
         let item = arg >> 16;
         if item > 0 {
-            if house > 1 {
+            if house >= n {
                 return 0;
             }
             let id = (item - 1) as u8;
@@ -708,23 +857,15 @@ impl RealmWorld {
             return 1;
         }
         let mut ev = Vec::new();
-        match house {
-            0 | 1 => {
-                if self.home.inside >= 0 {
-                    let cur = self.home.inside as usize;
-                    self.home_exit(&mut ev, cur);
-                }
-                self.home_enter(&mut ev, house);
-                (self.home.inside == house as i8) as u32
-            }
-            2 => {
-                if self.home.inside >= 0 {
-                    let cur = self.home.inside as usize;
-                    self.home_exit(&mut ev, cur);
-                }
-                1
-            }
-            _ => 0,
+        if self.home.inside >= 0 {
+            let cur = self.home.inside as usize;
+            self.home_exit(&mut ev, cur);
+        }
+        if house < n {
+            self.home_enter(&mut ev, house);
+            (self.home.inside == house as i8) as u32
+        } else {
+            1
         }
     }
 }

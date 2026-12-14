@@ -801,7 +801,7 @@ mod tests {
     fn the_map_has_its_pieces() {
         let w = build_realm_world(OBSERVATORY_LEVEL);
         assert_eq!(w.realm, RealmId::Observatory);
-        assert_eq!((w.cols, w.rows), (360, 100));
+        assert_eq!((w.cols, w.play_rows()), (360, 100));
         let count = |t: u8| w.tiles.iter().filter(|&&x| x == t).count();
         assert!(count(tile::GRAV_PAD) >= 8, "gravity plates");
         assert!(count(tile::METEOR) >= 10, "meteor rocks");

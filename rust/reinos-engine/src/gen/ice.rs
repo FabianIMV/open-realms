@@ -208,6 +208,8 @@ pub fn build() -> RealmWorld {
         "FLAKE: The scarf is in the Crystal Grotto. Climb down the vine in the woods.",
         "FLAKE: The scarf! I won't be cold anymore. Thank you!",
     );
+    // 3.33: the realm's cottage (▲ at its door walks in; see sim/home.rs)
+    g.decor(DecorKind::HouseA, 7, GROUND);
     g.decor(DecorKind::Lamp, 14, GROUND);
     g.decor(DecorKind::Igloo, 33, GROUND);
     g.decor(DecorKind::SnowPine, 41, GROUND);

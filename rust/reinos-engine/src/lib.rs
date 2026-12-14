@@ -32,9 +32,9 @@ fn worlds() -> &'static Mutex<HashMap<u32, RealmWorld>> {
     WORLDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub const VERSION: &str = "reinos-abiertos-rust 3.32.0";
+pub const VERSION: &str = "reinos-abiertos-rust 3.33.0";
 #[cfg(not(target_arch = "wasm32"))]
-static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.32.0\0";
+static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.33.0\0";
 
 fn create(level_index: u32) -> u32 {
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
@@ -286,12 +286,14 @@ pub extern "C" fn pe_load(handle: u32, len: u32) -> u32 {
 /// to its full height at once (R-22). cmd 17: your form in the Haunted Manor
 /// (R-23: 0 your body, 1 a ghost, 2 possess the nearest armor or bat).
 /// cmd 18: the hourglass on one cell (R-24: arg = col << 16 | row << 1 |
-/// 1 to age it, 0 to rewind it). cmd 19: the houses of Root Village (3.32,
-/// R-1 only): `arg & 0xff` = 0 walks into your house, 1 into the guest
-/// cottage, 2 goes back outside; with `arg >> 16` = id + 1 it places that
-/// furniture id (marked as bought) on spot `(arg >> 8) & 0xff` of house
-/// `arg & 0xff` instead (0..3 floor spots, 4..6 wall spots, 7 wallpaper,
-/// 8 floor; id 0 empties a spot). Returns 1 if it worked.
+/// 1 to age it, 0 to rewind it). cmd 19: the houses (3.32 in R-1, 3.33 in
+/// every realm): `arg & 0xff` = the house to walk into (0 the first; in R-1
+/// 0 is your house and 1 the guest cottage), a number past the last house
+/// (R-1: 2, elsewhere 1, or 0xff anywhere) goes back outside; with
+/// `arg >> 16` = id + 1 it places that furniture id (marked as bought) on
+/// spot `(arg >> 8) & 0xff` of house `arg & 0xff` instead (0..3 floor
+/// spots, 4..6 wall spots, 7 wallpaper, 8 floor; id 0 empties a spot).
+/// Returns 1 if it worked.
 #[no_mangle]
 pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
     if let Ok(mut map) = worlds().lock() {
@@ -371,7 +373,7 @@ pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
                     }
                 }
                 19 => {
-                    // 3.32: walk into a house, or place furniture in it
+                    // 3.32/3.33: walk into a house of any realm, or place furniture in it
                     return w.home_debug(arg);
                 }
                 18 => {

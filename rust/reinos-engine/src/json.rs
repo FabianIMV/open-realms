@@ -142,8 +142,8 @@ impl RealmWorld {
         j.kint("levelIndex", self.level_index as i64);
         j.kint("cols", self.cols as i64);
         j.kint("rows", self.rows as i64);
-        // 3.32: rows of the realm you play in (R-1 keeps its houses' rooms
-        // in rows under it: the map and the minimap stop here)
+        // 3.32: rows of the realm you play in (the houses' rooms live in
+        // rows under it: the map and the minimap stop here)
         j.kint("mapRows", self.play_rows() as i64);
         if self.home.enabled {
             // Each room: x, y, width, height, floor y, exit x, book x,
@@ -151,7 +151,7 @@ impl RealmWorld {
             use crate::sim::home::*;
             j.key("homeRooms");
             j.ch('[');
-            for i in 0..2 {
+            for i in 0..self.home.rooms.len() {
                 let (oc, or) = self.home.origin[i];
                 let fy = self.home_floor_y(i);
                 j.ch('[');
@@ -174,7 +174,7 @@ impl RealmWorld {
             j.ch(',');
             j.key("homeDoors");
             j.ch('[');
-            for (x, y) in self.home.doors {
+            for &(x, y) in &self.home.doors {
                 j.ch('[');
                 j.f1(x);
                 j.ch(',');
@@ -515,7 +515,7 @@ impl RealmWorld {
         }
         j.ks("music", self.music);
         if self.home.enabled {
-            // 3.32: [inside, spot, door, 9 of room A, 9 of room B, previews A, previews B]
+            // 3.32: [inside, spot, door, 9 per room, previews per room]
             let h = &self.home;
             j.key("home");
             j.ch('[');
@@ -533,9 +533,12 @@ impl RealmWorld {
                 j.int(r.flooring as i64);
                 j.ch(',');
             }
-            j.int(h.ghosts(0) as i64);
-            j.ch(',');
-            j.int(h.ghosts(1) as i64);
+            for i in 0..h.rooms.len() {
+                if i > 0 {
+                    j.ch(',');
+                }
+                j.int(h.ghosts(i) as i64);
+            }
             j.raw("],");
             if h.seq != h.sent_seq {
                 let text = h.to_text();

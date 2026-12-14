@@ -1256,11 +1256,9 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
     let mut w = veins::add(w);
     spread_pickups(&mut w);
     clear_shrine_zones(&mut w);
-    // 3.32: las casitas de la Aldea Raíz (R-1) tienen adentro; las piezas van
-    // en filas nuevas bajo el mapa, así nada del reino cambia de lugar
-    if level_index == 0 {
-        w.add_home_rooms();
-    }
+    // 3.32/3.33: the houses of every realm can be entered; their rooms go in
+    // new rows under the map, so nothing in the realm moves
+    w.add_home_rooms();
     // R-10: lista de burbujeros (son indestructibles: no cambian)
     for r in 0..w.rows {
         for c in 0..w.cols {

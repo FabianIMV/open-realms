@@ -417,8 +417,9 @@ impl RealmWorld {
     }
 
     /// La primera vez que pasas junto a una veta, te explica cómo romperla (3.11).
+    /// 3.33: it waits while you stand at a house door, so the door's hint shows.
     pub(super) fn update_vein_hint(&mut self) {
-        if self.vein_hinted || self.frame % 10 != 0 {
+        if self.vein_hinted || self.frame % 10 != 0 || self.home.near >= 0 {
             return;
         }
         let c0 = (self.pcx() / TS).floor() as i32;

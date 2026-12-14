@@ -686,7 +686,7 @@ mod tests {
     fn the_map_has_its_pieces() {
         let w = build_realm_world(WORKSHOP_LEVEL);
         assert_eq!(w.realm, RealmId::Workshop);
-        assert_eq!((w.cols, w.rows), (360, 100));
+        assert_eq!((w.cols, w.play_rows()), (360, 100));
         assert!(w.shrines.len() >= 6);
         assert_eq!(w.fragments_needed, 6);
         assert!(w.chests.len() >= 8);

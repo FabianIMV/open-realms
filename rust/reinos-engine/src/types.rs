@@ -2051,15 +2051,20 @@ pub struct HomeRoom {
 pub const HOME_FLOOR_SLOTS: usize = 4;
 pub const HOME_WALL_SLOTS: usize = 3;
 
-/// 3.32: the two houses of Root Village (only R-1 has them)
+/// 3.32: the enterable houses of a realm (3.33: every realm has at least
+/// one; R-1 Root Village has two). See `sim/home.rs`.
 #[derive(Clone, Debug)]
 pub struct Home {
     pub enabled: bool,
+    /// The realm (picks the save keys, the names and the starter look)
+    pub level: usize,
     /// Rows of the realm you play in (the rooms go in rows under them)
     pub base_rows: usize,
-    /// 0 = your house (House A), 1 = the guest cottage (House B)
-    pub rooms: [HomeRoom; 2],
-    /// Bits of the furniture ids bought from the Barter Owl
+    /// One per house. In R-1: 0 = your house (House A), 1 = the guest
+    /// cottage (House B)
+    pub rooms: Vec<HomeRoom>,
+    /// Bits of the furniture ids bought from the Barter Owl (shared by the
+    /// houses of every realm)
     pub owned: u32,
     /// From the client: guardians beaten, fish caught, chests opened,
     /// achievements earned (they unlock furniture)
@@ -2070,10 +2075,10 @@ pub struct Home {
     pub at: i8,
     /// The door you stand at outdoors (-1 = none)
     pub near: i8,
-    /// Outdoor doors (x center, y of the ground)
-    pub doors: [(f32, f32); 2],
+    /// Outdoor doors (x center, y of the ground), one per house
+    pub doors: Vec<(f32, f32)>,
     /// Top-left cell of each room's shell
-    pub origin: [(i32, i32); 2],
+    pub origin: Vec<(i32, i32)>,
     /// Changes whenever the layout changes (the client saves it then)
     pub seq: u32,
     pub sent_seq: u32,
@@ -2496,8 +2501,8 @@ pub struct RealmWorld {
     pub ancient_trees: i32,
     pub critters_aged: i32,
     pub sphinx_falls: i32,
-    /// 3.32: the two little houses of Root Village (R-1) you can walk into
-    /// and decorate (see `sim/home.rs`)
+    /// 3.32: the little houses you can walk into and decorate (R-1 has two,
+    /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,
     /// Enemigos arrollados con la Estrella Prisma
     pub star_kills: i32,

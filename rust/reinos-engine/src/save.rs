@@ -409,7 +409,7 @@ impl RealmWorld {
         if self.fury_wins > 0 {
             kv("fury", format!("{},{}", self.fury_wins, self.fury_best));
         }
-        // 3.32: what's in the houses of Root Village (optional keys)
+        // 3.32/3.33: what's in the realm's houses (optional keys)
         if self.home.enabled {
             out.push_str(&self.home.to_text());
         }
@@ -425,7 +425,8 @@ impl RealmWorld {
             }
         }
         // 3.32: only the houses' layout and the progress that unlocks
-        // furniture (the client keeps them, so clearing R-1 never loses them)
+        // furniture (the client keeps them, so clearing a realm never loses
+        // them; 3.33: keys of other realms' houses are ignored)
         if map.contains_key("homeonly") {
             if !self.home.enabled {
                 return false;

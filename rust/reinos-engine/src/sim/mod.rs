@@ -261,7 +261,7 @@ impl RealmWorld {
         if c <= 0 || r < 0 || c >= self.cols as i32 - 1 || r >= self.rows as i32 - 1 {
             return;
         }
-        // 3.32: nothing breaks or fills the rooms of the houses
+        // 3.32: nothing breaks or fills the rooms of the houses (or the rows under the map)
         if self.home_protects(c, r) {
             return;
         }
