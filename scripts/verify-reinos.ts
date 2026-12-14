@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.34 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.35 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 25, '25 reinos');
+check(REALM_COUNT === 26, '26 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -2290,6 +2290,164 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-26 Humming Halls (3.35): X is the light switch. In the dark the filing
+// cabinets shuffle towards you, the flicker tubes fall, the swivel chairs
+// roll and the caution hoppers freeze. Y is the chalk: next to a seam it
+// draws a door that opens it, anywhere else it leaves a mark (a mark in the
+// Looping Hallway stops it from looping). Old Flicker rides its ceiling
+// rail: switch the lights off, wait for its battery to run out and stomp it
+// while it lies on the floor.
+{
+  const HALLS = 25;
+  const s = createRealmSession(HALLS, jsEngine);
+  const w = s.world;
+  check(w.realm === 'halls' && w.name === 'HUMMING HALLS' && w.code === 'R-26', 'R-26: Humming Halls');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.CARPET) >= 300 && count(T.HALL_WALL) >= 1000 && count(T.POOL_TILE) >= 60, `R-26: carpet, wallpaper and pool tiles (${count(T.CARPET)}, ${count(T.HALL_WALL)}, ${count(T.POOL_TILE)})`);
+  check(count(T.SEAM) >= 20 && count(T.SEAM_OPEN) === 0 && count(T.CABINET) >= 5 && !w.lightsOff, 'R-26: closed seams, filing cabinets, and the lights are on');
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'old_flicker' && w.guardian.name === 'OLD FLICKER', 'R-26: guardian Old Flicker');
+  for (const [k, n] of [['flicker_tube', 5], ['swivel_chair', 5], ['caution_hopper', 4], ['buzzfly', 5]] as const) {
+    check(w.enemies.filter((e) => e.kind === k).length >= n, `R-26: ${k}`);
+  }
+  check(w.music === 'halls' && BGM.has('halls'), `R-26: Fluorescent Hum plays (${w.music})`);
+  check(w.decor.some((d) => d.kind === 'exit_sign') && w.decor.some((d) => d.kind === 'false_exit') && w.decor.some((d) => d.kind === 'wall_door'), 'R-26: exit signs, lying exit signs and doors into walls');
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) {
+      w.player.invuln = 99;
+      evs.push(...stepRealmSession(s, input(), 700, 360));
+    }
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  const walk = (right: boolean, n: number) => {
+    for (let f = 0; f < n; f++) stepRealmSession(s, input(right ? { right: true } : { left: true }), 700, 360);
+  };
+  const stand = (c: number, r: number) => {
+    put(c, r);
+    idle(20);
+  };
+  /** Switches the lights off (true) or on (false) at once (debug 21) */
+  const lights = (off: boolean) => {
+    Engine.pe_debug(s.handle, 21, off ? 1 : 0);
+    idle(1);
+  };
+  const col = () => Math.floor((w.player.x + w.player.w / 2) / REALM_TILE);
+  const foot = () => Math.round((w.player.y + w.player.h) / REALM_TILE);
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // X flips the switch, and again after its cooldown
+  stand(10, 74);
+  let evs = press({ fire: true });
+  check(sfx(evs, 'lights_off') && w.lightsOff && w.switchesFlipped === 1, `R-26: X switches the lights off (${w.switchesFlipped})`);
+  idle(24);
+  evs = press({ fire: true });
+  check(sfx(evs, 'lights_on') && !w.lightsOff && w.switchesFlipped === 2, 'R-26: X again switches them back on');
+  // The filing cabinet of the Break Room only moves in the dark, towards you
+  stand(41, 74);
+  idle(120);
+  check(tileAt(37, 73) === T.CABINET, 'R-26: with the lights on the cabinet sits still');
+  lights(true);
+  idle(160);
+  check(tileAt(37, 73) === T.AIR && tileAt(40, 73) === T.CABINET, 'R-26: in the dark it shuffles over and stops next to you');
+  lights(false);
+  // Chalk on the stairs opens the stairwell into the ceiling
+  stand(62, 70);
+  evs = press({ spin: true });
+  check(sfx(evs, 'seam_open') && tileAt(62, 68) === T.SEAM_OPEN && tileAt(77, 59) === T.SEAM_OPEN && w.seamsOpened === 1, `R-26: Y draws a door on the seam and the stairwell opens (${w.seamsOpened})`);
+  // Away from seams, Y leaves a chalk mark
+  stand(30, 74);
+  idle(20);
+  evs = press({ spin: true });
+  check(sfx(evs, 'chalk_draw') && w.chalkMarks.length === 1 && w.chalkDrawn === 1, `R-26: Y leaves a chalk mark (${w.chalkMarks.length})`);
+  // The Looping Hallway puts you back at its start until you mark it
+  stand(125, 63);
+  walk(true, 700);
+  check(col() >= 99 && col() <= 141 && foot() === 63 && !w.loopBroken, `R-26: the hallway loops (col ${col()})`);
+  idle(20);
+  evs = press({ spin: true });
+  check(sfx(evs, 'loop_break') && w.loopBroken, 'R-26: a chalk mark breaks the loop');
+  walk(true, 400);
+  check(col() > 160, `R-26: ...and the hallway lets you through (col ${col()})`);
+  // Critters change with the lights: a chair still in the light, rolling in the dark
+  const nearest = (kind: string, c: number) => {
+    let best: (typeof w.enemies)[number] | undefined;
+    for (const e of w.enemies) if (e.kind === kind && (!best || Math.abs(e.x / REALM_TILE - c) < Math.abs(best.x / REALM_TILE - c))) best = e;
+    return best!;
+  };
+  stand(196, 74);
+  const chair = nearest('swivel_chair', 200);
+  const cx0 = chair.x;
+  idle(40);
+  check(Math.abs(chair.x - cx0) < 1, 'R-26: a swivel chair sits still in the light');
+  lights(true);
+  idle(30);
+  check(Math.abs(chair.x - cx0) > 20, `R-26: in the dark it rolls after you (${Math.round(chair.x - cx0)})`);
+  lights(false);
+  // Old Flicker: nothing reaches it on its rail; in the dark it falls
+  Engine.pe_debug(s.handle, 3, 0);
+  const mid = 327;
+  put(mid, 74);
+  idle(10);
+  const hp0 = w.guardian!.hp;
+  check(w.guardian!.state === 0 && w.guardian!.y < 52 * REALM_TILE, 'R-26: Old Flicker rides its ceiling rail');
+  /** Lights off and wait until it lies dazed on the floor, staying out from under it */
+  const dropIt = () => {
+    lights(true);
+    for (let f = 0; f < 240 && w.guardian!.state !== 3; f++) {
+      const g = w.guardian!;
+      put(g.x + g.w / 2 > mid * REALM_TILE ? 313 : 341, 74);
+      idle(1);
+    }
+    return w.guardian!.state === 3;
+  };
+  const stompIt = () => {
+    const g = w.guardian!;
+    put(Math.floor((g.x + g.w / 2) / REALM_TILE), 71);
+    return idle(24);
+  };
+  check(dropIt() && w.flickerFalls === 1, `R-26: with the lights off it runs out of battery and crashes down (${w.flickerFalls})`);
+  stompIt();
+  check(w.guardian!.hp < hp0 && !w.lightsOff, `R-26: a stomp hurts it, and it switches the lights back on (${w.guardian!.hp}/${hp0})`);
+  idle(200);
+  check(w.guardian!.state === 0, 'R-26: it climbs back onto its rail');
+  for (let round = 0; round < 10 && !w.guardian!.defeated; round++) {
+    dropIt();
+    stompIt();
+    idle(200);
+  }
+  check(w.guardian!.defeated, `R-26: Old Flicker is beaten (${w.flickerFalls} falls)`);
+  // The rematch: its fury is beaten the same way
+  const gc = Math.floor(w.gongX / REALM_TILE);
+  const gr = Math.round(w.gongY / REALM_TILE);
+  lights(false);
+  put(gc, gr);
+  idle(6);
+  stepRealmSession(s, input({ up: true }), 700, 360);
+  idle(2);
+  check(w.fury && w.guardian!.phase === 2 && w.guardian!.state === 0, 'R-26: the gong wakes Old Flicker\'s fury');
+  let most = 0;
+  for (let f = 0; f < 240; f++) {
+    put(mid, 74);
+    idle(1);
+    most = Math.max(most, w.projectiles.filter((p) => p.kind === 'buzz_spark').length);
+  }
+  check(most >= 3, `R-26: in its fury it drops three sparks at a time (${most})`);
+  for (let round = 0; round < 14 && w.fury; round++) {
+    dropIt();
+    stompIt();
+    idle(200);
+  }
+  check(!w.fury && w.furyWins === 1, `R-26: its fury is tamed (${w.furyWins})`);
+  destroyRealmSession(s);
+}
+
 // Pesca en todos los reinos
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
@@ -3294,4 +3452,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.34: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.35: TODAS LAS PRUEBAS PASARON 🦀🌍');

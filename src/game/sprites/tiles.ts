@@ -2419,6 +2419,158 @@ export function buildTileArt(): TileArt[] {
       add('bg_napwall', pc);
     }
   }
+  // R-26 Humming Halls. Every pattern repeats every 1, 2 or 4 tiles, so
+  // the Looping Hallway (8 tiles a stretch) looks exactly the same
+  {
+    const PAPER = hex('#e6d27a');
+    const PAPER_L = hex('#efdf92');
+    const PAPER_D = hex('#cdb762');
+    const CARPET = hex('#b7a578');
+    const CARPET_L = hex('#c7b78c');
+    const CARPET_D = hex('#9b8a5f');
+    const CEIL = hex('#e9e4d2');
+    const CEIL_D = hex('#c9c2a8');
+    const WHITE = hex('#ffffff');
+    const METAL = hex('#a9aca4');
+    const METAL_L = hex('#d2d5cc');
+    const METAL_D = hex('#7c7f77');
+    const POOL = hex('#eef6f8');
+    const POOL_G = hex('#b6ccd2');
+    const CONCRETE = hex('#a3a196');
+    // Mono-yellow wallpaper: thin vertical stripes and a faint damp stain
+    const wallpaper = (pc: ReturnType<typeof canvas>, alpha = 255) => {
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const stripe = x % 4 === 0 ? PAPER_D : x % 4 === 2 ? PAPER_L : PAPER;
+          pc.set(x, y, alpha < 255 ? hex('#e6d27a', alpha) : stripe);
+        }
+      }
+    };
+    {
+      const pc = canvas();
+      wallpaper(pc);
+      for (let x = 2; x < 6; x++) pc.set(x, 12, hex('#d9c36d'));
+      add('t_hallwall', pc);
+    }
+    // The drop ceiling (a wall tile with air under it): grid panels
+    for (const light of [0, 1, 2]) {
+      const pc = canvas();
+      wallpaper(pc);
+      pc.rect(0, 9, S, 7, CEIL);
+      pc.rect(0, 9, S, 1, CEIL_D);
+      pc.rect(0, 15, S, 1, METAL_D);
+      pc.rect(0, 9, 1, 7, CEIL_D);
+      for (let k = 0; k < 5; k++) pc.set(2 + k * 3, 11 + (k % 2) * 2, CEIL_D);
+      if (light) {
+        // A fluorescent panel: lit (1) or off (2)
+        pc.rect(2, 11, 12, 5, light === 1 ? hex('#fefce8') : hex('#8f8c7c'));
+        pc.rect(2, 15, 12, 1, light === 1 ? WHITE : hex('#6f6c5e'));
+        pc.rect(2, 11, 12, 1, METAL_L);
+      }
+      add(light === 0 ? 't_hallceil' : light === 1 ? 't_hallceil_light' : 't_hallceil_dark', pc);
+    }
+    // Damp beige carpet (with a darker top edge where it meets the wall)
+    for (let v = 0; v < 2; v++) {
+      for (const top of [false, true]) {
+        const pc = canvas();
+        speckle(pc, 911 + v, CARPET, CARPET_D, CARPET_L, 0.2, 0.18);
+        if (top) {
+          pc.rect(0, 0, S, 1, CARPET_L);
+          pc.rect(0, 1, S, 1, CARPET_D);
+          // A damp patch
+          if (v) for (let x = 5; x < 11; x++) pc.set(x, 3 + (x % 2), hex('#8d7d55'));
+        }
+        add(`t_carpet${top ? '_top' : ''}_${v}`, pc);
+      }
+    }
+    // A seam in the wallpaper: two strips that don't quite match
+    {
+      const pc = canvas();
+      wallpaper(pc);
+      for (let y = 0; y < S; y++) {
+        pc.set(7, y, hex('#b9a253'));
+        if (y % 3 !== 1) pc.set(8, y, PAPER_L);
+      }
+      pc.set(9, 4, hex('#c8b05c'));
+      pc.set(6, 11, hex('#c8b05c'));
+      add('t_seam', pc);
+    }
+    // A seam with a chalk door on it: a dark gap with a chalk outline
+    {
+      const pc = canvas();
+      pc.rect(0, 0, S, S, hex('#2b2617'));
+      for (let y = 0; y < S; y += 2) pc.set(0, y, hex('#f5f5f4'));
+      for (let y = 1; y < S; y += 2) pc.set(15, y, hex('#f5f5f4'));
+      pc.set(4, 6, hex('#3a3422'));
+      pc.set(11, 10, hex('#3a3422'));
+      add('t_seam_open', pc);
+    }
+    // A grey filing cabinet: three drawers with handles
+    for (const top of [false, true]) {
+      const pc = canvas();
+      pc.rect(0, 0, S, S, METAL);
+      pc.rect(0, 0, 1, S, METAL_L);
+      pc.rect(15, 0, 1, S, METAL_D);
+      for (let k = 0; k < 3; k++) {
+        const y = 1 + k * 5;
+        pc.rect(2, y, 12, 4, METAL_L);
+        pc.rect(2, y + 3, 12, 1, METAL_D);
+        pc.rect(6, y + 1, 4, 1, METAL_D);
+        pc.set(12, y + 1, hex('#f5f5f4'));
+      }
+      if (top) pc.rect(0, 0, S, 1, WHITE);
+      add(top ? 't_cabinet_top' : 't_cabinet', pc);
+    }
+    // White pool tiles with grey grout (and a blue-green line on top)
+    for (const top of [false, true]) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) pc.set(x, y, x % 8 === 0 || y % 8 === 0 ? POOL_G : POOL);
+      pc.set(3, 3, WHITE);
+      pc.set(11, 11, WHITE);
+      if (top) {
+        pc.rect(0, 0, S, 2, hex('#5eb8c9'));
+        pc.rect(0, 2, S, 1, POOL_G);
+      }
+      add(top ? 't_pooltile_top' : 't_pooltile', pc);
+    }
+    // Stockroom shelves (PLANK in the halls): grey steel with cardboard
+    {
+      const pc = canvas();
+      pc.rect(0, 0, S, 3, METAL_L);
+      pc.rect(0, 3, S, 2, METAL_D);
+      pc.rect(1, 5, 1, 11, METAL_D);
+      pc.rect(14, 5, 1, 11, METAL_D);
+      add('t_shelf', pc);
+    }
+    // Concrete (STONE in the halls): the garage and the slab under the carpet
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      speckle(pc, 917 + v, CONCRETE, hex('#8f8d83'), hex('#b5b3a8'), 0.14, 0.12);
+      if (v) pc.line(3, 4, 9, 7, hex('#7f7d73'));
+      add(`t_concrete_${v}`, pc);
+    }
+    // Backdrops: wallpaper with a skirting board, pool tiles, bare concrete
+    for (const skirt of [false, true]) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) pc.set(x, y, x % 4 === 0 ? hex('#bfab58') : x % 4 === 2 ? hex('#d3c069') : hex('#c9b660'));
+      if (skirt) {
+        pc.rect(0, 12, S, 4, hex('#a8956a'));
+        pc.rect(0, 12, S, 1, hex('#c4b086'));
+      }
+      add(skirt ? 'bg_hallpaper_skirt' : 'bg_hallpaper', pc);
+    }
+    {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) pc.set(x, y, x % 8 === 0 || y % 8 === 0 ? hex('#9fb7bd') : hex('#d6e6ea'));
+      add('bg_pooltile', pc);
+    }
+    {
+      const pc = canvas();
+      speckle(pc, 919, hex('#7c7a70'), hex('#6c6a61'), hex('#8a887e'), 0.12, 0.1);
+      pc.rect(0, 15, S, 1, hex('#6a685f'));
+      add('bg_concrete', pc);
+    }
+  }
   // CLOUD_SEA (2 cuadros) + superficie: mar de nubes espesas
   for (let f = 0; f < 2; f++) {
     const pc = canvas();

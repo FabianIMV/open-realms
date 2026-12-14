@@ -99,6 +99,8 @@ const plan: Array<{
   rotUnder?: boolean;
   /** 3.34 (R-25): close (1) or open (0) your eyes at once (pe_debug 20), before placing the player */
   eyes?: number;
+  /** 3.35 (R-26): switch the lights off (1) or on (0) at once (pe_debug 21), after placing the player */
+  lights?: number;
   /** 3.32: furniture to place (pe_debug 19: [slot, id]; slot 7 wallpaper, 8 floor), then walk into `house` and stand at spot `at` (cells from the left wall) */
   home?: { house: number; place: Array<[number, number]>; at: number; night?: boolean };
   /** 3.18: entrada para cada fotograma de `until` */
@@ -340,6 +342,14 @@ const plan: Array<{
   { realm: 24, name: 'frame_reverie_bridge', frames: 30, pos: [254, 74], eyes: 1 },
   { realm: 24, name: 'frame_reverie_boss', frames: 100, boss: true, pos: [318, 74] },
   { realm: 24, name: 'frame_reverie_drop', frames: 2, boss: true, pos: [324, 64], eyes: 1, until: (w) => Math.abs((w.guardian?.x ?? 0) + (w.guardian?.w ?? 0) / 2 - (w.player.x + w.player.w / 2)) < 20 },
+  { realm: 25, name: 'frame_halls_village', frames: 60, input: { right: true } },
+  { realm: 25, name: 'frame_halls_dark', frames: 40, pos: [30, 74], lights: 1 },
+  { realm: 25, name: 'frame_halls_stairs', frames: 1, pos: [62, 70], actions: [[{ spin: true }, 1], [{}, 30]] },
+  { realm: 25, name: 'frame_halls_loop', frames: 40, pos: [120, 63] },
+  { realm: 25, name: 'frame_halls_pools', frames: 40, pos: [200, 74] },
+  { realm: 25, name: 'frame_halls_garage', frames: 40, pos: [290, 74], lights: 1 },
+  { realm: 25, name: 'frame_halls_boss', frames: 100, boss: true, pos: [322, 74] },
+  { realm: 25, name: 'frame_halls_fall', frames: 2, boss: true, pos: [322, 74], lights: 1, until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 22, name: 'frame_manor_spook', frames: 30, boss: true, pos: [245, 72], form: 1, chaseDuke: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 19, name: 'frame_seasons_slip', frames: 12, boss: true, season: 3, pos: [270, 70], until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 17, name: 'frame_railway_village', frames: 60, input: { right: true } },
@@ -448,6 +458,7 @@ for (const p of plan) {
     Engine.pe_debug(s.handle, 5, (p.pos[0] << 16) | p.pos[1]);
     for (let f = 0; f < 20; f++) stepRealmSession(s, blank(), VW, VH);
   }
+  if (p.lights != null) Engine.pe_debug(s.handle, 21, p.lights);
   if (p.possess) {
     if (p.pos) Engine.pe_debug(s.handle, 5, (p.pos[0] << 16) | p.pos[1]);
     Engine.pe_debug(s.handle, 17, 2);

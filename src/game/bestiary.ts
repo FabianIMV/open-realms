@@ -115,6 +115,10 @@ export const BEASTS: BeastInfo[] = [
   { kind: 'pool_ducky', name: 'Pool Ducky', realms: [24], tip: 'A rubber duck that waddles around the pools and hops at you with a squeak. A waking critter: blink (X) and you walk right through it.' },
   { kind: 'daydream_moth', name: 'Daydream Moth', realms: [24], tip: 'A soft moth that drifts after you in lazy loops. It only exists in the dream: with your eyes open it cannot touch you, and you cannot touch it.' },
   { kind: 'doorling', name: 'Doorling', realms: [24], tip: 'A little door on legs. It creaks, swings open and charges. A dream critter that takes two stomps: open your eyes (X) if you would rather not meet it.' },
+  { kind: 'flicker_tube', name: 'Flicker Tube', realms: [25], tip: 'A fluorescent tube that creeps along the ceiling and drops a buzzing spark when you walk under it. Switch the lights off (X): it loses its grip and lies dazed on the floor, ready for a stomp.' },
+  { kind: 'swivel_chair', name: 'Swivel Chair', realms: [25], tip: 'An office chair that sits perfectly still while the lights are on. In the dark it rolls after you, faster than you would think.' },
+  { kind: 'caution_hopper', name: 'Caution Hopper', realms: [25], tip: 'A wet-floor sign that hops after you whenever it can see you. Switch the lights off (X) and it freezes where it stands: walk right past it.' },
+  { kind: 'buzzfly', name: 'Buzzfly', realms: [25], tip: 'A moth that circles its favourite lamp. When the lights go out, you are the only glow left, and it drifts after you.' },
 ];
 
 export const GUARDIANS: GuardianInfo[] = [
@@ -143,6 +147,7 @@ export const GUARDIANS: GuardianInfo[] = [
   { kind: 'phantom_duke', name: 'PHANTOM DUKE', realm: 22, sprite: 'b_duke0', tip: 'Your blows pass right through him, and he hides inside the haunted pillars of his ballroom. Turn into a ghost (X) and touch him: spooked, he falls to the floor. Back in your body, stomp him!' },
   { kind: 'eon_sphinx', name: 'EON SPHINX', realm: 23, sprite: 'b_sphinx0', tip: 'Time cannot touch it, but it can touch the floor. Wait for it to prowl over the plank bridge, age the planks (Y) and it crashes into the pit. Stomp it while it is stuck, then rewind the bridge (X) to mend it.' },
   { kind: 'dreaming_set', name: 'THE DREAMING SET', realm: 24, sprite: 'b_dreaming_set0', tip: 'It only exists in the waking world, and it floats too high to reach from the floor. Close your eyes (X), climb the dream steps onto the walkway above it and open your eyes right over it: you drop onto its screen.' },
+  { kind: 'old_flicker', name: 'OLD FLICKER', realm: 25, sprite: 'b_old_flicker0', tip: 'A giant light fixture that slides along the ceiling rail of the Grand Room, far out of reach. Switch the lights off (X): it runs on its backup battery for a moment, then crashes to the floor, dazed. Stomp it before it switches the lights back on!' },
 ];
 
 const BY_KIND = new Map<string, BeastInfo>(BEASTS.map((b) => [b.kind, b]));

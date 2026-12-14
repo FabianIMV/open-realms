@@ -1918,6 +1918,113 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.44
       );
+    case 'lights_off':
+      // R-26: the switch clicks and the tubes die down with a falling hum
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.03, freqStart: 5000, gain: 0.08, decay: true },
+          { wave: 'pulse50', startSec: 0.02, durSec: 0.36, freqStart: midiFreq(46), freqEnd: midiFreq(31), gain: 0.07, decay: true },
+          { wave: 'pulse12', startSec: 0.02, durSec: 0.22, freqStart: midiFreq(82), freqEnd: midiFreq(70), gain: 0.02, decay: true },
+        ],
+        0.42
+      );
+    case 'lights_on':
+      // R-26: the switch clicks, the tubes tink-tink and buzz back to life
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.03, freqStart: 5000, gain: 0.08, decay: true },
+          { wave: 'pulse12', startSec: 0.04, durSec: 0.04, freqStart: midiFreq(88), gain: 0.05, decay: true },
+          { wave: 'pulse12', startSec: 0.11, durSec: 0.04, freqStart: midiFreq(88), gain: 0.05, decay: true },
+          { wave: 'pulse50', startSec: 0.14, durSec: 0.3, freqStart: midiFreq(34), freqEnd: midiFreq(46), gain: 0.06 },
+        ],
+        0.46
+      );
+    case 'seam_open':
+      // R-26: a chalk door on a seam, and the wall swings open with a creak
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.14, freqStart: 2600, freqEnd: 1800, gain: 0.04 },
+          { wave: 'pulse12', startSec: 0.12, durSec: 0.3, freqStart: midiFreq(52), freqEnd: midiFreq(59), gain: 0.05 },
+          { wave: 'triangle', startSec: 0.36, durSec: 0.16, freqStart: midiFreq(67), freqEnd: midiFreq(74), gain: 0.15, decay: true },
+        ],
+        0.54
+      );
+    case 'chalk_draw':
+      // R-26: a quick scratch of chalk on the wallpaper
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.06, freqStart: 4200, freqEnd: 3000, gain: 0.05, decay: true },
+          { wave: 'noise', startSec: 0.07, durSec: 0.05, freqStart: 3800, freqEnd: 2800, gain: 0.04, decay: true },
+        ],
+        0.14
+      );
+    case 'loop_break':
+      // R-26: the hallway notices your mark: a hum that bends and lets go
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.5, freqStart: midiFreq(43), freqEnd: midiFreq(50), gain: 0.06 },
+          ...[0, 1, 2].map((i) => ({ wave: 'triangle' as WaveKind, startSec: 0.18 + i * 0.08, durSec: 0.14, freqStart: midiFreq([62, 66, 69][i]), gain: 0.12, decay: true })),
+        ],
+        0.6
+      );
+    case 'loop_hum':
+      // R-26: a faint déjà-vu: the same little two-note hum, twice
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.12, freqStart: midiFreq(62), gain: 0.05, decay: true },
+          { wave: 'pulse25', startSec: 0.13, durSec: 0.12, freqStart: midiFreq(65), gain: 0.05, decay: true },
+          { wave: 'pulse25', startSec: 0.34, durSec: 0.12, freqStart: midiFreq(62), gain: 0.035, decay: true },
+          { wave: 'pulse25', startSec: 0.47, durSec: 0.12, freqStart: midiFreq(65), gain: 0.035, decay: true },
+        ],
+        0.62
+      );
+    case 'cabinet_shuffle':
+      // R-26: a filing cabinet scrapes one step across the carpet
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 700, freqEnd: 400, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.1, freqStart: midiFreq(38), freqEnd: midiFreq(33), gain: 0.18, decay: true },
+          { wave: 'pulse12', startSec: 0.08, durSec: 0.04, freqStart: midiFreq(76), gain: 0.02, decay: true },
+        ],
+        0.18
+      );
+    case 'tube_buzz':
+      // R-26: a flicker tube crackles and drops a spark
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.18, freqStart: midiFreq(46), gain: 0.05, decay: true },
+          { wave: 'noise', startSec: 0.02, durSec: 0.1, freqStart: 6000, freqEnd: 3000, gain: 0.04, decay: true },
+        ],
+        0.22
+      );
+    case 'caution_hop':
+      // R-26: a wet-floor sign clacks and hops
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.03, freqStart: 2500, gain: 0.06, decay: true },
+          { wave: 'pulse25', startSec: 0.01, durSec: 0.09, freqStart: midiFreq(67), freqEnd: midiFreq(74), gain: 0.07, decay: true },
+        ],
+        0.14
+      );
+    case 'flicker_fall':
+      // R-26: Old Flicker's battery runs out: a dying whine before it drops
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.45, freqStart: midiFreq(84), freqEnd: midiFreq(60), gain: 0.04 },
+          { wave: 'pulse50', startSec: 0, durSec: 0.45, freqStart: midiFreq(46), freqEnd: midiFreq(34), gain: 0.05, decay: true },
+        ],
+        0.5
+      );
+    case 'flicker_buzz':
+      // R-26: Old Flicker buzzes loudly and drops its sparks
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.3, freqStart: midiFreq(41), gain: 0.07, decay: true },
+          { wave: 'pulse25', startSec: 0, durSec: 0.3, freqStart: midiFreq(53), gain: 0.03, decay: true },
+          { wave: 'noise', startSec: 0.04, durSec: 0.16, freqStart: 7000, freqEnd: 3500, gain: 0.04, decay: true },
+        ],
+        0.36
+      );
     case 'bamboo_water':
       // R-22: the watering can: a gurgle of water and a little splash
       return renderToneEvents(

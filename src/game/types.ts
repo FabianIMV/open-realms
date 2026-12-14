@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -51,6 +51,7 @@ export type BgmTrackId =
   | 'manor'
   | 'temple'
   | 'reverie'
+  | 'halls'
   | 'power'
   | 'boss';
 
@@ -85,6 +86,7 @@ export const ALL_BGM: BgmTrackId[] = [
   'manor',
   'temple',
   'reverie',
+  'halls',
   'power',
   'boss',
 ];
@@ -264,6 +266,17 @@ export const ALL_SFX = [
   'ducky_squeak',
   'doorling_creak',
   'set_static',
+  'lights_off',
+  'lights_on',
+  'seam_open',
+  'chalk_draw',
+  'loop_break',
+  'loop_hum',
+  'cabinet_shuffle',
+  'tube_buzz',
+  'caution_hop',
+  'flicker_fall',
+  'flicker_buzz',
   'grow',
   'gargoyle',
   'gate_close',
@@ -568,8 +581,20 @@ export const T = {
   WAKE_SOLID: 127,
   /** Waking tile, eyes closed (R-25): only a faint picture you walk through */
   WAKE_FAINT: 128,
+  /** Damp beige carpet (R-26): the floor of the halls */
+  CARPET: 129,
+  /** Mono-yellow wallpaper wall (R-26) */
+  HALL_WALL: 130,
+  /** A seam in the wallpaper (R-26): a wall until you chalk a door on it */
+  SEAM: 131,
+  /** A seam with a chalk door on it (R-26): open, you walk through */
+  SEAM_OPEN: 132,
+  /** Filing cabinet (R-26): solid; shuffles towards you in the dark */
+  CABINET: 133,
+  /** White pool tiles (R-26) */
+  POOL_TILE: 134,
 } as const;
-export const TILE_COUNT = 129;
+export const TILE_COUNT = 135;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -623,7 +648,8 @@ export function isSolidTile(t: number): boolean {
     t === T.TRUNK ||
     t === T.CROWN ||
     t === T.DREAM_FAINT ||
-    t === T.WAKE_FAINT
+    t === T.WAKE_FAINT ||
+    t === T.SEAM_OPEN
   );
 }
 
@@ -732,9 +758,13 @@ export type EnemyKind =
   | 'pool_ducky'
   | 'daydream_moth'
   | 'doorling'
+  | 'flicker_tube'
+  | 'swivel_chair'
+  | 'caution_hopper'
+  | 'buzzfly'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker';
 
 export type PickupKind =
   | 'orb'
@@ -827,9 +857,14 @@ export type DecorKind =
   | 'sundial'
   | 'lone_door'
   | 'giant_flower'
-  | 'swing_set';
+  | 'swing_set'
+  | 'exit_sign'
+  | 'false_exit'
+  | 'wall_door'
+  | 'water_cooler'
+  | 'office_plant';
 
-export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark';
+export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark';
 
 export interface PlayerView {
   x: number;
@@ -1473,6 +1508,22 @@ export interface RealmView {
   doorTrips: number;
   dreamCritters: number;
   setDrops: number;
+  /** R-26: the lights (off = the dark, where cabinets shuffle and tubes
+   * fall), the cooldowns of the switch (X) and the chalk (Y), whether the
+   * Looping Hallway was marked, where Old Flicker slides and the chalk marks
+   * on the walls ([col, row, dir]) */
+  lightsOff: boolean;
+  switchCool: number;
+  chalkCool: number;
+  loopBroken: boolean;
+  flickerDir: number;
+  chalkMarks: [number, number, number][];
+  /** R-26: switches flipped, chalk strokes, seams opened and times Old
+   * Flicker crashed to the floor */
+  switchesFlipped: number;
+  chalkDrawn: number;
+  seamsOpened: number;
+  flickerFalls: number;
   /** 3.11: vetas y vetas de gemas rotas en este reino */
   veinsBroken: number;
   gemsBroken: number;
@@ -1757,6 +1808,16 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'DOOR',
     accent: '#f9a8d4',
   },
+  {
+    id: 'halls',
+    code: 'R-26',
+    name: 'HUMMING HALLS',
+    tagline: 'Switch the lights off to wake what sleeps in the light, and chalk doors onto the seams of an office that never ends',
+    guardianName: 'OLD FLICKER',
+    toolX: 'SWITCH',
+    toolY: 'CHALK',
+    accent: '#fde047',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -1848,6 +1909,9 @@ export interface PlayerStats {
   /** 3.34: blinks and trips through the memory door in R-25 */
   blinks: number;
   doorTrips: number;
+  /** 3.35: light switches flipped and chalk strokes in R-26 */
+  lightFlips: number;
+  chalkStrokes: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

@@ -128,6 +128,12 @@ const TILE_RGB: Record<number, [number, number, number]> = {
   [T.DREAM_SOLID]: [196, 181, 253],
   [T.WAKE_SOLID]: [134, 220, 170],
   [T.WAKE_FAINT]: [90, 130, 110],
+  [T.CARPET]: [176, 160, 118],
+  [T.HALL_WALL]: [214, 196, 110],
+  [T.SEAM]: [200, 182, 100],
+  [T.SEAM_OPEN]: [120, 110, 70],
+  [T.CABINET]: [150, 156, 150],
+  [T.POOL_TILE]: [226, 236, 240],
 };
 
 /** Con el Detector de Vetas (3.11) las vetas brillan aunque la zona no esté explorada. */

@@ -119,6 +119,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'puerta', title: 'Door to Door', desc: 'Step through the memory door 25 times' },
   { id: 'lucecita', title: 'Night Light', desc: 'Beat 15 dream critters in the Pastel Reverie' },
   { id: 'televisor', title: 'Off the Air', desc: 'Defeat the Dreaming Set' },
+  { id: 'interruptor', title: 'Lights Out', desc: 'Flip the light switch 100 times' },
+  { id: 'tiza', title: 'Chalk It Up', desc: 'Draw 40 chalk marks on the walls' },
+  { id: 'costura', title: 'Hidden Seams', desc: 'Open the 3 seams of the Humming Halls' },
+  { id: 'fluorescente', title: 'Burnt Out', desc: 'Defeat Old Flicker' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -204,6 +208,8 @@ interface Snapshot {
   ages: number;
   blinks: number;
   doorTrips: number;
+  lightFlips: number;
+  chalkStrokes: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -292,6 +298,8 @@ function snap(w: RealmView): Snapshot {
     ages: w.timeAges ?? 0,
     blinks: w.blinks ?? 0,
     doorTrips: w.doorTrips ?? 0,
+    lightFlips: w.switchesFlipped ?? 0,
+    chalkStrokes: w.chalkDrawn ?? 0,
   };
 }
 
@@ -391,6 +399,8 @@ export class AchievementTracker {
     add('ages', now.ages - b.ages);
     add('blinks', now.blinks - b.blinks);
     add('doorTrips', now.doorTrips - b.doorTrips);
+    add('lightFlips', now.lightFlips - b.lightFlips);
+    add('chalkStrokes', now.chalkStrokes - b.chalkStrokes);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -527,6 +537,10 @@ export class AchievementTracker {
       puerta: stats.doorTrips >= 25,
       lucecita: w.realm === 'reverie' && w.dreamCritters >= 15,
       televisor: w.realm === 'reverie' && w.guardian?.defeated === true,
+      interruptor: stats.lightFlips >= 100,
+      tiza: stats.chalkStrokes >= 40,
+      costura: w.realm === 'halls' && w.seamsOpened >= 3,
+      fluorescente: w.realm === 'halls' && w.guardian?.defeated === true,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

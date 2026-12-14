@@ -213,6 +213,13 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#f9a8d4', R: '#db2777', w: '#c4b5fd', y: '#fdf2f8', Y: '#bae6fd', b: '#a5b4fc', B: '#6366f1', u: '#831843' },
   },
   {
+    id: 'turno_noche',
+    name: 'Night Shift',
+    realm: 25,
+    how: 'Beat Old Flicker (R-26)',
+    colors: { r: '#facc15', R: '#a16207', w: '#e7dcb6', y: '#fef9c3', Y: '#fde047', b: '#8b7d5a', B: '#4a4130', u: '#3f3a2a' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,

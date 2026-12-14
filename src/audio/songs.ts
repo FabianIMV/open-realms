@@ -1155,6 +1155,43 @@ function reverieSong(): Song {
   };
 }
 
+/**
+ * R-26 Humming Halls: "Fluorescent Hum", D minor at 84 bpm. A thin, nasal
+ * drone hums under everything like the lights; a buzzing square bass pulses
+ * on every eighth. The lonely lead keeps losing its place: the same little
+ * phrase comes back again and again, like a hallway you've walked before,
+ * until it finally finds a way out (and loops back to the start).
+ */
+function hallsSong(): Song {
+  const ch = ['Dm', 'Dm', 'A#maj7', 'A#maj7', 'Gm', 'Gm', 'A', 'A', 'Dm', 'Dm', 'A#maj7', 'Gm', 'Dm', 'Em', 'A', 'A'];
+  const lead = bars(
+    'D5 . . . . . . . F5 . . . E5 . . .',
+    'D5 . . . . . . . - . . . . . . .',
+    'D5 . . . . . . . F5 . . . E5 . . .',
+    'D5 . . . . . A4 . - . . . . . . .',
+    'G4 . . . A#4 . . . D5 . . . C5 . A#4 .',
+    'A4 . . . . . . . - . . . G4 . A4 .',
+    'C#5 . . . E5 . . . A5 . . . G5 . E5 .',
+    'C#5 . . . . . . . - . . . . . . .',
+    'D5 . . . . . . . F5 . . . E5 . . .',
+    'D5 . . . . . . . F5 . . . E5 . . .',
+    'D5 . . . . . . . F5 . . . E5 . . .',
+    'D5 . . . G5 . . . A#4 . . . A4 . . .',
+    'A5 . . . . . . . G5 . F5 . E5 . . .',
+    'G5 . . . . . . . - . . . E5 . F5 .',
+    'E5 . . . . . . . C#5 . . . A4 . . .',
+    'A4 . . . . . . . - . . . . . . .'
+  );
+  return {
+    bpm: 84,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD, duty: 0.25, gain: 0.13, vibrato: 0.15, vibratoRate: 6, echo: 0.35 }, steps: lead },
+    harmony: { inst: { ...PAD, duty: 0.125, gain: 0.05 }, steps: arp(ch, '0 . . . . . . . 2 . . . . . . .', 3) },
+    bass: { inst: { ...BASS, duty: 0.5, gain: 0.15 }, steps: bassLine(ch, 'R . R . R . R . R . R . 5 . R .') },
+    drums: { steps: drumLoop('K . . . . . . . . . H . . . . .', 16, 'K . . . . . . . K . H . . . H .'), gain: 0.03 },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // ESTRELLA PRISMA — "Carrera Prisma" (la menor, 168 bpm: diez segundos a toda
 // velocidad; el arpegio sube como un arcoíris y el bajo salta de octava)
@@ -1212,6 +1249,7 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   manor: manorSong,
   temple: templeSong,
   reverie: reverieSong,
+  halls: hallsSong,
   power: powerSong,
   boss: bossSong,
 };

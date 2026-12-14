@@ -226,6 +226,7 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       if (w.realm === 'reverie') return `t_grass_pastel_${v % 2}`;
       return `t_grass_${v % 2}`;
     case T.STONE:
+      if (w.realm === 'halls') return `t_concrete_${(c >> 1) % 2}`;
       return w.realm === 'volcano' ? `t_basalt_${v % 2}` : `t_stone_${v % 2}`;
     case T.BEDROCK:
       return 't_bedrock';
@@ -252,7 +253,7 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
     case T.METAL:
       return 't_metal';
     case T.PLANK:
-      return 't_plank';
+      return w.realm === 'halls' ? 't_shelf' : 't_plank';
     case T.CORAL:
       return 't_coral';
     case T.ROOT:
@@ -520,6 +521,28 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       return !isSolidTile(above) ? 't_wake_top' : 't_wake';
     case T.WAKE_FAINT:
       return 't_wake_faint';
+    case T.CARPET:
+      // R-26: damp beige carpet (every pattern repeats every 1, 2 or 4
+      // tiles, so the Looping Hallway looks exactly the same)
+      return !isSolidTile(above) ? `t_carpet_top_${(c >> 1) % 2}` : `t_carpet_${c % 2}`;
+    case T.HALL_WALL: {
+      // Wallpaper, or a drop ceiling over open air: a fluorescent panel
+      // every 4 tiles, lit unless the lights are off (one now and then
+      // flickers)
+      const below = r + 1 < w.rows ? w.tiles[(r + 1) * w.cols + c] : T.AIR;
+      if (isSolidTile(below)) return 't_hallwall';
+      if (c % 4 !== 1) return 't_hallceil';
+      if (w.lightsOff) return 't_hallceil_dark';
+      return (c * 31 + r * 17 + Math.floor(frame / 9)) % 53 === 0 ? 't_hallceil_dark' : 't_hallceil_light';
+    }
+    case T.SEAM:
+      return 't_seam';
+    case T.SEAM_OPEN:
+      return 't_seam_open';
+    case T.CABINET:
+      return !isSolidTile(above) ? 't_cabinet_top' : 't_cabinet';
+    case T.POOL_TILE:
+      return !isSolidTile(above) ? 't_pooltile_top' : 't_pooltile';
     case T.SOAP:
       return `t_soap_${v % 2}`;
     case T.VENT:
@@ -1226,6 +1249,12 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
       }
     }
     rect(c, 0, farY + 238, viewW, viewH, '#1e3a5f');
+    return;
+  }
+  if (w.realm === 'halls') {
+    // R-26: there is no sky in the halls; the wallpaper backdrop covers the
+    // rooms and this is only seen past the edges
+    skyBands(c, viewW, viewH, w.lightsOff ? ['#0b0a06', '#0d0c07', '#0f0e08'] : ['#2a2614', '#2e2a16', '#322e18']);
     return;
   }
   if (w.realm === 'reverie') {
@@ -2049,6 +2078,10 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fTempleWall = a.frames.get('bg_templewall');
   const fTempleFrieze = a.frames.get('bg_templewall_frieze');
   const fNapWall = a.frames.get('bg_napwall');
+  const fHallPaper = a.frames.get('bg_hallpaper');
+  const fHallSkirt = a.frames.get('bg_hallpaper_skirt');
+  const fPoolWall = a.frames.get('bg_pooltile');
+  const fConcrete = a.frames.get('bg_concrete');
   // Pared de fondo de huecos cerrados, tapones abiertos y pozos (3.11.1)
   const wallMask = backdropMask(w);
   const fWall =
@@ -2092,6 +2125,19 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         if ((r > w.surface[cc] && !open) || wallMask[r * w.cols + cc]) {
           const halls = inside && (r < 68 || (cc >= 180 && cc <= 207 && r < 76));
           batch.add(halls ? (r % 6 === 2 ? fTempleFrieze : fTempleWall) : fStone, cc * TS, r * TS);
+        }
+        continue;
+      }
+      if (w.realm === 'halls') {
+        // R-26: yellow wallpaper (with a skirting board along the floor),
+        // white tiles in the Pool Rooms, bare concrete in the Stockroom and
+        // the Garage and under the carpet
+        if (r > 74) batch.add(fStone, cc * TS, r * TS);
+        else if (cc >= 168 && cc <= 253 && r >= 58) batch.add(fPoolWall, cc * TS, r * TS);
+        else if (cc >= 254 && cc <= 309) batch.add(fConcrete, cc * TS, r * TS);
+        else {
+          const floor = r + 1 < w.rows && isSolidTile(w.tiles[(r + 1) * w.cols + cc]);
+          batch.add(floor ? fHallSkirt : fHallPaper, cc * TS, r * TS);
         }
         continue;
       }
@@ -2254,6 +2300,38 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     const name = 'd_' + d.kind;
     const skin = d.kind === 'house_a' || d.kind === 'house_b' ? `${name}@${w.realm}` : '';
     batch.foot(skin && a.frames.has(skin) ? skin : name, d.x, d.y + 2);
+  }
+  // R-26: the exit signs that tell the truth glow in the dark; the ones
+  // that lie glow while the lights are on. Chalk marks on the walls
+  if (w.realm === 'halls') {
+    batch.flush(c);
+    fill.setAntiAlias(true);
+    for (const d of w.decor) {
+      if (d.kind !== 'exit_sign' && d.kind !== 'false_exit') continue;
+      if (!inView(d.x, d.y - 12, 120)) continue;
+      const lit = d.kind === 'exit_sign' ? w.lightsOff : !w.lightsOff;
+      if (!lit) continue;
+      const k = d.kind === 'false_exit' && Math.floor(t / 5 + d.x) % 23 === 0 ? 0.05 : 1;
+      fill.setColor(col('#4ade80'));
+      fill.setAlphaf((0.2 + Math.sin(t * 0.06 + d.x) * 0.04) * k);
+      c.drawCircle(d.x, d.y - 12, 26, fill);
+      fill.setAlphaf(0.35 * k);
+      c.drawCircle(d.x, d.y - 12, 14, fill);
+    }
+    fill.setAlphaf(1);
+    stroke.setColor(col('#f5f5f4'));
+    stroke.setStrokeWidth(2);
+    for (const [mc, mr, md] of w.chalkMarks) {
+      const mx = mc * TS + TS / 2;
+      const my = mr * TS + TS / 2;
+      if (!inView(mx, my, 60)) continue;
+      // A chalk arrow on the wall, pointing the way you were facing
+      const dir = md < 0 ? -1 : 1;
+      c.drawLine(mx - 9 * dir, my, mx + 9 * dir, my, stroke);
+      c.drawLine(mx + 9 * dir, my, mx + 3 * dir, my - 6, stroke);
+      c.drawLine(mx + 9 * dir, my, mx + 3 * dir, my + 6, stroke);
+      c.drawLine(mx - 9 * dir, my - 4, mx - 9 * dir, my + 4, stroke);
+    }
   }
   // R-25: the memory door you planted (Y), with a soft glow around it
   if (w.realm === 'reverie' && w.doorC >= 0) {
@@ -2573,7 +2651,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         break;
       case 'quest_item':
         batch.center(
-          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : 'o_quest_gear',
+          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : 'o_quest_gear',
           pk.x,
           pk.y + bob
         );
@@ -2907,6 +2985,20 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       case 'daydream_moth':
         fr = flap(7);
         break;
+      case 'flicker_tube':
+        // Buzzes on the ceiling; lies dazed on the floor once it fell
+        fr = e.state === 1 ? 2 : flap(5);
+        break;
+      case 'swivel_chair':
+        // Still in the light; its wheels spin as it rolls in the dark
+        fr = e.state === 1 ? 1 + flap(4) : 0;
+        break;
+      case 'caution_hopper':
+        fr = e.state === 1 ? 2 : w.lightsOff ? 0 : flap(18);
+        break;
+      case 'buzzfly':
+        fr = flap(4);
+        break;
       case 'doorling':
         // Toddles, creaks open, charges with the door ajar
         fr = e.state === 1 ? 2 : e.state === 2 ? 3 : flap(10);
@@ -2975,6 +3067,9 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       e.kind === 'dust_mummy' ||
       e.kind === 'pool_ducky' ||
       e.kind === 'doorling' ||
+      e.kind === 'swivel_chair' ||
+      e.kind === 'caution_hopper' ||
+      (e.kind === 'flicker_tube' && e.state === 1) ||
       (e.kind === 'glyph_hawk' && e.state >= 8) ||
       (e.kind === 'bumblebee' && e.state === 2)
     ) {
@@ -3731,6 +3826,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     ? `b_sphinx${g.state === 3 ? 4 : g.state === 1 ? 2 : g.state === 2 || g.state === 4 ? 3 : Math.floor(t / 14) % 2}${w.sphinxDir < 0 ? '_l' : ''}`
                                     : g.kind === 'dreaming_set'
                                     ? `b_dreaming_set${g.hurtTimer > 0 ? 3 : g.state === 1 ? 2 : Math.floor(t / 10) % 2}${w.setDir < 0 ? '_l' : ''}`
+                                    : g.kind === 'old_flicker'
+                                    ? `b_old_flicker${g.hurtTimer > 0 ? 4 : g.state === 3 || g.state === 4 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(t / 7) % 9 === 0 ? 1 : 0}${w.flickerDir < 0 ? '_l' : ''}`
                                     : 'b_leviathan0';
       if (g.kind === 'magnet_leviathan') {
         c.save();
@@ -4179,6 +4276,17 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       circle(c, pr.x, pr.y, 6, '#ff7a12');
       circle(c, pr.x - 1, pr.y - 1, 3.2, '#ffd34d');
       circle(c, pr.x - 2, pr.y - 2, 1.2, '#ffffff');
+    } else if (pr.kind === 'buzz_spark') {
+      // R-26: a falling spark of fluorescent light, crackling
+      fill.setColor(col('#fef08a'));
+      fill.setAlphaf(0.3 + Math.sin(t * 0.6 + pr.id) * 0.1);
+      c.drawCircle(pr.x, pr.y, 9, fill);
+      fill.setAlphaf(1);
+      circle(c, pr.x, pr.y, 4, '#fde047');
+      circle(c, pr.x, pr.y, 2, '#ffffff');
+      const jit = Math.floor(t / 2 + pr.id) % 3;
+      rect(c, pr.x - 6 + jit, pr.y - 1, 2, 1, '#ffffff');
+      rect(c, pr.x + 3 - jit, pr.y + 2, 2, 1, '#fef9c3');
     } else if (pr.kind === 'static_spark') {
       // R-25: a slow, soft spark of pastel static (it drifts through walls)
       fill.setColor(col('#f9a8d4'));
@@ -5086,6 +5194,35 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
     }
     return;
   }
+  if (w.realm === 'halls') {
+    if (prow > 75) return;
+    if (w.lightsOff) {
+      drawHallsDark(c, w, viewW, viewH, px, py);
+      return;
+    }
+    // The lights are on: a faint warm hum over everything, and now and then
+    // the whole room flickers for a moment
+    fill.setColor(col('#fef3c7'));
+    const flick = Math.floor(t / 4) % 97 === 0 || Math.floor(t / 3) % 211 === 1;
+    if (flick) {
+      fill.setColor(col('#1c1a10'));
+      fill.setAlphaf(0.35);
+    } else {
+      fill.setAlphaf(0.05 + Math.sin(t * 0.9) * 0.012);
+    }
+    c.drawRect(Skia.XYWHRect(0, 0, viewW, viewH), fill);
+    fill.setAlphaf(1);
+    // Dust drifting in the fluorescent light
+    fill.setColor(col('#fffbeb'));
+    for (let i = 0; i < 12; i++) {
+      const x = ((i * 151 - w.cameraX * (0.3 + (i % 3) * 0.12) + Math.sin(t * 0.013 + i) * 20) % (viewW + 20) + viewW + 20) % (viewW + 20) - 10;
+      const y = ((i * 83 + t * (0.08 + (i % 4) * 0.03) - w.cameraY * 0.1) % (viewH + 20) + viewH + 20) % (viewH + 20) - 10;
+      fill.setAlphaf(0.25 + 0.1 * Math.sin(t * 0.04 + i));
+      c.drawRect(Skia.XYWHRect(x, y, 1.5, 1.5), fill);
+    }
+    fill.setAlphaf(1);
+    return;
+  }
   if (w.realm === 'reverie') {
     // A blink: the eyelids sweep down and back up
     if (w.blinkCool > 6) {
@@ -5382,6 +5519,67 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
   fill.setAlphaf(1);
 }
 
+/** R-26 with the lights off: the halls go dark. Only you, the honest exit
+ *  signs, falling sparks and Old Flicker's battery light break it */
+function drawHallsDark(c: SkCanvas, w: RealmView, viewW: number, viewH: number, px: number, py: number): void {
+  const t = w.frame;
+  if (!holePaint) {
+    holePaint = Skia.Paint();
+    holePaint.setBlendMode(BlendMode.DstOut);
+    holePaint.setAntiAlias(true);
+  }
+  const holes: Array<[number, number, number, number]> = [[px, py, 120, 0.95]];
+  for (const d of w.decor) {
+    if (d.kind === 'exit_sign') holes.push([d.x - w.cameraX, d.y - 12 - w.cameraY, 70, 0.8]);
+  }
+  for (const pr of w.projectiles) {
+    if (pr.kind === 'buzz_spark') holes.push([pr.x - w.cameraX, pr.y - w.cameraY, 40, 0.7]);
+  }
+  const g = w.guardian;
+  if (g && g.active && !g.defeated) holes.push([g.x + g.w / 2 - w.cameraX, g.y + g.h / 2 - w.cameraY, 80, g.state === 3 ? 0.75 : 0.5]);
+  for (const e of w.enemies) {
+    // The buzzflies' bellies glow a little; fallen tubes still flicker
+    if (e.kind === 'buzzfly' || e.kind === 'flicker_tube') holes.push([e.x + e.w / 2 - w.cameraX, e.y + e.h / 2 - w.cameraY, 30, 0.45]);
+    else holes.push([e.x + e.w / 2 - w.cameraX, e.y + e.h / 2 - w.cameraY, 26, 0.25]);
+  }
+  c.saveLayer();
+  fill.setColor(col('#07060a'));
+  fill.setAlphaf(0.82);
+  c.drawRect(Skia.XYWHRect(0, 0, viewW, viewH), fill);
+  fill.setAlphaf(1);
+  for (const [hx, hy, r, k] of holes) {
+    if (hx < -r || hx > viewW + r || hy < -r || hy > viewH + r) continue;
+    const sh = Skia.Shader.MakeRadialGradient(
+      { x: hx, y: hy },
+      r,
+      [Skia.Color(`rgba(0,0,0,${k})`), Skia.Color(`rgba(0,0,0,${k * 0.8})`), Skia.Color('rgba(0,0,0,0)')],
+      [0, 0.55, 1],
+      TileMode.Clamp
+    );
+    holePaint.setShader(sh);
+    c.drawCircle(hx, hy, r, holePaint);
+  }
+  c.restore();
+  // The honest exit signs, glowing green through the dark
+  fill.setAntiAlias(true);
+  for (const d of w.decor) {
+    if (d.kind !== 'exit_sign') continue;
+    const x = d.x - w.cameraX;
+    const y = d.y - 12 - w.cameraY;
+    if (x < -40 || x > viewW + 40 || y < -40 || y > viewH + 40) continue;
+    fill.setColor(col('#4ade80'));
+    fill.setAlphaf(0.28 + Math.sin(t * 0.05 + d.x) * 0.06);
+    c.drawCircle(x, y, 20, fill);
+  }
+  // Old Flicker's red battery light
+  if (g && g.kind === 'old_flicker' && g.active && !g.defeated && (g.state === 1 || g.state === 2)) {
+    fill.setColor(col('#ef4444'));
+    fill.setAlphaf(0.6 + Math.sin(t * 0.5) * 0.3);
+    c.drawCircle(g.x + g.w / 2 - w.cameraX + (w.flickerDir < 0 ? -40 : 40), g.y + 10 - w.cameraY, 6, fill);
+  }
+  fill.setAlphaf(1);
+}
+
 function darkness(c: SkCanvas, viewW: number, viewH: number, px: number, py: number, alpha: number, radius: number, hex = '#05030f'): void {
   const dark = Skia.Color(hex);
   const clear = Skia.Color('rgba(0,0,0,0)');
@@ -5659,6 +5857,23 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
       circle(c, kx, 18, 1.8, on ? '#c4b5fd' : '#64748b');
     }
     text(c, font, w.possess === 1 ? 'ARMOR' : w.possess === 2 ? 'BAT' : on ? 'GHOST' : '', tx + 52, 24, w.possess > 0 ? '#6ee7b7' : '#c4b5fd', 0.36);
+  } else if (w.realm === 'halls') {
+    // A light switch (X: up when the lights are on) and a stick of chalk (Y)
+    const sx = tx + 14;
+    rect(c, sx - 7, 7, 14, 22, '#f5f0dc');
+    rect(c, sx - 7, 7, 14, 1, '#ffffff');
+    rect(c, sx - 3, 11, 6, 14, '#c9c2a8');
+    rect(c, sx - 2, w.lightsOff ? 18 : 12, 4, 6, w.lightsOff ? '#64748b' : '#fde047');
+    if (w.switchCool > 0) arc(c, sx, 18, 14, '#94a3b8', 2, (1 - w.switchCool / 20) * 360);
+    const kx = tx + 42;
+    stroke.setColor(col('#f5f5f4'));
+    stroke.setStrokeWidth(5);
+    c.drawLine(kx - 7, 25, kx + 6, 11, stroke);
+    stroke.setColor(col('#d6d3d1'));
+    stroke.setStrokeWidth(2);
+    c.drawLine(kx - 6, 26, kx - 2, 21, stroke);
+    if (w.chalkCool > 0) arc(c, kx, 18, 13, '#94a3b8', 2, (1 - w.chalkCool / 16) * 360);
+    text(c, font, w.lightsOff ? 'DARK' : 'LIT', tx + 60, 24, w.lightsOff ? '#a5b4fc' : '#fde047', 0.36);
   } else if (w.realm === 'reverie') {
     // An eye (X: open or closed) and a little memory door (Y: planted or not)
     const ex = tx + 14;

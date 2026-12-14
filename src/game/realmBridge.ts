@@ -293,6 +293,16 @@ interface StepDelta {
   doorTrips?: number;
   dreamCritters?: number;
   setDrops?: number;
+  lightsOff?: boolean;
+  switchCool?: number;
+  chalkCool?: number;
+  loopBroken?: boolean;
+  flickerDir?: number;
+  chalkMarks?: [number, number, number][];
+  switchesFlipped?: number;
+  chalkDrawn?: number;
+  seamsOpened?: number;
+  flickerFalls?: number;
   veinsBroken?: number;
   gemsBroken?: number;
   cold?: number;
@@ -645,6 +655,16 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     doorTrips: 0,
     dreamCritters: 0,
     setDrops: 0,
+    lightsOff: false,
+    switchCool: 0,
+    chalkCool: 0,
+    loopBroken: false,
+    flickerDir: -1,
+    chalkMarks: [],
+    switchesFlipped: 0,
+    chalkDrawn: 0,
+    seamsOpened: 0,
+    flickerFalls: 0,
     veinsBroken: 0,
     gemsBroken: 0,
     cold: 0,
@@ -918,6 +938,16 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.doorTrips = d.doorTrips ?? 0;
   w.dreamCritters = d.dreamCritters ?? 0;
   w.setDrops = d.setDrops ?? 0;
+  w.lightsOff = d.lightsOff ?? false;
+  w.switchCool = d.switchCool ?? 0;
+  w.chalkCool = d.chalkCool ?? 0;
+  w.loopBroken = d.loopBroken ?? false;
+  w.flickerDir = d.flickerDir ?? -1;
+  w.chalkMarks = d.chalkMarks ?? [];
+  w.switchesFlipped = d.switchesFlipped ?? 0;
+  w.chalkDrawn = d.chalkDrawn ?? 0;
+  w.seamsOpened = d.seamsOpened ?? 0;
+  w.flickerFalls = d.flickerFalls ?? 0;
   w.veinsBroken = d.veinsBroken ?? 0;
   w.gemsBroken = d.gemsBroken ?? 0;
   w.cold = d.cold ?? 0;
