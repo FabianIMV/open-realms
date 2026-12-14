@@ -1137,10 +1137,11 @@ export interface RealmView {
   code: string;
   cols: number;
   rows: number;
-  /** 3.32: rows of the realm you play in (R-1 keeps its houses' rooms in rows
+  /** 3.32: rows of the realm you play in (the houses' rooms live in rows
    *  under it; the map, the minimap and explored % stop here) */
   mapRows: number;
-  /** 3.32: the houses of Root Village you can walk into (R-1 only) */
+  /** 3.32: the houses you can walk into (R-1 has two; 3.33: every other realm
+   *  one; null in an engine older than 3.32) */
   home: HomeView | null;
   tiles: Uint8Array;
   /** Casillas originales del mapa, solo si se cargó una partida (para el fondo) */
@@ -1806,10 +1807,11 @@ export interface SaveProgress {
   stats: PlayerStats;
   /** 3.19: especies vistas y derrotadas (opcional en partidas viejas) */
   bestiary?: Record<string, BestiaryEntry>;
-  /** 3.32: what's in the houses of Root Village, as the engine saves it
-   *  (`homea=…`, `homeb=…`, `homeown=…` lines). Optional: older progress has
-   *  none and gets empty starter rooms. Kept here, not in the R-1 save,
-   *  because clearing a realm deletes its save. */
+  /** 3.32: what's in the houses, as the engine saves it (`homea=…`, `homeb=…`
+   *  for Root Village, 3.33: `home2=…` to `home24=…` for the house of each
+   *  other realm, and `homeown=…`, the furniture bought, shared by all).
+   *  Optional: older progress has none and gets the starter rooms. Kept here,
+   *  not only in the realms' saves, because clearing a realm deletes its save. */
   home?: string;
 }
 

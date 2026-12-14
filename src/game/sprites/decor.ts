@@ -4,6 +4,7 @@
 
 import { hash2, hex, PixelCanvas, shade, type RGBA } from './pixels';
 import { PAL } from './palette';
+import { HOUSE_THEMES } from './houseThemes';
 
 const K = PAL.k;
 
@@ -21,7 +22,7 @@ function roof(pc: PixelCanvas, cx: number, top: number, half: number, rows: numb
   }
 }
 
-function house(wall: RGBA, roofC: RGBA, door: RGBA, w = 44, h = 40): PixelCanvas {
+function house(wall: RGBA, roofC: RGBA, door: RGBA, w = 44, h = 40, snow = false): PixelCanvas {
   const pc = new PixelCanvas(w, h);
   const cx = w / 2;
   const wallTop = 16;
@@ -48,6 +49,18 @@ function house(wall: RGBA, roofC: RGBA, door: RGBA, w = 44, h = 40): PixelCanvas
   }
   // Base de piedra
   pc.rect(2, h - 2, w - 4, 2, hex('#6b7280'));
+  // 3.33: snow on the roof and the chimney (R-7, R-21)
+  if (snow) {
+    const white = hex('#f8fbff');
+    const blue = hex('#cfe3f5');
+    for (let i = 0; i < 4; i++) {
+      const half = Math.round((cx * (i + 1)) / 15);
+      pc.rect(cx - half, 2 + i, half * 2, 1, i === 3 ? blue : white);
+    }
+    for (const x of [6, 12, w - 18, w - 9]) pc.rect(x, 5 + ((x * 7) % 3), 3, 1, white);
+    pc.rect(w - 15, 2, 7, 2, white);
+    pc.rect(cx - 12, wallTop - 1, 24, 1, blue);
+  }
   pc.outline(K);
   return pc;
 }
@@ -58,6 +71,11 @@ export function buildDecorArt(): Array<{ name: string; pc: PixelCanvas }> {
 
   add('d_house_a', house(hex('#f2e2c4'), hex('#d0463e'), hex('#8a4a22')));
   add('d_house_b', house(hex('#dfe8f2'), hex('#3f6fd0'), hex('#5a3a22'), 40, 38));
+  // 3.33: each realm's houses in its own colors (house B a shade darker)
+  for (const [realm, th] of Object.entries(HOUSE_THEMES)) {
+    add(`d_house_a@${realm}`, house(hex(th.wall), hex(th.roof), hex(th.door), 44, 40, th.snow));
+    add(`d_house_b@${realm}`, house(shade(hex(th.wall), 0.92), shade(hex(th.roof), 1.12), hex(th.door), 40, 38, th.snow));
+  }
 
   // Tienda / puesto del mercader con toldo a rayas
   {

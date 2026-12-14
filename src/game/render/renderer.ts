@@ -24,6 +24,7 @@ import { bgShader, getRenderAssets, outfitImage, type RenderAssets, type SpriteF
 import { backdropMask } from './backdrop';
 import { getMinimap } from './minimap';
 import { HOME_SPRITES } from '../sprites/homeArt';
+import { HOME_BACKDROP, HOUSE_THEMES } from '../sprites/houseThemes';
 
 /** Largo de la cadena del péndulo (igual que PENDULUM_LEN en el motor). */
 const PENDULUM_LEN = 112;
@@ -1776,7 +1777,7 @@ export interface DrawOpts {
 }
 
 /**
- * 3.32: a room of a house: timber walls, wallpaper, floor, the door out, the
+ * 3.32: a room of a house (3.33: of any realm): timber walls, wallpaper, floor, the door out, the
  * pattern book, a window and the furniture on each spot. Previews (for sale,
  * not bought yet) are drawn see-through. Drawn over the bedrock shell.
  */
@@ -1785,8 +1786,10 @@ function drawHomeRoom(c: SkCanvas, batch: Batch, a: RenderAssets, w: RealmView, 
   if (!h || !h.rooms[i]) return;
   const g = h.rooms[i];
   const l = h.layout[i];
-  // Indoor backdrop: a warm dark around the room instead of rock
-  rect(c, cx0 - 40, cy0 - 40, viewW + 80, viewH + 80, '#1a120c');
+  // Indoor backdrop: a warm dark around the room instead of rock (3.33: in
+  // the realm's tone)
+  const theme = HOUSE_THEMES[w.realm];
+  rect(c, cx0 - 40, cy0 - 40, viewW + 80, viewH + 80, theme?.backdrop ?? HOME_BACKDROP);
   const cols = Math.round(g.w / TS);
   const rows = Math.round(g.h / TS);
   const paper = a.frames.get(`hw_${l.paper}`) ?? a.frames.get('hw_0');
@@ -1810,7 +1813,7 @@ function drawHomeRoom(c: SkCanvas, batch: Batch, a: RenderAssets, w: RealmView, 
   rect(c, g.x + TS, g.floorY - 6, g.w - 2 * TS, 1, '#8a5a2c');
   // The window above the pattern book shows the sky (darker at night)
   const winY = g.wallY + 30;
-  batch.foot('hm_window', g.bookX, winY);
+  batch.foot(a.frames.has(`hm_window@${w.realm}`) ? `hm_window@${w.realm}` : 'hm_window', g.bookX, winY);
   batch.foot('hm_door', g.exitX, g.floorY);
   batch.foot('hm_book', g.bookX, g.floorY);
   // Furniture: floor spots stand on the floor, wall spots hang on the wall
@@ -2117,10 +2120,12 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     }
   }
 
-  // 3. Decoración detrás de todo
+  // 3. Decoración detrás de todo (3.33: the houses in the realm's own colors)
   for (const d of w.decor) {
     if (!inView(d.x, d.y - 60, 200)) continue;
-    batch.foot('d_' + d.kind, d.x, d.y + 2);
+    const name = 'd_' + d.kind;
+    const skin = d.kind === 'house_a' || d.kind === 'house_b' ? `${name}@${w.realm}` : '';
+    batch.foot(skin && a.frames.has(skin) ? skin : name, d.x, d.y + 2);
   }
   batch.flush(c);
   // Humo de chimeneas
@@ -2258,7 +2263,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   // 4b. Espejos de R-9: portales Sol (dorado) y Luna (cian) y la mira
   if (w.realm === 'mirror') drawMirrorPortals(c, w, t);
 
-  // 4c. 3.32: inside a house of Root Village (or the ▲ over a door outside)
+  // 4c. 3.32: inside a house (3.33: of any realm), or the ▲ over a door outside
   if (w.home && w.home.inside >= 0) {
     batch.flush(c);
     drawHomeRoom(c, batch, a, w, w.home.inside, cx0, cy0, viewW, viewH, t);
@@ -4557,7 +4562,7 @@ function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH:
     x0 = 2 * TS;
     x1 = (w.cols - 2) * TS;
     y0 = (w.waterRow + 2) * TS;
-    y1 = (w.rows - 8) * TS;
+    y1 = (w.mapRows - 8) * TS;
     n = 70;
   } else if (w.realm === 'tides') {
     // R-19: peces en el puerto (sólo donde la marea dejó agua)

@@ -71,6 +71,9 @@ const ES_TEMPLATES: Template[] = [
   [/^(.+?): (.+) • (\d+) locked, next: (.+) \((.+)\)$/, (m) => `${tr(m[1])}: ${tr(m[2])} • ${m[3]} bloqueados, próximo: ${tr(m[4])} (${tr(m[5])})`],
   [/^(.+?): (.+) for (\d+) ● • ▲ buys it from the Barter Owl$/, (m) => `${tr(m[1])}: ${tr(m[2])} por ${m[3]} ● • ▲ para comprárselo al Búho Trueque`],
   [/^(.+) is yours! The Barter Owl delivered it$/, (m) => `¡Ya tienes: ${tr(m[1])}! Entrega del Búho Trueque`],
+  // 3.33: the house of every realm (its name goes inside)
+  [/^▲ ENTER THE (.+)$/, (m) => `▲ ENTRA A LA ${tr(m[1])}`],
+  [/^(.+) • stand on a spot: X and Y change what goes there • ▲ at the door goes out$/, (m) => `${tr(m[1])} • párate en un lugar: X e Y cambian lo que va ahí • ▲ en la puerta para salir`],
   [/^RELIC (\d+)\/(\d+)$/, (m) => `RELIQUIA ${m[1]}/${m[2]}`],
   [/^ALL GOALS COMPLETE! (.+) woke up at (.+)$/, (m) => `¡OBJETIVOS COMPLETOS! ${tr(m[1])} despertó en ${tr(m[2])}`],
   [/^Goal (\d+)\/(\d+) • (\d+) left$/, (m) => `Objetivo ${m[1]}/${m[2]} • faltan ${m[3]}`],

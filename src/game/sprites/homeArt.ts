@@ -1,5 +1,5 @@
 // ============================================================================
-// 3.32: art for the inside of the houses of Root Village, drawn in code
+// 3.32: art for the inside of the houses (Root Village; 3.33: every realm), drawn in code
 // (pixel-art): 16 pieces of furniture, 6 wallpapers, 4 floors, the timber of
 // the walls, the door out and the pattern book on its stand.
 // ============================================================================
@@ -7,6 +7,7 @@
 import { hash2, hex, mix, PixelCanvas, shade, type RGBA } from './pixels';
 import { PAL } from './palette';
 import type { ClockSprite } from './clockArt';
+import { HOUSE_THEMES } from './houseThemes';
 
 const K = PAL.k;
 const WHITE = hex('#ffffff');
@@ -560,12 +561,13 @@ function patternBook(): PixelCanvas {
   return pc;
 }
 
-/** A window that shows the sky (the renderer tints it for the night) */
-function window(): PixelCanvas {
+/** A window that shows the sky (the renderer tints it for the night);
+ *  3.33: each realm's own sky and land */
+function window(sky = hex('#a8dcff'), land = hex('#8fd48a')): PixelCanvas {
   const pc = new PixelCanvas(22, 20);
   pc.rect(0, 0, 22, 20, WOOD_D);
-  pc.rect(2, 2, 18, 16, hex('#a8dcff'));
-  pc.rect(2, 13, 18, 5, hex('#8fd48a'));
+  pc.rect(2, 2, 18, 16, sky);
+  pc.rect(2, 13, 18, 5, land);
   pc.disc(6, 6, 1.5, WHITE);
   pc.rect(10, 2, 2, 16, WOOD_D);
   pc.rect(2, 9, 18, 2, WOOD_D);
@@ -597,6 +599,9 @@ export function buildHomeArt(): ClockSprite[] {
     { name: 'hm_book', pc: patternBook(), mirror: false },
     { name: 'hm_window', pc: window(), mirror: false },
   ];
+  for (const [realm, th] of Object.entries(HOUSE_THEMES)) {
+    out.push({ name: `hm_window@${realm}`, pc: window(hex(th.sky), hex(th.land)), mirror: false });
+  }
   for (let i = 0; i < WALLPAPER_COUNT; i++) out.push({ name: `hw_${i}`, pc: wallpaper(i), mirror: false });
   for (let i = 0; i < FLOOR_COUNT; i++) out.push({ name: `hf_${i}`, pc: flooring(i), mirror: false });
   return out;

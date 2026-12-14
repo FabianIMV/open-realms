@@ -95,21 +95,46 @@ export function sanitizeProgress(parsed: Partial<SaveProgress> = {}): SaveProgre
   };
 }
 
-/** 3.32: keeps only the houses' lines of an engine text (`homea`, `homeb`, `homeown`) */
+/** A line of the houses' text: `homea`/`homeb` (R-1), `home<n>` for the house of
+ *  realm R-n (3.33, with a letter from a realm's second house on) or `homeown` */
+const HOME_LINE = /^home([ab]|\d{1,2}[a-d]?)=[0-9.]{1,60}$|^homeown=\d{1,10}$/;
+
+/** 3.32: keeps only the houses' lines of an engine text (`homea`, `homeb`,
+ *  3.33: `home2`…`home24`, and `homeown`); a key that repeats keeps its last line */
 export function sanitizeHome(v: unknown): string | undefined {
-  if (typeof v !== 'string' || v.length > 1000) return undefined;
-  const lines = v.split('\n').filter((l) => /^home(a|b)=[0-9.]{1,60}$/.test(l) || /^homeown=\d{1,10}$/.test(l));
-  return lines.length ? lines.join('\n') + '\n' : undefined;
+  if (typeof v !== 'string' || v.length > 4000) return undefined;
+  const byKey = new Map<string, string>();
+  for (const l of v.split('\n')) if (HOME_LINE.test(l)) byKey.set(l.slice(0, l.indexOf('=')), l);
+  return byKey.size ? [...byKey.values()].join('\n') + '\n' : undefined;
 }
 
-/** 3.32: joins two houses' texts: the layout of `b`, the furniture bought in either */
+/** The houses' lines by key */
+function homeLines(t: string | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const l of (sanitizeHome(t) ?? '').split('\n')) if (l) out.set(l.slice(0, l.indexOf('=')), l);
+  return out;
+}
+
+/** 3.32: joins two houses' texts: each house's layout from `b` (from `a` when
+ *  `b` has none: 3.33, every realm keeps its own house), and the furniture
+ *  bought in either */
 function mergeHome(a: string | undefined, b: string | undefined): string | undefined {
-  const own = (t: string | undefined): number => Number(/^homeown=(\d+)$/m.exec(t ?? '')?.[1] ?? 0);
-  const base = b ?? a;
-  if (!base) return undefined;
-  const owned = (own(a) | own(b)) >>> 0;
-  const rest = base.split('\n').filter((l) => l && !l.startsWith('homeown='));
-  return sanitizeHome([...rest, `homeown=${owned}`].join('\n'));
+  const la = homeLines(a);
+  const lb = homeLines(b);
+  if (!la.size && !lb.size) return undefined;
+  const own = (m: Map<string, string>): number => Number(m.get('homeown')?.slice(8) ?? 0);
+  const owned = (own(la) | own(lb)) >>> 0;
+  const out = new Map(la);
+  for (const [k, l] of lb) out.set(k, l);
+  out.delete('homeown');
+  return sanitizeHome([...out.values(), `homeown=${owned}`].join('\n'));
+}
+
+/** 3.33: what the engine sends when a house changes (that realm's lines and
+ *  `homeown`) goes over the houses' text the player keeps: the other realms'
+ *  houses stay as they were, and bought furniture is never lost */
+export function updateHome(kept: string | undefined, fromEngine: string | undefined): string | undefined {
+  return mergeHome(kept, fromEngine);
 }
 
 export function recordRealmClear(

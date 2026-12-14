@@ -52,7 +52,7 @@ interface Snapshot {
   rows: number;
   /** 3.32: rows of the realm you play in (missing before 3.32) */
   mapRows?: number;
-  /** 3.32 (R-1): [x, y, w, h, floorY, exitX, bookX, 4 floor x, 3 wall x, wall y] per room */
+  /** 3.32: [x, y, w, h, floorY, exitX, bookX, 4 floor x, 3 wall x, wall y] per room (3.33: in every realm) */
   homeRooms?: number[][];
   homeDoors?: Array<[number, number]>;
   dayLength: number;
@@ -114,7 +114,7 @@ interface StepDelta {
   returnHold: number;
   hintTimer: number;
   hint?: string;
-  /** 3.32 (R-1): [inside, spot, door, 9 of room A, 9 of room B, previews A, previews B] */
+  /** 3.32: [inside, spot, door, 9 per room, previews per room] */
   home?: number[];
   homeText?: string;
   music: BgmTrackId;
@@ -364,8 +364,8 @@ function buildHome(snap: Snapshot): HomeView | null {
     inside: -1,
     at: -1,
     near: -1,
-    layout: [emptyLayout(), emptyLayout()],
-    ghosts: [0, 0],
+    layout: snap.homeRooms.map(() => emptyLayout()),
+    ghosts: snap.homeRooms.map(() => 0),
     text: null,
     textVersion: 0,
   };
@@ -375,7 +375,8 @@ function applyHome(h: HomeView, d: number[], text: string | undefined): void {
   h.inside = d[0];
   h.at = d[1];
   h.near = d[2];
-  for (let i = 0; i < 2; i++) {
+  const n = h.layout.length;
+  for (let i = 0; i < n; i++) {
     const o = 3 + i * 9;
     const l = h.layout[i];
     for (let k = 0; k < 4; k++) l.floor[k] = d[o + k];
@@ -383,8 +384,7 @@ function applyHome(h: HomeView, d: number[], text: string | undefined): void {
     l.paper = d[o + 7];
     l.flooring = d[o + 8];
   }
-  h.ghosts[0] = d[21] ?? 0;
-  h.ghosts[1] = d[22] ?? 0;
+  for (let i = 0; i < n; i++) h.ghosts[i] = d[3 + n * 9 + i] ?? 0;
   if (text !== undefined) {
     h.text = text;
     h.textVersion++;
@@ -1048,7 +1048,8 @@ export function fragmentsCollected(w: RealmView): number {
 }
 
 /** 3.32: gives the engine the houses' layout the player keeps (it survives
- *  clearing R-1) and the progress that unlocks furniture:
+ *  clearing a realm; 3.33: the engine takes only its realm's lines and the
+ *  furniture owned) and the progress that unlocks furniture:
  *  [guardians beaten, fish caught, chests opened, achievements]. */
 export function applyHomeData(session: RealmSession, layout: string | undefined, prog: [number, number, number, number]): boolean {
   if (!session.alive || !session.world.home) return false;

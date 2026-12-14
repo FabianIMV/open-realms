@@ -50,7 +50,7 @@ import {
   saveProgress,
   saveRealmSave,
   saveSettings,
-  sanitizeHome,
+  updateHome,
 } from './storage/saveStorage';
 import { AchievementsModal } from './ui/AchievementsModal';
 import { BestiaryModal } from './ui/BestiaryModal';
@@ -99,7 +99,7 @@ export const GameView: React.FC = () => {
   const [bookOpen, setBookOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [musicTrack, setMusicTrack] = useState<BgmTrackId | null>(null);
-  // 3.32: inside a house of Root Village, X and Y decorate
+  // 3.32: inside a house (3.33: of any realm), X and Y decorate
   const [atHome, setAtHome] = useState(false);
   const atHomeRef = useRef(false);
   const homeVersionRef = useRef(0);
@@ -295,7 +295,7 @@ export const GameView: React.FC = () => {
           return;
         }
       }
-      // 3.32: the houses' furniture lives in the progress (clearing R-1 keeps it)
+      // 3.32: the houses' furniture lives in the progress (clearing a realm keeps it)
       const pr = progressRef.current;
       applyHomeData(next, pr.home, homeProgress(pr.stats, pr.achievements.length));
       homeVersionRef.current = next.world.home?.textVersion ?? 0;
@@ -365,10 +365,11 @@ export const GameView: React.FC = () => {
               if (evs.length > 0) handleEvents(evs);
               if (sess.world.music !== musicRef.current && !sess.world.cleared) playMusic(sess.world.music);
               // 3.32: the houses' layout changed: keep it in the progress
+              // (3.33: over the other realms' houses, which stay as they were)
               const home = sess.world.home;
               if (home && home.textVersion !== homeVersionRef.current && home.text) {
                 homeVersionRef.current = home.textVersion;
-                const kept = sanitizeHome(home.text);
+                const kept = updateHome(progressRef.current.home, home.text);
                 if (kept && kept !== progressRef.current.home) {
                   progressRef.current = { ...progressRef.current, home: kept };
                   void saveProgress(progressRef.current);

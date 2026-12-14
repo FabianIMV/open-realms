@@ -126,7 +126,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'furia', title: 'Fury Tamed', desc: 'Win a guardian\'s fury rematch (ring its gong)' },
   { id: 'domador', title: 'Fury Tamer', desc: 'Win the fury rematch in 6 realms' },
   { id: 'sin_miedo', title: 'Fearless', desc: `Win the fury rematch in all ${REALM_COUNT} realms` },
-  { id: 'hogar_dulce', title: 'Home Sweet Home', desc: 'Fill every spot of a house in Root Village' },
+  { id: 'hogar_dulce', title: 'Home Sweet Home', desc: 'Fill every spot of a house' },
   { id: 'naturalista', title: 'Naturalist', desc: 'Discover 20 Bestiary species' },
   { id: 'enciclopedia', title: 'Living Encyclopedia', desc: `Discover all ${BEASTS.length} Bestiary species` },
   { id: 'gran_cazador', title: 'Big Game Hunter', desc: 'Defeat 500 enemies (Bestiary count)' },
@@ -220,7 +220,7 @@ function inMouseHole(w: RealmView): boolean {
   return c >= 0 && c < w.cols && r >= 0 && r < w.rows && w.tiles[r * w.cols + c] === T.RATONERA;
 }
 
-/** 3.32: every floor and wall spot of a house holds furniture you own */
+/** 3.32: every floor and wall spot of a house (3.33: of any realm) holds furniture you own */
 function homeFull(w: RealmView): boolean {
   const h = w.home;
   if (!h) return false;

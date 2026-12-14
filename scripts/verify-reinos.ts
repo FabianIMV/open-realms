@@ -35,7 +35,7 @@ import {
   stepRealmSession,
   teleportRealmSession,
 } from '../src/game/realmBridge';
-import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, decodeBackup, encodeBackup, mergeProgress, sanitizeProgress } from '../src/storage/saveStorage';
+import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, decodeBackup, encodeBackup, mergeProgress, sanitizeProgress, updateHome } from '../src/storage/saveStorage';
 import { MUSIC_TRACKS } from '../src/audio/trackList';
 import { MEDAL_NAME } from '../src/game/medals';
 import { getLang, hasTranslation, setLang, tr, trf } from '../src/i18n';
@@ -58,7 +58,7 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.32 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.33 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
@@ -2573,13 +2573,6 @@ console.log('\n[Casitas de la Aldea Raíz (3.32)]');
   const h = w.home;
   check(!!h && h.rooms.length === 2 && h.doors.length === 2, 'Casitas: R-1 has two houses with a door each');
   check(w.mapRows === 112 && w.rows > w.mapRows && w.exploredRows * 4 === 112, `Casitas: the rooms live under the map (${w.rows} rows, map ${w.mapRows}); explored % is unchanged`);
-  let others = 0;
-  for (let i = 1; i < REALM_COUNT; i++) {
-    const o = createRealmSession(i, jsEngine);
-    if (o.world.home || o.world.mapRows !== o.world.rows) others++;
-    destroyRealmSession(o);
-  }
-  check(others === 0, 'Casitas: no other realm changes (no houses, same rows)');
   const steps = (n: number, p: Partial<InputState> = {}): GameEvent[] => {
     const ev: GameEvent[] = [];
     for (let f = 0; f < n; f++) ev.push(...stepRealmSession(s, input(p), 700, 360));
@@ -2689,6 +2682,96 @@ console.log('\n[Casitas de la Aldea Raíz (3.32)]');
     check(ACHIEVEMENTS.some((a) => a.id === 'hogar_dulce'), 'Casitas: the "Home Sweet Home" achievement exists');
   }
   destroyRealmSession(s);
+}
+
+console.log('\n[Casitas en todos los reinos (3.33)]');
+{
+  // Every realm has a cottage: you walk in with ▲ at its door, decorate it and
+  // walk out; each realm keeps its own layout and the furniture you own is shared.
+  const atlas = buildGameAtlas();
+  let progressText: string | undefined = 'homea=1.0.0.0.0.0.0.0.0\nhomeown=2\n';
+  const failed: string[] = [];
+  const keys: string[] = [];
+  for (let i = 0; i < REALM_COUNT; i++) {
+    const s = createRealmSession(i, jsEngine);
+    const w = s.world;
+    const h = w.home;
+    const why: string[] = [];
+    const want = i === 0 ? 2 : 1;
+    if (!h || h.rooms.length !== want || h.doors.length !== want) why.push('no house');
+    if (w.rows <= w.mapRows) why.push('no rooms under the map');
+    if (h && h.rooms.some((g) => g.y < w.mapRows * REALM_TILE)) why.push('a room is inside the map');
+    if (h && i > 0) {
+      const steps = (n: number, p: Partial<InputState> = {}): GameEvent[] => {
+        const ev: GameEvent[] = [];
+        for (let f = 0; f < n; f++) ev.push(...stepRealmSession(s, input(p), 700, 360));
+        return ev;
+      };
+      // Walk to the door and press ▲
+      const [dx, dy] = h.doors[0];
+      Engine.pe_debug(s.handle, 5, (Math.floor(dx / REALM_TILE) << 16) | Math.round(dy / REALM_TILE));
+      steps(30);
+      if (h.near !== 0 || !/^▲ ENTER THE /.test(w.hint)) why.push(`hint at the door "${w.hint}"`);
+      steps(1, { up: true });
+      steps(30);
+      const g = h.rooms[0];
+      if (h.inside !== 0) why.push('▲ did not walk in');
+      else {
+        if (w.player.y < w.mapRows * REALM_TILE || !/stand on a spot/.test(w.hint)) why.push('not in the room');
+        // Decorate: X on the first floor spot
+        Engine.pe_debug(s.handle, 5, (Math.floor(g.floorX[0] / REALM_TILE) << 16) | Math.round(g.floorY / REALM_TILE));
+        steps(4);
+        steps(1, { fire: true });
+        steps(2);
+        if (h.layout[0].floor[0] !== 1) why.push('X did not place a bed');
+        // Out through the door
+        Engine.pe_debug(s.handle, 5, (Math.floor(g.exitX / REALM_TILE) << 16) | Math.round(g.floorY / REALM_TILE));
+        steps(4);
+        steps(1, { up: true });
+        steps(3);
+        if (h.inside !== -1 || Math.abs(w.player.x + 10 - dx) > 16 || w.player.y > w.mapRows * REALM_TILE) why.push('▲ inside did not walk out');
+        const key = `home${i + 1}`;
+        keys.push(key);
+        if (!new RegExp(`^${key}=1\\.`, 'm').test(h.text ?? '') || /^homea=/m.test(h.text ?? '')) why.push(`text "${(h.text ?? '').replace(/\n/g, ' ')}"`);
+        progressText = updateHome(progressText, h.text);
+      }
+    }
+    if (!atlas.frames.has(`d_house_a@${w.realm}`) && i > 0) why.push('no outside art');
+    if (!atlas.frames.has(`hm_window@${w.realm}`) && i > 0) why.push('no window art');
+    if (why.length) failed.push(`${w.code}: ${why.join(', ')}`);
+    destroyRealmSession(s);
+  }
+  check(failed.length === 0, `Casitas: every realm has its house; you walk in with ▲, decorate it with X and walk out${failed.length ? ' (' + failed.join('; ') + ')' : ''}`);
+  const lines = (progressText ?? '').split('\n').filter(Boolean);
+  check(
+    keys.length === REALM_COUNT - 1 && keys.every((k) => lines.some((l) => l.startsWith(`${k}=1.`))) && lines.some((l) => l.startsWith('homea=1.')) && /^homeown=\d+$/m.test(progressText ?? ''),
+    `Casitas: the progress keeps every realm's house at once (${lines.length} lines)`
+  );
+  // Clearing a realm: a fresh R-7 gets its house back from the progress, and R-1 keeps its own
+  const prog = sanitizeProgress({ ...DEFAULT_PROGRESS, home: progressText });
+  const s7 = createRealmSession(6, jsEngine);
+  applyHomeData(s7, prog.home, homeProgress(prog.stats, 0));
+  stepRealmSession(s7, input(), 700, 360);
+  const s1 = createRealmSession(0, jsEngine);
+  applyHomeData(s1, prog.home, homeProgress(prog.stats, 0));
+  stepRealmSession(s1, input(), 700, 360);
+  check(s7.world.home?.layout[0].floor[0] === 1 && s1.world.home?.layout[0].floor[0] === 1 && s1.world.home?.layout[1].floor[0] === 0, 'Casitas: after clearing a realm its house comes back from the progress, and R-1 keeps its own');
+  // pe_debug 19 goes in and out of any realm's house
+  Engine.pe_debug(s7.handle, 19, 0);
+  stepRealmSession(s7, input(), 700, 360);
+  const inside = s7.world.home?.inside;
+  Engine.pe_debug(s7.handle, 19, 1);
+  stepRealmSession(s7, input(), 700, 360);
+  check(inside === 0 && s7.world.home?.inside === -1, 'Casitas: pe_debug 19 walks into and out of a realm house');
+  destroyRealmSession(s7);
+  destroyRealmSession(s1);
+  // A backup from a phone with R-1's house only joins one with other realms' houses
+  const m = mergeProgress({ ...DEFAULT_PROGRESS, home: 'homea=1.0.0.0.0.0.0.0.0\nhome5=2.0.0.0.0.0.0.0.0\nhomeown=2\n' }, { ...DEFAULT_PROGRESS, home: 'homea=3.0.0.0.0.0.0.0.0\nhome9=4.0.0.0.0.0.0.0.0\nhomeown=8\n' });
+  check(
+    m.home === 'homea=3.0.0.0.0.0.0.0.0\nhome5=2.0.0.0.0.0.0.0.0\nhome9=4.0.0.0.0.0.0.0.0\nhomeown=10\n',
+    `Casitas: restoring a backup keeps every realm's house from either phone (${(m.home ?? '').replace(/\n/g, ' ')})`
+  );
+  check(sanitizeProgress({ home: 'home7=1.0\nhome25b=2.0\nhome999=1\nhomex=1\n' }).home === 'home7=1.0\nhome25b=2.0\n', 'Casitas: progress keeps the lines of every realm house (and future ones), nothing else');
 }
 
 console.log('\n[Arranque]');
@@ -3071,4 +3154,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.32: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.33: TODAS LAS PRUEBAS PASARON 🦀🌍');
