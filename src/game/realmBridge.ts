@@ -13,6 +13,9 @@ import {
   type EnemyKind,
   type GameEvent,
   type GuardianView,
+  type HomeLayout,
+  type HomeRoomGeo,
+  type HomeView,
   type InputState,
   type MirrorPortalView,
   type FarolView,
@@ -47,6 +50,11 @@ interface Snapshot {
   levelIndex: number;
   cols: number;
   rows: number;
+  /** 3.32: rows of the realm you play in (missing before 3.32) */
+  mapRows?: number;
+  /** 3.32 (R-1): [x, y, w, h, floorY, exitX, bookX, 4 floor x, 3 wall x, wall y] per room */
+  homeRooms?: number[][];
+  homeDoors?: Array<[number, number]>;
   dayLength: number;
   hasDayNight: boolean;
   waterRow: number;
@@ -106,6 +114,9 @@ interface StepDelta {
   returnHold: number;
   hintTimer: number;
   hint?: string;
+  /** 3.32 (R-1): [inside, spot, door, 9 of room A, 9 of room B, previews A, previews B] */
+  home?: number[];
+  homeText?: string;
   music: BgmTrackId;
   combo: number;
   talk: number;
@@ -330,10 +341,61 @@ function decodeTiles(s: string): Uint8Array {
   return out;
 }
 
+const emptyLayout = (): HomeLayout => ({ floor: [0, 0, 0, 0], wall: [0, 0, 0], paper: 0, flooring: 0 });
+
+function buildHome(snap: Snapshot): HomeView | null {
+  if (!snap.homeRooms || !snap.homeDoors) return null;
+  return {
+    rooms: snap.homeRooms.map(
+      (r): HomeRoomGeo => ({
+        x: r[0],
+        y: r[1],
+        w: r[2],
+        h: r[3],
+        floorY: r[4],
+        exitX: r[5],
+        bookX: r[6],
+        floorX: r.slice(7, 11),
+        wallX: r.slice(11, 14),
+        wallY: r[14],
+      }),
+    ),
+    doors: snap.homeDoors.map(([x, y]): [number, number] => [x, y]),
+    inside: -1,
+    at: -1,
+    near: -1,
+    layout: [emptyLayout(), emptyLayout()],
+    ghosts: [0, 0],
+    text: null,
+    textVersion: 0,
+  };
+}
+
+function applyHome(h: HomeView, d: number[], text: string | undefined): void {
+  h.inside = d[0];
+  h.at = d[1];
+  h.near = d[2];
+  for (let i = 0; i < 2; i++) {
+    const o = 3 + i * 9;
+    const l = h.layout[i];
+    for (let k = 0; k < 4; k++) l.floor[k] = d[o + k];
+    for (let k = 0; k < 3; k++) l.wall[k] = d[o + 4 + k];
+    l.paper = d[o + 7];
+    l.flooring = d[o + 8];
+  }
+  h.ghosts[0] = d[21] ?? 0;
+  h.ghosts[1] = d[22] ?? 0;
+  if (text !== undefined) {
+    h.text = text;
+    h.textVersion++;
+  }
+}
+
 function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
   const meta = REALM_METAS[snap.levelIndex % REALM_METAS.length];
   const ec = Math.ceil(snap.cols / EXPLORE_CELL);
-  const er = Math.ceil(snap.rows / EXPLORE_CELL);
+  const mapRows = snap.mapRows ?? snap.rows;
+  const er = Math.ceil(mapRows / EXPLORE_CELL);
   return {
     realm: snap.realm,
     levelIndex: snap.levelIndex,
@@ -341,6 +403,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     code: meta.code,
     cols: snap.cols,
     rows: snap.rows,
+    mapRows,
+    home: buildHome(snap),
     tiles: decodeTiles(snap.tiles),
     paint: decodeTiles(snap.paint),
     surface: Int16Array.from(snap.surface),
@@ -661,6 +725,7 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.returnHold = d.returnHold;
   w.hintTimer = d.hintTimer;
   if (d.hint !== undefined) w.hint = d.hint;
+  if (w.home && d.home) applyHome(w.home, d.home, d.homeText);
   w.music = d.music;
   w.combo = d.combo;
   w.talk = d.talk;
@@ -980,4 +1045,22 @@ export function fragmentsCollected(w: RealmView): number {
   for (const b of w.beacons) if (b.lit) n++;
   for (const r of w.rods) if (r.charged && !r.arena) n++;
   return n;
+}
+
+/** 3.32: gives the engine the houses' layout the player keeps (it survives
+ *  clearing R-1) and the progress that unlocks furniture:
+ *  [guardians beaten, fish caught, chests opened, achievements]. */
+export function applyHomeData(session: RealmSession, layout: string | undefined, prog: [number, number, number, number]): boolean {
+  if (!session.alive || !session.world.home) return false;
+  const p = prog.map((n) => Math.max(0, Math.floor(Number(n) || 0))).join(',');
+  try {
+    return session.engine.load(session.handle, `homeonly=1\nhomeprog=${p}\n${layout ?? ''}`);
+  } catch {
+    return false;
+  }
+}
+
+/** 3.32: the progress numbers that unlock furniture, from the saved stats */
+export function homeProgress(stats: { bosses?: number; fish?: number; chests?: number } | undefined, achievements: number): [number, number, number, number] {
+  return [stats?.bosses ?? 0, stats?.fish ?? 0, stats?.chests ?? 0, achievements];
 }

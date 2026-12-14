@@ -91,7 +91,25 @@ export function sanitizeProgress(parsed: Partial<SaveProgress> = {}): SaveProgre
     achievements: Array.isArray(parsed.achievements) ? parsed.achievements.filter((a) => typeof a === 'string') : [],
     stats: { ...DEFAULT_PROGRESS.stats, ...(parsed.stats ?? {}) },
     bestiary: sanitizeBestiary(parsed.bestiary),
+    ...(sanitizeHome(parsed.home) ? { home: sanitizeHome(parsed.home) } : {}),
   };
+}
+
+/** 3.32: keeps only the houses' lines of an engine text (`homea`, `homeb`, `homeown`) */
+export function sanitizeHome(v: unknown): string | undefined {
+  if (typeof v !== 'string' || v.length > 1000) return undefined;
+  const lines = v.split('\n').filter((l) => /^home(a|b)=[0-9.]{1,60}$/.test(l) || /^homeown=\d{1,10}$/.test(l));
+  return lines.length ? lines.join('\n') + '\n' : undefined;
+}
+
+/** 3.32: joins two houses' texts: the layout of `b`, the furniture bought in either */
+function mergeHome(a: string | undefined, b: string | undefined): string | undefined {
+  const own = (t: string | undefined): number => Number(/^homeown=(\d+)$/m.exec(t ?? '')?.[1] ?? 0);
+  const base = b ?? a;
+  if (!base) return undefined;
+  const owned = (own(a) | own(b)) >>> 0;
+  const rest = base.split('\n').filter((l) => l && !l.startsWith('homeown='));
+  return sanitizeHome([...rest, `homeown=${owned}`].join('\n'));
 }
 
 export function recordRealmClear(
@@ -342,6 +360,7 @@ export function mergeProgress(a: SaveProgress, b: SaveProgress): SaveProgress {
     achievements: Array.from(new Set([...a.achievements, ...b.achievements])),
     stats,
     bestiary,
+    ...(mergeHome(a.home, b.home) ? { home: mergeHome(a.home, b.home) } : {}),
   };
 }
 

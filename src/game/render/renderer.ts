@@ -23,6 +23,7 @@ import { isSolidTile, LIGHT_RADIUS, PAINT, POMPA, REALM_TILE, T, type RealmView 
 import { bgShader, getRenderAssets, outfitImage, type RenderAssets, type SpriteFrame } from './assets';
 import { backdropMask } from './backdrop';
 import { getMinimap } from './minimap';
+import { HOME_SPRITES } from '../sprites/homeArt';
 
 /** Largo de la cadena del péndulo (igual que PENDULUM_LEN en el motor). */
 const PENDULUM_LEN = 112;
@@ -1774,6 +1775,109 @@ export interface DrawOpts {
   showCompass?: boolean;
 }
 
+/**
+ * 3.32: a room of a house: timber walls, wallpaper, floor, the door out, the
+ * pattern book, a window and the furniture on each spot. Previews (for sale,
+ * not bought yet) are drawn see-through. Drawn over the bedrock shell.
+ */
+function drawHomeRoom(c: SkCanvas, batch: Batch, a: RenderAssets, w: RealmView, i: number, cx0: number, cy0: number, viewW: number, viewH: number, t: number): void {
+  const h = w.home;
+  if (!h || !h.rooms[i]) return;
+  const g = h.rooms[i];
+  const l = h.layout[i];
+  // Indoor backdrop: a warm dark around the room instead of rock
+  rect(c, cx0 - 40, cy0 - 40, viewW + 80, viewH + 80, '#1a120c');
+  const cols = Math.round(g.w / TS);
+  const rows = Math.round(g.h / TS);
+  const paper = a.frames.get(`hw_${l.paper}`) ?? a.frames.get('hw_0');
+  const floor = a.frames.get(`hf_${l.flooring}`) ?? a.frames.get('hf_0');
+  const beam = a.frames.get('hm_beam');
+  for (let r = 0; r < rows; r++) {
+    for (let cc = 0; cc < cols; cc++) {
+      const x = g.x + cc * TS;
+      const y = g.y + r * TS;
+      if (r === rows - 1) batch.add(floor, x, y);
+      else if (r === 0 || cc === 0 || cc === cols - 1) batch.add(beam, x, y);
+      else batch.add(paper, x, y);
+    }
+  }
+  batch.flush(c);
+  // Shade under the ceiling and along the walls, a baseboard on the floor
+  rect(c, g.x + TS, g.y + TS, g.w - 2 * TS, 6, 'rgba(0, 0, 0, 0.25)');
+  rect(c, g.x + TS, g.y + TS, 6, g.floorY - g.y - TS, 'rgba(0, 0, 0, 0.18)');
+  rect(c, g.x + g.w - TS - 6, g.y + TS, 6, g.floorY - g.y - TS, 'rgba(0, 0, 0, 0.18)');
+  rect(c, g.x + TS, g.floorY - 6, g.w - 2 * TS, 6, '#5a3418');
+  rect(c, g.x + TS, g.floorY - 6, g.w - 2 * TS, 1, '#8a5a2c');
+  // The window above the pattern book shows the sky (darker at night)
+  const winY = g.wallY + 30;
+  batch.foot('hm_window', g.bookX, winY);
+  batch.foot('hm_door', g.exitX, g.floorY);
+  batch.foot('hm_book', g.bookX, g.floorY);
+  // Furniture: floor spots stand on the floor, wall spots hang on the wall
+  const ghosts: Array<[string, number, number, boolean]> = [];
+  const place = (id: number, k: number, x: number, y: number, wall: boolean) => {
+    const name = HOME_SPRITES[id];
+    if (!name) return;
+    if (h.ghosts[i] & (1 << k)) ghosts.push([name, x, y, wall]);
+    else if (wall) batch.center(name, x, y);
+    else batch.foot(name, x, y);
+  };
+  // The rug goes first so the rest stands on it
+  for (let k = 0; k < 4; k++) if (l.floor[k] === 2) place(2, k, g.floorX[k], g.floorY, false);
+  for (let k = 0; k < 3; k++) place(l.wall[k], 4 + k, g.wallX[k], g.wallY, true);
+  for (let k = 0; k < 4; k++) if (l.floor[k] !== 2) place(l.floor[k], k, g.floorX[k], g.floorY, false);
+  batch.flush(c);
+  if (w.isNight) rect(c, g.bookX - 18, winY - 36, 36, 26, 'rgba(15, 23, 72, 0.65)');
+  if (ghosts.length) {
+    a.spritePaint.setAlphaf(0.42 + Math.sin(t * 0.12) * 0.12);
+    for (const [name, x, y, wall] of ghosts) {
+      if (wall) batch.center(name, x, y);
+      else batch.foot(name, x, y);
+    }
+    batch.flush(c);
+    a.spritePaint.setAlphaf(1);
+  }
+  // Warm light around lamps and the stove
+  for (let k = 0; k < 4; k++) {
+    const id = l.floor[k];
+    if ((id !== 7 && id !== 9) || h.ghosts[i] & (1 << k)) continue;
+    fill.setColor(col('#fde68a'));
+    fill.setAlphaf(0.14 + Math.sin(t * 0.05 + k) * 0.03);
+    fill.setAntiAlias(true);
+    c.drawCircle(g.floorX[k], g.floorY - (id === 7 ? 54 : 22), id === 7 ? 46 : 30, fill);
+    fill.setAntiAlias(false);
+    fill.setAlphaf(1);
+  }
+  // Empty spots: a mark on the floor or a nail on the wall
+  for (let k = 0; k < 4; k++) if (!l.floor[k]) rect(c, g.floorX[k] - 14, g.floorY - 3, 28, 2, 'rgba(255, 244, 214, 0.35)');
+  for (let k = 0; k < 3; k++) if (!l.wall[k]) rect(c, g.wallX[k] - 2, g.wallY - 2, 4, 4, '#4b5563');
+  // The spot you stand at glows
+  if (h.at >= 0 && h.at < 9) {
+    const pulse = 0.5 + Math.sin(t * 0.2) * 0.5;
+    const col1 = pulse > 0.5 ? '#fde047' : '#fbbf24';
+    let x = 0;
+    let y = 0;
+    if (h.at < 4) {
+      x = g.floorX[h.at];
+      y = g.floorY - 30;
+    } else if (h.at < 7) {
+      x = g.wallX[h.at - 4];
+      y = g.wallY;
+    } else if (h.at === 7) {
+      x = g.bookX;
+      y = g.floorY - 22;
+    } else {
+      x = g.exitX;
+      y = g.floorY - 34;
+    }
+    const s = 30 + pulse * 3;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      rect(c, x + sx * s - (sx < 0 ? 0 : 8), y + sy * s - (sy < 0 ? 0 : 2), 8, 2, col1);
+      rect(c, x + sx * s - (sx < 0 ? 0 : 2), y + sy * s - (sy < 0 ? 0 : 8), 2, 8, col1);
+    }
+  }
+}
+
 export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: number, font: SkFont | null | undefined, opts: DrawOpts = {}): void {
   initPaints();
   const a = getRenderAssets();
@@ -2153,6 +2257,18 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
 
   // 4b. Espejos de R-9: portales Sol (dorado) y Luna (cian) y la mira
   if (w.realm === 'mirror') drawMirrorPortals(c, w, t);
+
+  // 4c. 3.32: inside a house of Root Village (or the ▲ over a door outside)
+  if (w.home && w.home.inside >= 0) {
+    batch.flush(c);
+    drawHomeRoom(c, batch, a, w, w.home.inside, cx0, cy0, viewW, viewH, t);
+  } else if (w.home && w.home.near >= 0) {
+    const [dx, dy] = w.home.doors[w.home.near];
+    const bob = Math.round(Math.sin(t * 0.15) * 3);
+    rrect(c, dx - 10, dy - 88 + bob, 20, 18, 4, 'rgba(2, 6, 23, 0.8)');
+    // A little up arrow: press ▲ to go in
+    for (let k = 0; k < 5; k++) rect(c, dx - 1 - k * 1.5, dy - 84 + bob + k * 2, 2 + k * 3, 2, '#fde047');
+  }
 
   // 5. Objetos del mundo
   for (const sf of w.sunflowers) {
@@ -4280,8 +4396,9 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
 
   c.restore();
 
-  // 13. Ambiente, clima e iluminación (espacio de pantalla)
-  drawAtmosphere(c, w, viewW, viewH);
+  // 13. Ambiente, clima e iluminación (espacio de pantalla); no rain or
+  // night inside a house (3.32)
+  if (!(w.home && w.home.inside >= 0)) drawAtmosphere(c, w, viewW, viewH);
 
   // Burbujas de diálogo de aldeanos: encima del clima y la oscuridad para que
   // la lluvia, la nieve o las notas no tapen las letras
@@ -5539,8 +5656,8 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
   if (w.upgrades.turboDrill) badges.push(['TURBO', '#67e8f9']);
   badges.forEach(([label, hex], i) => text(c, font, label, tx + 62 + i * 30, 45, hex, 0.3));
 
-  // Brújula hacia el objetivo más cercano
-  if (showCompass) {
+  // Brújula hacia el objetivo más cercano (3.32: not inside a house)
+  if (showCompass && !(w.home && w.home.inside >= 0)) {
     let tx2: number | null = null;
     let ty2: number | null = null;
     let label = '';
@@ -5607,28 +5724,31 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
   }
   c.restore();
 
-  // Minimapa
-  const mm = getMinimap(w);
+  // Minimapa (3.32: hidden inside a house; it shows only the realm's rows)
+  const indoors = w.home !== null && w.home.inside >= 0;
+  const mm = indoors ? null : getMinimap(w);
   const mw = 112;
-  const mh = Math.round((w.rows / w.cols) * mw);
+  const mh = indoors ? 0 : Math.round((w.mapRows / w.cols) * mw);
   const mx = viewW - mw - 10;
   const my = 8;
-  rrect(c, mx - 3, my - 3, mw + 6, mh + 6, 6, 'rgba(2, 6, 23, 0.85)');
-  if (mm) {
-    c.drawImageRectOptions(mm, Skia.XYWHRect(0, 0, w.cols, w.rows), Skia.XYWHRect(mx, my, mw, mh), a.sampling.filter, a.sampling.mipmap, a.spritePaint);
+  if (!indoors) {
+    rrect(c, mx - 3, my - 3, mw + 6, mh + 6, 6, 'rgba(2, 6, 23, 0.85)');
+    if (mm) {
+      c.drawImageRectOptions(mm, Skia.XYWHRect(0, 0, w.cols, w.mapRows), Skia.XYWHRect(mx, my, mw, mh), a.sampling.filter, a.sampling.mipmap, a.spritePaint);
+    }
+    const sx = mw / (w.cols * TS);
+    const sy = mh / (w.mapRows * TS);
+    for (const sh of w.shrines) if (sh.active) rect(c, mx + sh.x * sx - 1.5, my + sh.y * sy - 3, 3, 3, '#facc15');
+    if (w.upgrades.treasureMap) {
+      for (const ch of w.chests) if (!ch.opened) rect(c, mx + ch.x * sx - 1, my + ch.y * sy - 2, 2, 2, '#f59e0b');
+      for (const pk of w.pickups) if (pk.kind === 'relic' && !pk.taken) rect(c, mx + pk.x * sx - 1, my + pk.y * sy - 1, 2, 2, '#fde047');
+    }
+    if (Math.floor(w.frame / 15) % 2 === 0) rect(c, mx + (p.x + 10) * sx - 2, my + (p.y + 14) * sy - 2, 4, 4, '#4ade80');
+    // Ventana de la cámara en el minimapa
+    stroke.setColor(col('rgba(255,255,255,0.4)'));
+    stroke.setStrokeWidth(1);
+    c.drawRect(Skia.XYWHRect(mx + w.cameraX * sx, my + w.cameraY * sy, viewW * sx, viewH * sy), stroke);
   }
-  const sx = mw / (w.cols * TS);
-  const sy = mh / (w.rows * TS);
-  for (const sh of w.shrines) if (sh.active) rect(c, mx + sh.x * sx - 1.5, my + sh.y * sy - 3, 3, 3, '#facc15');
-  if (w.upgrades.treasureMap) {
-    for (const ch of w.chests) if (!ch.opened) rect(c, mx + ch.x * sx - 1, my + ch.y * sy - 2, 2, 2, '#f59e0b');
-    for (const pk of w.pickups) if (pk.kind === 'relic' && !pk.taken) rect(c, mx + pk.x * sx - 1, my + pk.y * sy - 1, 2, 2, '#fde047');
-  }
-  if (Math.floor(w.frame / 15) % 2 === 0) rect(c, mx + (p.x + 10) * sx - 2, my + (p.y + 14) * sy - 2, 4, 4, '#4ade80');
-  // Ventana de la cámara en el minimapa
-  stroke.setColor(col('rgba(255,255,255,0.4)'));
-  stroke.setStrokeWidth(1);
-  c.drawRect(Skia.XYWHRect(mx + w.cameraX * sx, my + w.cameraY * sy, viewW * sx, viewH * sy), stroke);
 
   // Barra del guardián
   const g = w.guardian;

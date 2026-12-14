@@ -66,6 +66,11 @@ const ES_TEMPLATES: Template[] = [
   [/^You're still recovering\.\.\. GIANT in (\d+) s$/, (m) => `Aún te estás recuperando... GIGANTE en ${m[1]} s`],
   [/^QUEST COMPLETE! (.+) • \+(\d+) ● and an extra heart$/, (m) => `¡MISIÓN CUMPLIDA! ${tr(m[1])} • +${m[2]} ● y corazón extra`],
   [/^NEED (\d+) ●$/, (m) => `FALTAN ${m[1]} ●`],
+  // 3.32: the houses of Root Village
+  [/^(.+?): (.+) • X next, Y back$/, (m) => `${tr(m[1])}: ${tr(m[2])} • X siguiente, Y anterior`],
+  [/^(.+?): (.+) • (\d+) locked, next: (.+) \((.+)\)$/, (m) => `${tr(m[1])}: ${tr(m[2])} • ${m[3]} bloqueados, próximo: ${tr(m[4])} (${tr(m[5])})`],
+  [/^(.+?): (.+) for (\d+) ● • ▲ buys it from the Barter Owl$/, (m) => `${tr(m[1])}: ${tr(m[2])} por ${m[3]} ● • ▲ para comprárselo al Búho Trueque`],
+  [/^(.+) is yours! The Barter Owl delivered it$/, (m) => `¡Ya tienes: ${tr(m[1])}! Entrega del Búho Trueque`],
   [/^RELIC (\d+)\/(\d+)$/, (m) => `RELIQUIA ${m[1]}/${m[2]}`],
   [/^ALL GOALS COMPLETE! (.+) woke up at (.+)$/, (m) => `¡OBJETIVOS COMPLETOS! ${tr(m[1])} despertó en ${tr(m[2])}`],
   [/^Goal (\d+)\/(\d+) • (\d+) left$/, (m) => `Objetivo ${m[1]}/${m[2]} • faltan ${m[3]}`],

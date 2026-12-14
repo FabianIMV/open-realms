@@ -27,8 +27,10 @@ import { PLAYER } from '../src/game/sprites/art';
 import { SongSynth, WavEncoder, encodeWav, renderSong } from '../src/audio/chiptune';
 import { getSong } from '../src/audio/songs';
 import {
+  applyHomeData,
   createRealmSession,
   destroyRealmSession,
+  homeProgress,
   fragmentsCollected,
   stepRealmSession,
   teleportRealmSession,
@@ -56,7 +58,7 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.31 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.32 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
@@ -2562,6 +2564,133 @@ console.log('\n[Partidas guardadas]');
   );
 }
 
+console.log('\n[Casitas de la Aldea Raíz (3.32)]');
+{
+  // You walk into both houses of R-1 with ▲ at their doors, decorate them with
+  // X/Y and the pattern book, and the layout survives saving and clearing R-1.
+  const s = createRealmSession(0, jsEngine);
+  const w = s.world;
+  const h = w.home;
+  check(!!h && h.rooms.length === 2 && h.doors.length === 2, 'Casitas: R-1 has two houses with a door each');
+  check(w.mapRows === 112 && w.rows > w.mapRows && w.exploredRows * 4 === 112, `Casitas: the rooms live under the map (${w.rows} rows, map ${w.mapRows}); explored % is unchanged`);
+  let others = 0;
+  for (let i = 1; i < REALM_COUNT; i++) {
+    const o = createRealmSession(i, jsEngine);
+    if (o.world.home || o.world.mapRows !== o.world.rows) others++;
+    destroyRealmSession(o);
+  }
+  check(others === 0, 'Casitas: no other realm changes (no houses, same rows)');
+  const steps = (n: number, p: Partial<InputState> = {}): GameEvent[] => {
+    const ev: GameEvent[] = [];
+    for (let f = 0; f < n; f++) ev.push(...stepRealmSession(s, input(p), 700, 360));
+    return ev;
+  };
+  const sfx = (ev: GameEvent[], id: string) => ev.some((e) => e.type === 'sfx' && e.id === id);
+  if (h) {
+    // Walk to the door of your house and press ▲
+    const [dx, dy] = h.doors[0];
+    Engine.pe_debug(s.handle, 5, (Math.floor(dx / REALM_TILE) << 16) | Math.round(dy / REALM_TILE));
+    steps(30);
+    check(h.near === 0 && /ENTER YOUR HOUSE/.test(w.hint), `Casitas: at the door the hint says how to go in (${w.hint})`);
+    const evIn = [...steps(1, { up: true }), ...steps(60)];
+    const g = h.rooms[0];
+    check(h.inside === 0 && sfx(evIn, 'gate_open'), 'Casitas: ▲ at the door walks into your house');
+    check(
+      w.cameraX >= g.x - 100 && w.cameraX <= g.x + 100 && w.cameraY >= g.y - 40 && w.cameraY <= g.y + 40 && w.music === 'roots_night',
+      `Casitas: the camera shows the room and a calm tune plays (${w.cameraX.toFixed(0)},${w.cameraY.toFixed(0)} vs ${g.x},${g.y})`
+    );
+    // Decorate: stand on the first floor spot and press X
+    const stand = (x: number) => {
+      const c = Math.floor(x / REALM_TILE);
+      Engine.pe_debug(s.handle, 5, (c << 16) | Math.round(g.floorY / REALM_TILE));
+      steps(4);
+    };
+    stand(h.rooms[0].floorX[0]);
+    const evX = [...steps(1, { fire: true }), ...steps(2)];
+    check(h.at === 0 && h.layout[0].floor[0] === 1 && sfx(evX, 'switch_toggle'), `Casitas: X puts a bed on a floor spot (${h.layout[0].floor[0]})`);
+    // Away from the spots (between the door and the first spot)
+    stand(g.exitX + 2 * REALM_TILE);
+    const tilesBefore = w.tiles.slice();
+    steps(30, { spin: true });
+    steps(10, { down: true, jump: true });
+    steps(4, { build: true });
+    const room = (i: number) => {
+      const r = Math.floor(i / w.cols);
+      const c = i % w.cols;
+      return r >= g.y / REALM_TILE && r < (g.y + g.h) / REALM_TILE && c >= g.x / REALM_TILE && c < (g.x + g.w) / REALM_TILE;
+    };
+    let broken = 0;
+    for (let i = 0; i < w.tiles.length; i++) if (room(i) && w.tiles[i] !== tilesBefore[i]) broken++;
+    check(broken === 0 && h.inside === 0, 'Casitas: tools, slams and blocks change nothing in the room, and holding Y does not leave it');
+    // Locked furniture is skipped; things for sale show as previews
+    stand(h.rooms[0].floorX[1]);
+    const seen: number[] = [];
+    for (let k = 0; k < 9; k++) {
+      steps(1, { fire: true });
+      steps(1);
+      seen.push(h.layout[0].floor[1]);
+    }
+    check(!seen.some((id) => [6, 10, 11, 12].includes(id)) && seen.includes(7), `Casitas: locked furniture is skipped, furniture for sale shows as a preview (${seen.join(',')})`);
+    check(/locked, next:/.test(w.hint), `Casitas: the hint explains what is locked (${w.hint})`);
+    // The pattern book
+    stand(g.bookX);
+    steps(1, { fire: true });
+    steps(1);
+    check(h.at === 7 && h.layout[0].paper === 1, 'Casitas: X at the pattern book changes the wallpaper');
+    // Out through the door: the layout is kept in the progress text
+    stand(g.exitX);
+    const evOut = [...steps(1, { up: true }), ...steps(3)];
+    check(h.inside === -1 && sfx(evOut, 'gate_open') && Math.abs(w.player.x + 10 - dx) < 16, 'Casitas: ▲ at the door inside goes back out to the village');
+    const text = h.text ?? '';
+    check(/^homea=1\./m.test(text) && /homeown=0/.test(text), `Casitas: the client gets the layout to keep (${text.replace(/\n/g, ' ')})`);
+    // Saved and loaded with R-1
+    const saved = jsEngine.save(s.handle) ?? '';
+    const s2 = createRealmSession(0, jsEngine, saved);
+    check(s2.loaded && s2.world.home?.layout[0].floor[0] === 1 && s2.world.home?.layout[0].paper === 1, 'Casitas: the layout comes back with the R-1 save');
+    destroyRealmSession(s2);
+    // R-1 cleared: a fresh R-1 gets the layout from the progress
+    const prog = sanitizeProgress({ ...DEFAULT_PROGRESS, home: text });
+    const s3 = createRealmSession(0, jsEngine);
+    applyHomeData(s3, prog.home, homeProgress(prog.stats, 0));
+    stepRealmSession(s3, input(), 700, 360);
+    check(s3.world.home?.layout[0].floor[0] === 1 && s3.world.player.x === createRealmSession(0, jsEngine).world.player.x, 'Casitas: after clearing R-1 the furniture comes back from the progress');
+    // Progress unlocks: 5 guardians make the Music Box show up
+    applyHomeData(s3, undefined, [5, 3, 5, 10]);
+    Engine.pe_debug(s3.handle, 19, 0);
+    stepRealmSession(s3, input(), 700, 360);
+    const g3 = s3.world.home!.rooms[0];
+    Engine.pe_debug(s3.handle, 5, (Math.floor(g3.floorX[2] / REALM_TILE) << 16) | Math.round(g3.floorY / REALM_TILE));
+    for (let f = 0; f < 4; f++) stepRealmSession(s3, input(), 700, 360);
+    const seen3: number[] = [];
+    for (let k = 0; k < 13; k++) {
+      stepRealmSession(s3, input({ fire: true }), 700, 360);
+      stepRealmSession(s3, input(), 700, 360);
+      seen3.push(s3.world.home!.layout[0].floor[2]);
+    }
+    check([6, 10, 11, 12].every((id) => seen3.includes(id)), `Casitas: chests, achievements, fish and guardians unlock more furniture (${seen3.join(',')})`);
+    destroyRealmSession(s3);
+    // Old saves: the 3.24 R-1 save loads with empty rooms; progress without houses keeps working
+    const fx = JSON.parse(readFileSync('scripts/fixtures/saves-3.24.json', 'utf8')) as { realms: Array<{ realm: number; save: string }> };
+    const old = fx.realms.find((r) => r.realm === 0);
+    if (old) {
+      const s4 = createRealmSession(0, jsEngine, old.save);
+      const l4 = s4.world.home?.layout ?? [];
+      check(s4.loaded && l4.length === 2 && l4.every((l) => l.floor.every((x) => x === 0) && l.wall.every((x) => x === 0)), 'Casitas: an R-1 save from 3.24 loads with empty starter rooms');
+      destroyRealmSession(s4);
+    }
+    const noHome = sanitizeProgress({ ...DEFAULT_PROGRESS });
+    check(noHome.home === undefined && sanitizeProgress({ home: 'homea=1.0.0.0.0.0.0.0.0\nevil=1\n' }).home === 'homea=1.0.0.0.0.0.0.0.0\n', 'Casitas: progress keeps only the houses lines, and older progress has none');
+    const m = mergeProgress({ ...DEFAULT_PROGRESS, home: 'homea=1.0.0.0.0.0.0.0.0\nhomeown=128\n' }, { ...DEFAULT_PROGRESS, home: 'homea=3.0.0.0.0.0.0.0.0\nhomeown=512\n' });
+    check(m.home === 'homea=3.0.0.0.0.0.0.0.0\nhomeown=640\n', `Casitas: restoring a backup keeps the furniture bought on either phone (${(m.home ?? '').replace(/\n/g, ' ')})`);
+    const atlas = buildGameAtlas();
+    const art = ['hm_bed', 'hm_rug', 'hm_table', 'hm_chair', 'hm_plant', 'hm_bookshelf', 'hm_lamp', 'hm_armchair', 'hm_stove', 'hm_wardrobe', 'hm_fishbowl', 'hm_musicbox', 'hm_painting', 'hm_clock', 'hm_banner', 'hm_trophies', 'hm_beam', 'hm_door', 'hm_book', 'hm_window', 'hw_0', 'hw_5', 'hf_0', 'hf_3'];
+    const missingArt = art.filter((n) => !atlas.frames.has(n));
+    check(missingArt.length === 0, `Casitas: the furniture, wallpapers and floors are in the atlas${missingArt.length ? ' (missing ' + missingArt.join(', ') + ')' : ''}`);
+    check(ACHIEVEMENTS.some((a) => a.id === 'hogar_dulce'), 'Casitas: the "Home Sweet Home" achievement exists');
+  }
+  destroyRealmSession(s);
+}
+
 console.log('\n[Arranque]');
 {
   const view = readFileSync('src/GameView.tsx', 'utf8');
@@ -2942,4 +3071,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.31: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.32: TODAS LAS PRUEBAS PASARON 🦀🌍');

@@ -140,9 +140,10 @@ interface Cache {
 let cache: Cache | null = null;
 
 export function minimapPixels(w: RealmView, out?: Uint8Array): Uint8Array {
-  const px = out ?? new Uint8Array(w.cols * w.rows * 4);
+  // 3.32: only the realm's rows (R-1 keeps its houses' rooms under them)
+  const px = out ?? new Uint8Array(w.cols * w.mapRows * 4);
   const sensing = w.upgrades.veinSense;
-  for (let r = 0; r < w.rows; r++) {
+  for (let r = 0; r < w.mapRows; r++) {
     const er = Math.floor(r / EXPLORE_CELL);
     for (let c = 0; c < w.cols; c++) {
       const i = (r * w.cols + c) * 4;
@@ -185,9 +186,9 @@ export function getMinimap(w: RealmView): SkImage | null {
   const key = `${w.realm}:${w.cols}:${w.tileVersion}:${w.exploredVersion}:${w.upgrades.veinSense ? 1 : 0}`;
   if (cache && cache.key === key) return cache.image;
   if (cache && cache.image && w.frame - cache.frame < 30 && cache.key.startsWith(`${w.realm}:${w.cols}:`)) return cache.image;
-  const pixels = minimapPixels(w, cache?.pixels.length === w.cols * w.rows * 4 ? cache.pixels : undefined);
+  const pixels = minimapPixels(w, cache?.pixels.length === w.cols * w.mapRows * 4 ? cache.pixels : undefined);
   const image = Skia.Image.MakeImage(
-    { width: w.cols, height: w.rows, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul },
+    { width: w.cols, height: w.mapRows, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul },
     Skia.Data.fromBytes(pixels),
     w.cols * 4
   );

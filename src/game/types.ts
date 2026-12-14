@@ -1088,6 +1088,48 @@ export interface QuestView {
   thanks: string;
 }
 
+/** 3.32: one room of a house (pixels) */
+export interface HomeRoomGeo {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** y of the floor you stand on */
+  floorY: number;
+  exitX: number;
+  bookX: number;
+  /** x of the 4 floor spots */
+  floorX: number[];
+  /** x of the 3 wall spots, and their y */
+  wallX: number[];
+  wallY: number;
+}
+
+/** 3.32: what stands in a room: 4 floor spots, 3 wall spots (furniture ids,
+ *  0 = empty), the wallpaper and the floor */
+export interface HomeLayout {
+  floor: number[];
+  wall: number[];
+  paper: number;
+  flooring: number;
+}
+
+export interface HomeView {
+  rooms: HomeRoomGeo[];
+  /** Outdoor doors (x center, y of the ground) */
+  doors: Array<[number, number]>;
+  /** Room you're in (-1 = outdoors), spot you stand at, door you stand at */
+  inside: number;
+  at: number;
+  near: number;
+  layout: HomeLayout[];
+  /** Bits of the spots that only show a preview (for sale, not bought) */
+  ghosts: number[];
+  /** The layout as the engine saves it (set when it changes) */
+  text: string | null;
+  textVersion: number;
+}
+
 export interface RealmView {
   realm: RealmId;
   levelIndex: number;
@@ -1095,6 +1137,11 @@ export interface RealmView {
   code: string;
   cols: number;
   rows: number;
+  /** 3.32: rows of the realm you play in (R-1 keeps its houses' rooms in rows
+   *  under it; the map, the minimap and explored % stop here) */
+  mapRows: number;
+  /** 3.32: the houses of Root Village you can walk into (R-1 only) */
+  home: HomeView | null;
   tiles: Uint8Array;
   /** Casillas originales del mapa, solo si se cargó una partida (para el fondo) */
   baseTiles?: Uint8Array;
@@ -1759,6 +1806,11 @@ export interface SaveProgress {
   stats: PlayerStats;
   /** 3.19: especies vistas y derrotadas (opcional en partidas viejas) */
   bestiary?: Record<string, BestiaryEntry>;
+  /** 3.32: what's in the houses of Root Village, as the engine saves it
+   *  (`homea=…`, `homeb=…`, `homeown=…` lines). Optional: older progress has
+   *  none and gets empty starter rooms. Kept here, not in the R-1 save,
+   *  because clearing a realm deletes its save. */
+  home?: string;
 }
 
 export interface GameSettings {

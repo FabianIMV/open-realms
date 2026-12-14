@@ -26,22 +26,22 @@ interface Props {
 const MAP_W = 360;
 
 export const WorldMapModal: React.FC<Props> = ({ visible, world, onTeleport, onClose }) => {
-  const mapH = Math.round((world.rows / world.cols) * MAP_W);
+  const mapH = Math.round((world.mapRows / world.cols) * MAP_W);
   const W = world.cols * REALM_TILE;
-  const H = world.rows * REALM_TILE;
+  const H = world.mapRows * REALM_TILE;
 
   const picture = useMemo(() => {
     if (!visible) return null;
     const px = minimapPixels(world);
     const img = Skia.Image.MakeImage(
-      { width: world.cols, height: world.rows, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul },
+      { width: world.cols, height: world.mapRows, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul },
       Skia.Data.fromBytes(px),
       world.cols * 4
     );
     return createPicture((c) => {
       const paint = Skia.Paint();
       if (img) {
-        c.drawImageRectOptions(img, Skia.XYWHRect(0, 0, world.cols, world.rows), Skia.XYWHRect(0, 0, MAP_W, mapH), FilterMode.Nearest, MipmapMode.None, paint);
+        c.drawImageRectOptions(img, Skia.XYWHRect(0, 0, world.cols, world.mapRows), Skia.XYWHRect(0, 0, MAP_W, mapH), FilterMode.Nearest, MipmapMode.None, paint);
       }
       const dot = (x: number, y: number, r: number, hex: string, ring?: string) => {
         paint.setColor(Skia.Color(hex));
@@ -74,7 +74,10 @@ export const WorldMapModal: React.FC<Props> = ({ visible, world, onTeleport, onC
         for (const pk of world.pickups) if (pk.kind === 'quest_item' && !pk.taken) dot(pk.x, pk.y, 4, '#fb923c', '#ffffff');
       }
       if (world.portal.open) dot(world.portal.x, world.portal.y - 60, 4, '#38bdf8', '#ffffff');
-      dot(world.player.x + 10, world.player.y + 14, 4, '#4ade80', '#ffffff');
+      // 3.32: inside a house, you show at its door
+      const home = world.home && world.home.inside >= 0 ? world.home.doors[world.home.inside] : null;
+      if (home) dot(home[0], home[1] - 14, 4, '#4ade80', '#ffffff');
+      else dot(world.player.x + 10, world.player.y + 14, 4, '#4ade80', '#ffffff');
     });
     // world se muta en sitio; el modal se recalcula al abrirse
     // eslint-disable-next-line react-hooks/exhaustive-deps
