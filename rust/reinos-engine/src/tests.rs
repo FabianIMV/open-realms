@@ -3188,3 +3188,300 @@ fn defeating_an_enemy_reports_its_kind_for_the_bestiary() {
         assert!(!again.iter().any(|e| matches!(e, RealmEvent::Kill { .. })));
     }
 }
+
+// ---------------------------------------------------------------------------
+// 3.32: the houses of Root Village
+// ---------------------------------------------------------------------------
+
+use crate::sim::home::{self as home, FLOOR_I, WALL_I, BOOK_I};
+
+/// Stands at the door of house `i` and presses ▲
+fn walk_in(w: &mut RealmWorld, i: usize) -> Vec<RealmEvent> {
+    let (dx, dy) = w.home.doors[i];
+    place_on(w, dx, dy);
+    run(w, 0, 2);
+    let mut ev = run(w, UP, 1);
+    ev.extend(run(w, 0, 2));
+    ev
+}
+
+/// Stands on spot `i` (cells from the left wall) of the room you're in
+fn stand_at(w: &mut RealmWorld, i: i32) {
+    let room = w.home.inside as usize;
+    let (x, y) = (w.home_x(room, i), w.home_floor_y(room));
+    place_on(w, x, y);
+    run(w, 0, 2);
+}
+
+fn tap(w: &mut RealmWorld, bits: u32) -> Vec<RealmEvent> {
+    let mut ev = run(w, bits, 1);
+    ev.extend(run(w, 0, 1));
+    ev
+}
+
+#[test]
+fn home_rooms_only_in_root_village_and_sealed() {
+    for lvl in 1..REALM_COUNT {
+        assert!(!build_realm_world(lvl).home.enabled, "realm {} has no houses", lvl);
+    }
+    let w = build_realm_world(0);
+    assert!(w.home.enabled);
+    assert_eq!(w.home.base_rows, 112);
+    assert_eq!(w.rows, 112 + home::EXTRA_ROWS);
+    assert_eq!(w.explored_rows * EXPLORE_CELL, 112, "explored % ignores the rooms");
+    for i in 0..2 {
+        assert!(w.home.doors[i].0 > 0.0, "house {} has a door", i);
+        let (oc, or) = w.home.origin[i];
+        // Shell of bedrock around a hollow room
+        for c in oc..oc + home::ROOM_W {
+            assert_eq!(w.tile_at(c, or), tile::BEDROCK);
+            assert_eq!(w.tile_at(c, or + home::ROOM_H - 1), tile::BEDROCK);
+        }
+        for r in or..or + home::ROOM_H {
+            assert_eq!(w.tile_at(oc, r), tile::BEDROCK);
+            assert_eq!(w.tile_at(oc + home::ROOM_W - 1, r), tile::BEDROCK);
+        }
+        assert_eq!(w.tile_at(oc + 5, or + 5), tile::AIR);
+        // Nothing in the room: no enemies, pickups or chests
+        let inside = |x: f32, y: f32| w.home_room_at(x, y) == i as i8;
+        assert!(!w.enemies.iter().any(|e| inside(e.x, e.y)));
+        assert!(!w.pickups.iter().any(|p| inside(p.x, p.y)));
+    }
+}
+
+#[test]
+fn home_enter_and_exit_through_the_doors() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 5);
+    for i in 0..2 {
+        let ev = walk_in(&mut w, i);
+        assert_eq!(w.home.inside, i as i8, "walked into house {}", i);
+        assert!(has_sfx(&ev, "gate_open"));
+        assert!(w.hint.contains(if i == 0 { "YOUR HOUSE" } else { "GUEST COTTAGE" }));
+        // Stands on the floor and the camera shows the room
+        run(&mut w, 0, 40);
+        assert!(w.player.on_ground);
+        assert_eq!(w.home.inside, i as i8);
+        assert_eq!(w.music, "roots_night");
+        let (ox, oy) = (w.home.origin[i].0 as f32 * TS, w.home.origin[i].1 as f32 * TS);
+        assert!(w.camera_y >= oy - 360.0 && w.camera_y <= oy + 100.0);
+        assert!(w.camera_x >= ox - 640.0 && w.camera_x <= ox + home::ROOM_W as f32 * TS);
+        // Holding Y does not send you back to a shrine from inside
+        run(&mut w, Y, 120);
+        assert_eq!(w.home.inside, i as i8);
+        // The door inside takes you back out
+        stand_at(&mut w, home::EXIT_I);
+        let ev = tap(&mut w, UP);
+        assert_eq!(w.home.inside, -1, "back outside");
+        assert!(has_sfx(&ev, "gate_open"));
+        let (dx, _) = w.home.doors[i];
+        assert!((w.pcx() - dx).abs() < 8.0);
+        run(&mut w, 0, 60);
+        assert!(w.camera_y < 112.0 * TS);
+    }
+    // Not in the middle of a fight
+    w.fury = true;
+    let mut ev = Vec::new();
+    w.home_enter(&mut ev, 0);
+    assert!(has_sfx(&ev, "goal_locked"));
+    assert!(w.home_room_at(w.pcx(), w.pcy()) < 0, "stays outside");
+}
+
+#[test]
+fn home_cycle_skips_locked_and_previews_what_is_for_sale() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 5);
+    walk_in(&mut w, 0);
+    stand_at(&mut w, FLOOR_I[0]);
+    let mut seen = vec![];
+    for _ in 0..12 {
+        let ev = tap(&mut w, X);
+        assert!(has_sfx(&ev, "switch_toggle"));
+        seen.push(w.home.rooms[0].floor[0]);
+    }
+    // Free ones, then the ones for sale; locked ones never show
+    assert_eq!(&seen[..9], &[1, 2, 3, 4, 5, 7, 8, 9, 0]);
+    for locked in [6, 10, 11, 12] {
+        assert!(!seen.contains(&locked));
+    }
+    assert!(w.hint.contains("locked"), "the hint explains locked things: {}", w.hint);
+    // Y goes back
+    w.home.rooms[0].floor[0] = 0;
+    tap(&mut w, Y);
+    assert_eq!(w.home.rooms[0].floor[0], 9);
+    assert_ne!(w.home.ghosts(0), 0, "the stove is only a preview");
+    // Progress unlocks more
+    w.home.prog = [5, 3, 5, 10];
+    w.home.rooms[0].floor[0] = 5;
+    tap(&mut w, X);
+    assert_eq!(w.home.rooms[0].floor[0], 6, "bookshelf after 5 chests");
+    // Wall spots only take wall things
+    stand_at(&mut w, WALL_I[1]);
+    for _ in 0..6 {
+        tap(&mut w, X);
+        let id = w.home.rooms[0].wall[1];
+        assert!(id == 0 || home::furniture(id).unwrap().wall);
+    }
+    // The pattern book changes the wallpaper (X) and the floor (Y)
+    w.home.prog = [0; 4];
+    stand_at(&mut w, BOOK_I);
+    let ev = tap(&mut w, X);
+    assert!(has_sfx(&ev, "paint"));
+    assert_eq!(w.home.rooms[0].paper, 1);
+    tap(&mut w, X);
+    assert_eq!(w.home.rooms[0].paper, 0, "the locked wallpapers are skipped");
+    tap(&mut w, Y);
+    assert_eq!(w.home.rooms[0].flooring, 1);
+    w.home.prog = [8, 5, 5, 5];
+    for want in [2, 3, 0] {
+        tap(&mut w, Y);
+        assert_eq!(w.home.rooms[0].flooring, want);
+    }
+}
+
+#[test]
+fn home_buy_and_previews_go_back_on_exit() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 5);
+    walk_in(&mut w, 0);
+    stand_at(&mut w, FLOOR_I[1]);
+    w.home.rooms[0].floor[1] = 5;
+    tap(&mut w, X);
+    assert_eq!(w.home.rooms[0].floor[1], 7, "floor lamp for sale");
+    w.orbs = 5;
+    let ev = tap(&mut w, UP);
+    assert!(has_sfx(&ev, "goal_locked"), "not enough orbs");
+    assert_eq!(w.home.owned, 0);
+    w.orbs = 100;
+    let ev = tap(&mut w, UP);
+    assert!(has_sfx(&ev, "buy"));
+    assert_eq!(w.orbs, 85);
+    assert_ne!(w.home.owned & (1 << 7), 0);
+    assert_eq!(w.home.ghosts(0), 0);
+    // A preview left on another spot goes back when you walk out
+    stand_at(&mut w, FLOOR_I[2]);
+    w.home.rooms[0].floor[2] = 9;
+    stand_at(&mut w, home::EXIT_I);
+    tap(&mut w, UP);
+    assert_eq!(w.home.inside, -1);
+    assert_eq!(w.home.rooms[0].floor[2], 0);
+    assert_eq!(w.home.rooms[0].floor[1], 7, "what you bought stays");
+}
+
+#[test]
+fn home_tools_cannot_break_the_rooms() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 5);
+    walk_in(&mut w, 1);
+    let (oc, or) = w.home.origin[1];
+    let before = w.tiles.clone();
+    for c in oc..oc + home::ROOM_W {
+        for r in or..or + home::ROOM_H {
+            w.set_tile(c, r, tile::AIR);
+            w.set_tile(c, r, tile::BUILT);
+            w.set_paint(c, r, paint::BLUE);
+        }
+    }
+    // Tools, slams and building inside: nothing changes (away from the door)
+    stand_at(&mut w, 2);
+    w.upgrades.diamond_drill = true;
+    w.upgrades.turbo_drill = true;
+    for bits in [X, Y, X | DOWN, B | UP, DOWN | A] {
+        run(&mut w, bits, 30);
+        run(&mut w, 0, 10);
+    }
+    w.player.blocks = 9;
+    for _ in 0..4 {
+        run(&mut w, 256, 1);
+        run(&mut w, 0, 2);
+    }
+    let changed = (or..or + home::ROOM_H)
+        .flat_map(|r| (oc..oc + home::ROOM_W).map(move |c| (c, r)))
+        .filter(|&(c, r)| {
+            let i = r as usize * w.cols + c as usize;
+            w.tiles[i] != before[i] || w.paint[i] != paint::NONE
+        })
+        .count();
+    assert_eq!(changed, 0, "the room is untouched");
+    assert_eq!(w.home.inside, 1, "still home");
+}
+
+#[test]
+fn home_save_load_round_trip_and_old_saves() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 5);
+    walk_in(&mut w, 0);
+    assert_eq!(w.home_debug(4 << 8 | (14 + 1) << 16), 1, "clock on wall spot 0");
+    assert_eq!(w.home_debug(0 << 8 | (1 + 1) << 16), 1);
+    assert_eq!(w.home_debug(1 | 3 << 8 | (8 + 1) << 16), 1);
+    assert_eq!(w.home_debug(1 | 7 << 8 | (4 + 1) << 16), 1);
+    assert_eq!(w.home_debug(1 | 8 << 8 | (3 + 1) << 16), 1);
+    assert_eq!(w.home_debug(0 | 0 << 8 | (13 + 1) << 16), 0, "a painting is not floor furniture");
+    w.home.rooms[0].floor[3] = 9; // a preview: not saved
+    let text = w.to_save_string();
+    assert!(text.contains("homea=") && text.contains("homeown="));
+
+    let mut w2 = build_realm_world(0);
+    assert!(w2.apply_save(&text));
+    assert_eq!(w2.home.rooms[0].wall[0], 14);
+    assert_eq!(w2.home.rooms[0].floor[0], 1);
+    assert_eq!(w2.home.rooms[0].floor[3], 0, "previews aren't saved");
+    assert_eq!(w2.home.rooms[1].floor[3], 8);
+    assert_eq!((w2.home.rooms[1].paper, w2.home.rooms[1].flooring), (4, 3));
+    assert_eq!(w2.home.owned, w.home.owned);
+    assert_eq!(w2.home.inside, 0, "saved inside, loads inside");
+
+    // Only the houses (what the client keeps across realm clears)
+    let mut w3 = build_realm_world(0);
+    let only = format!("homeonly=1\nhomeprog=2,3,4,5\n{}", w.home.to_text());
+    assert!(w3.apply_save(&only));
+    assert_eq!(w3.home.rooms, w2.home.rooms);
+    assert_eq!(w3.home.prog, [2, 3, 4, 5]);
+    assert_eq!(w3.player.x, build_realm_world(0).player.x, "the player doesn't move");
+    assert!(!build_realm_world(1).apply_save(&only), "other realms have no houses");
+
+    // An old save without the houses loads with empty starter rooms
+    let old: String = text.lines().filter(|l| !l.starts_with("home")).map(|l| format!("{}\n", l)).collect();
+    let mut w4 = build_realm_world(0);
+    assert!(w4.apply_save(&old));
+    assert_eq!(w4.home.rooms, [HomeRoom::default(); 2]);
+    assert_eq!(w4.home.owned, 0);
+    // Junk in the keys is ignored
+    let mut w5 = build_realm_world(0);
+    assert!(w5.apply_save("homeonly=1\nhomea=99.13.1.x.1.2.3.77.9\nhomeown=4294967295\n"));
+    assert_eq!(w5.home.rooms[0].floor, [0, 0, 1, 0]);
+    assert_eq!(w5.home.rooms[0].wall, [0, 0, 0]);
+    assert_eq!((w5.home.rooms[0].paper, w5.home.rooms[0].flooring), (0, 0));
+
+    // pe_debug 19 walks in and out
+    let mut w6 = build_realm_world(0);
+    run(&mut w6, 0, 3);
+    assert_eq!(w6.home_debug(1), 1);
+    assert_eq!(w6.home.inside, 1);
+    assert_eq!(w6.home_debug(2), 1);
+    assert_eq!(w6.home.inside, -1);
+    assert_eq!(build_realm_world(2).home_debug(0), 0);
+}
+
+#[test]
+fn home_json_reports_rooms_and_layout() {
+    let mut w = build_realm_world(0);
+    let snap: serde_json::Value = serde_json::from_str(&w.to_snapshot_json()).unwrap();
+    assert_eq!(snap["mapRows"].as_u64(), Some(112));
+    assert_eq!(snap["homeRooms"].as_array().unwrap().len(), 2);
+    assert_eq!(snap["homeRooms"][0].as_array().unwrap().len(), 15);
+    assert_eq!(snap["homeDoors"].as_array().unwrap().len(), 2);
+    w.home_debug(0);
+    w.home_debug(5 << 8 | (15 + 1) << 16);
+    let step: serde_json::Value = serde_json::from_str(&w.to_step_json(&[], 640.0, 360.0)).unwrap();
+    let h = step["home"].as_array().unwrap();
+    assert_eq!(h.len(), 3 + 18 + 2);
+    assert_eq!(h[0].as_i64(), Some(0));
+    assert_eq!(h[3 + 5].as_i64(), Some(15));
+    assert!(step["homeText"].as_str().unwrap().contains("homea="));
+    let again: serde_json::Value = serde_json::from_str(&w.to_step_json(&[], 640.0, 360.0)).unwrap();
+    assert!(again.get("homeText").is_none(), "sent once per change");
+    let other: serde_json::Value =
+        serde_json::from_str(&build_realm_world(3).to_snapshot_json()).unwrap();
+    assert!(other.get("homeRooms").is_none());
+}

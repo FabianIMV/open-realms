@@ -142,6 +142,48 @@ impl RealmWorld {
         j.kint("levelIndex", self.level_index as i64);
         j.kint("cols", self.cols as i64);
         j.kint("rows", self.rows as i64);
+        // 3.32: rows of the realm you play in (R-1 keeps its houses' rooms
+        // in rows under it: the map and the minimap stop here)
+        j.kint("mapRows", self.play_rows() as i64);
+        if self.home.enabled {
+            // Each room: x, y, width, height, floor y, exit x, book x,
+            // 4 floor spot x, 3 wall spot x, wall spot y; then the doors
+            use crate::sim::home::*;
+            j.key("homeRooms");
+            j.ch('[');
+            for i in 0..2 {
+                let (oc, or) = self.home.origin[i];
+                let fy = self.home_floor_y(i);
+                j.ch('[');
+                for v in [oc as f32 * TS, or as f32 * TS, ROOM_W as f32 * TS, ROOM_H as f32 * TS, fy] {
+                    j.f1(v);
+                    j.ch(',');
+                }
+                j.f1(self.home_x(i, EXIT_I));
+                j.ch(',');
+                j.f1(self.home_x(i, BOOK_I));
+                j.ch(',');
+                for k in FLOOR_I.iter().chain(WALL_I.iter()) {
+                    j.f1(self.home_x(i, *k));
+                    j.ch(',');
+                }
+                j.f1(fy - WALL_UP);
+                j.raw("],");
+            }
+            j.close(']');
+            j.ch(',');
+            j.key("homeDoors");
+            j.ch('[');
+            for (x, y) in self.home.doors {
+                j.ch('[');
+                j.f1(x);
+                j.ch(',');
+                j.f1(y);
+                j.raw("],");
+            }
+            j.close(']');
+            j.ch(',');
+        }
         j.kint("dayLength", self.day_length as i64);
         j.kb("hasDayNight", self.has_day_night);
         j.kint("waterRow", self.water_row as i64);
@@ -472,6 +514,35 @@ impl RealmWorld {
             j.ks("hint", &self.hint);
         }
         j.ks("music", self.music);
+        if self.home.enabled {
+            // 3.32: [inside, spot, door, 9 of room A, 9 of room B, previews A, previews B]
+            let h = &self.home;
+            j.key("home");
+            j.ch('[');
+            for v in [h.inside as i64, h.at as i64, h.near as i64] {
+                j.int(v);
+                j.ch(',');
+            }
+            for r in &h.rooms {
+                for &v in r.floor.iter().chain(r.wall.iter()) {
+                    j.int(v as i64);
+                    j.ch(',');
+                }
+                j.int(r.paper as i64);
+                j.ch(',');
+                j.int(r.flooring as i64);
+                j.ch(',');
+            }
+            j.int(h.ghosts(0) as i64);
+            j.ch(',');
+            j.int(h.ghosts(1) as i64);
+            j.raw("],");
+            if h.seq != h.sent_seq {
+                let text = h.to_text();
+                self.home.sent_seq = self.home.seq;
+                j.ks("homeText", &text);
+            }
+        }
         j.kint("combo", self.combo as i64);
         j.kint("talk", self.talk_npc as i64);
         j.kint("built", self.blocks_placed as i64);
