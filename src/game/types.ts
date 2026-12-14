@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -50,6 +50,7 @@ export type BgmTrackId =
   | 'bamboo'
   | 'manor'
   | 'temple'
+  | 'reverie'
   | 'power'
   | 'boss';
 
@@ -83,6 +84,7 @@ export const ALL_BGM: BgmTrackId[] = [
   'bamboo',
   'manor',
   'temple',
+  'reverie',
   'power',
   'boss',
 ];
@@ -253,6 +255,15 @@ export const ALL_SFX = [
   'sphinx_land',
   'sphinx_crash',
   'sphinx_sand',
+  'blink_close',
+  'blink_open',
+  'door_plant',
+  'door_fold',
+  'door_through',
+  'telly_static',
+  'ducky_squeak',
+  'doorling_creak',
+  'set_static',
   'grow',
   'gargoyle',
   'gate_close',
@@ -547,8 +558,18 @@ export const T = {
   CROWN: 122,
   /** Fossil (R-24): an aged scarab, solid stone for a while */
   FOSSIL: 123,
+  /** Pastel checkerboard (R-25): solid in both layers */
+  CHECKER: 124,
+  /** Dream tile, eyes open (R-25): only a faint picture you walk through */
+  DREAM_FAINT: 125,
+  /** Dream tile, eyes closed (R-25): solid */
+  DREAM_SOLID: 126,
+  /** Waking tile, eyes open (R-25): solid */
+  WAKE_SOLID: 127,
+  /** Waking tile, eyes closed (R-25): only a faint picture you walk through */
+  WAKE_FAINT: 128,
 } as const;
-export const TILE_COUNT = 124;
+export const TILE_COUNT = 129;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -600,7 +621,9 @@ export function isSolidTile(t: number): boolean {
     t === T.ROTTEN ||
     t === T.SAPLING ||
     t === T.TRUNK ||
-    t === T.CROWN
+    t === T.CROWN ||
+    t === T.DREAM_FAINT ||
+    t === T.WAKE_FAINT
   );
 }
 
@@ -705,9 +728,13 @@ export type EnemyKind =
   | 'sun_scarab'
   | 'dust_mummy'
   | 'glyph_hawk'
+  | 'floatie_telly'
+  | 'pool_ducky'
+  | 'daydream_moth'
+  | 'doorling'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set';
 
 export type PickupKind =
   | 'orb'
@@ -797,9 +824,12 @@ export type DecorKind =
   | 'gravestone'
   | 'candelabra'
   | 'obelisk'
-  | 'sundial';
+  | 'sundial'
+  | 'lone_door'
+  | 'giant_flower'
+  | 'swing_set';
 
-export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame';
+export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark';
 
 export interface PlayerView {
   x: number;
@@ -1428,6 +1458,21 @@ export interface RealmView {
   ancientTrees: number;
   crittersAged: number;
   sphinxFalls: number;
+  /** R-25: your eyes (closed = the dream layer is solid), the cooldowns of
+   * the blink (X) and the memory door (Y), where the door stands (-1 = not
+   * planted) and where the Dreaming Set drifts */
+  eyesClosed: boolean;
+  blinkCool: number;
+  doorCool: number;
+  doorC: number;
+  doorR: number;
+  setDir: number;
+  /** R-25: blinks, trips through the memory door, dream critters beaten and
+   * times you dropped onto the Dreaming Set */
+  blinks: number;
+  doorTrips: number;
+  dreamCritters: number;
+  setDrops: number;
   /** 3.11: vetas y vetas de gemas rotas en este reino */
   veinsBroken: number;
   gemsBroken: number;
@@ -1702,6 +1747,16 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'AGE',
     accent: '#fbbf24',
   },
+  {
+    id: 'reverie',
+    code: 'R-25',
+    name: 'PASTEL REVERIE',
+    tagline: 'Blink between the dream and the waking world to climb stairs to nowhere, and plant a memory door to step back to it from anywhere',
+    guardianName: 'THE DREAMING SET',
+    toolX: 'BLINK',
+    toolY: 'DOOR',
+    accent: '#f9a8d4',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -1790,6 +1845,9 @@ export interface PlayerStats {
   /** 3.31: things rewound and aged in R-24 */
   rewinds: number;
   ages: number;
+  /** 3.34: blinks and trips through the memory door in R-25 */
+  blinks: number;
+  doorTrips: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

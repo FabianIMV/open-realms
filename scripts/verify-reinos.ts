@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.33 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.34 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 24, '24 reinos');
+check(REALM_COUNT === 25, '25 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -2150,6 +2150,146 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-25 Pastel Reverie (3.34): X blinks. With your eyes open the waking layer
+// (hedges, balconies, tellies and duckies) is solid and the dream layer
+// (stairs to nowhere, moths and doorlings) is a faint picture; with your eyes
+// closed it's the other way round. Y plants the memory door, takes you back to
+// it from anywhere, or folds it up. The Dreaming Set only exists in the waking
+// world: close your eyes, climb the walkway of dreams over it and open them.
+{
+  const REVERIE = 24;
+  const s = createRealmSession(REVERIE, jsEngine);
+  const w = s.world;
+  check(w.realm === 'reverie' && w.name === 'PASTEL REVERIE' && w.code === 'R-25', 'R-25: Pastel Reverie');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  const dream0 = count(T.DREAM_FAINT);
+  const wake0 = count(T.WAKE_SOLID);
+  check(dream0 >= 40 && wake0 >= 20 && count(T.CHECKER) >= 100, `R-25: dream tiles, waking tiles and checkerboards (${dream0}, ${wake0}, ${count(T.CHECKER)})`);
+  check(count(T.DREAM_SOLID) === 0 && count(T.WAKE_FAINT) === 0 && !w.eyesClosed, 'R-25: you arrive with your eyes open');
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'dreaming_set' && w.guardian.name === 'THE DREAMING SET', 'R-25: guardian The Dreaming Set');
+  check(w.enemies.filter((e) => e.kind === 'pool_ducky').length >= 5, 'R-25: pool duckies');
+  check(w.enemies.filter((e) => e.kind === 'floatie_telly').length >= 5, 'R-25: floatie tellies');
+  check(w.enemies.filter((e) => e.kind === 'daydream_moth').length >= 4, 'R-25: daydream moths');
+  check(w.enemies.filter((e) => e.kind === 'doorling').length >= 4, 'R-25: doorlings');
+  check(w.music === 'reverie' && BGM.has('reverie'), `R-25: Afternoon Nap plays (${w.music})`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  const walk = (right: boolean, n: number) => {
+    for (let f = 0; f < n; f++) stepRealmSession(s, input(right ? { right: true } : { left: true }), 700, 360);
+  };
+  const stand = (c: number, r: number) => {
+    put(c, r);
+    idle(20);
+  };
+  /** Opens (false) or closes (true) your eyes at once (debug 20) */
+  const eyes = (closed: boolean) => {
+    Engine.pe_debug(s.handle, 20, closed ? 1 : 0);
+    idle(1);
+  };
+  const col = () => Math.floor((w.player.x + w.player.w / 2) / REALM_TILE);
+  const foot = () => Math.round((w.player.y + w.player.h) / REALM_TILE);
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // X blinks: the two layers swap
+  stand(30, 74);
+  let evs = press({ fire: true });
+  check(sfx(evs, 'blink_close') && w.eyesClosed && w.blinks === 1, `R-25: X closes your eyes (${w.blinks})`);
+  check(count(T.DREAM_SOLID) === dream0 && count(T.WAKE_FAINT) === wake0, 'R-25: the dream turns solid and the waking world faint');
+  idle(16);
+  evs = press({ fire: true });
+  check(sfx(evs, 'blink_open') && !w.eyesClosed && count(T.DREAM_FAINT) === dream0 && count(T.WAKE_SOLID) === wake0, 'R-25: X again opens them');
+  // The hedge past the Stairway Field is only there while you're awake
+  stand(97, 74);
+  walk(true, 50);
+  check(col() < 100, `R-25: the waking hedge stops you (col ${col()})`);
+  eyes(true);
+  walk(true, 50);
+  check(col() > 102, `R-25: with your eyes closed you walk through it (col ${col()})`);
+  // The stairway to nowhere holds you only in the dream
+  eyes(false);
+  stand(62, 72);
+  idle(30);
+  check(foot() === 74, `R-25: awake, you fall through the dream steps (row ${foot()})`);
+  eyes(true);
+  stand(62, 72);
+  idle(30);
+  check(foot() === 72, `R-25: dreaming, you stand on them (row ${foot()})`);
+  stand(76, 60);
+  check(foot() === 60, `R-25: up on the ledge of the lone door (row ${foot()})`);
+  // A layer never shuts you in: open your eyes inside the hedge, step out and it's back
+  stand(100, 74);
+  eyes(false);
+  check(tileAt(100, 73) === T.WAKE_FAINT, 'R-25: the hedge waits for you to step out');
+  walk(false, 30);
+  idle(2);
+  check(tileAt(100, 73) === T.WAKE_SOLID, 'R-25: ...and then it is a hedge again');
+  // Y plants the memory door; Y far away takes you back; Y next to it folds it
+  stand(30, 74);
+  evs = press({ spin: true });
+  check(sfx(evs, 'door_plant') && w.doorC === 30 && w.doorR === 74, `R-25: Y plants the memory door (${w.doorC}, ${w.doorR})`);
+  stand(150, 74);
+  idle(30);
+  evs = press({ spin: true });
+  check(sfx(evs, 'door_through') && col() === 30 && foot() === 74 && w.doorTrips === 1, `R-25: Y takes you back through it (col ${col()}, ${w.doorTrips})`);
+  idle(30);
+  evs = press({ spin: true });
+  check(sfx(evs, 'door_fold') && w.doorC === -1, 'R-25: Y next to it folds it up');
+  // The Blinking Bridge: jump off a waking slab and blink in mid-air onto a dream slab
+  stand(248, 74);
+  stepRealmSession(s, input({ right: true, jump: true }), 700, 360);
+  for (let f = 0; f < 60; f++) {
+    stepRealmSession(s, input(f === 10 ? { right: true, fire: true } : f < 4 ? { right: true, jump: true } : { right: true }), 700, 360);
+    if (f > 12 && w.player.onGround) break;
+  }
+  idle(2);
+  check(w.eyesClosed && foot() === 74 && col() >= 251 && col() <= 256, `R-25: across the gap onto a dream slab (col ${col()}, row ${foot()})`);
+  // Critters live in one layer: a telly spits static while you're awake
+  eyes(false);
+  const nearest = (kind: string, c: number) => {
+    let best: (typeof w.enemies)[number] | undefined;
+    for (const e of w.enemies) if (e.kind === kind && (!best || Math.abs(e.x / REALM_TILE - c) < Math.abs(best.x / REALM_TILE - c))) best = e;
+    return best!;
+  };
+  put(88, 74);
+  idle(10);
+  const tv = nearest('floatie_telly', 92);
+  let spark = false;
+  for (let f = 0; f < 200 && !spark; f++) {
+    put(Math.floor((tv.x + tv.w / 2) / REALM_TILE) + 3, 70);
+    evs = idle(1);
+    spark = sfx(evs, 'telly_static') || w.projectiles.some((p) => p.kind === 'static_spark');
+  }
+  check(spark, 'R-25: a floatie telly spits static');
+  // The Dreaming Set: a dream can't touch it; drop on it from the walkway of dreams
+  Engine.pe_debug(s.handle, 3, 0);
+  put(318, 74);
+  idle(10);
+  const hp0 = w.guardian!.hp;
+  eyes(true);
+  let g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), 64);
+  idle(3);
+  check(foot() === 64, `R-25: dreaming, you stand on the walkway over the Set (row ${foot()})`);
+  g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), 64);
+  idle(1);
+  eyes(false);
+  idle(20);
+  check(w.guardian!.hp < hp0 && w.setDrops === 1, `R-25: you open your eyes and drop onto the Set (${w.guardian!.hp}/${hp0}, ${w.setDrops})`);
+  check(w.guardian!.state === 1, 'R-25: after a drop it dashes away');
+  destroyRealmSession(s);
+}
+
 // Pesca en todos los reinos
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
@@ -3154,4 +3294,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.33: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.34: TODAS LAS PRUEBAS PASARON 🦀🌍');

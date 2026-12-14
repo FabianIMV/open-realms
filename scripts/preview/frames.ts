@@ -97,6 +97,8 @@ const plan: Array<{
   cells?: Array<[number, number, number]>;
   /** 3.31 (R-24): during `until`, rot the plank bridge while the Sphinx prowls over it */
   rotUnder?: boolean;
+  /** 3.34 (R-25): close (1) or open (0) your eyes at once (pe_debug 20), before placing the player */
+  eyes?: number;
   /** 3.32: furniture to place (pe_debug 19: [slot, id]; slot 7 wallpaper, 8 floor), then walk into `house` and stand at spot `at` (cells from the left wall) */
   home?: { house: number; place: Array<[number, number]>; at: number; night?: boolean };
   /** 3.18: entrada para cada fotograma de `until` */
@@ -329,6 +331,15 @@ const plan: Array<{
   { realm: 23, name: 'frame_temple_archive', frames: 40, pos: [197, 74], cells: [[190, 66, 1], [191, 73, 1]] },
   { realm: 23, name: 'frame_temple_boss', frames: 100, boss: true, pos: [246, 66] },
   { realm: 23, name: 'frame_temple_crash', frames: 30, boss: true, pos: [233, 66], rotUnder: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
+  { realm: 24, name: 'frame_reverie_village', frames: 60, input: { right: true } },
+  { realm: 24, name: 'frame_reverie_stairs', frames: 30, pos: [62, 74], eyes: 1 },
+  { realm: 24, name: 'frame_reverie_awake', frames: 30, pos: [62, 74] },
+  { realm: 24, name: 'frame_reverie_playground', frames: 40, pos: [124, 74] },
+  { realm: 24, name: 'frame_reverie_nap', frames: 40, pos: [214, 86] },
+  { realm: 24, name: 'frame_reverie_door', frames: 1, pos: [172, 74], actions: [[{ right: true }, 1], [{}, 10], [{ spin: true }, 1], [{}, 30], [{ left: true }, 40], [{}, 10]] },
+  { realm: 24, name: 'frame_reverie_bridge', frames: 30, pos: [254, 74], eyes: 1 },
+  { realm: 24, name: 'frame_reverie_boss', frames: 100, boss: true, pos: [318, 74] },
+  { realm: 24, name: 'frame_reverie_drop', frames: 2, boss: true, pos: [324, 64], eyes: 1, until: (w) => Math.abs((w.guardian?.x ?? 0) + (w.guardian?.w ?? 0) / 2 - (w.player.x + w.player.w / 2)) < 20 },
   { realm: 22, name: 'frame_manor_spook', frames: 30, boss: true, pos: [245, 72], form: 1, chaseDuke: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 19, name: 'frame_seasons_slip', frames: 12, boss: true, season: 3, pos: [270, 70], until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 17, name: 'frame_railway_village', frames: 60, input: { right: true } },
@@ -432,6 +443,7 @@ for (const p of plan) {
   if (p.tide != null) Engine.pe_debug(s.handle, 13, p.tide);
   if (p.season != null) Engine.pe_debug(s.handle, 14, p.season);
   if (p.form != null) Engine.pe_debug(s.handle, 17, p.form);
+  if (p.eyes != null) Engine.pe_debug(s.handle, 20, p.eyes);
   if (p.pos) {
     Engine.pe_debug(s.handle, 5, (p.pos[0] << 16) | p.pos[1]);
     for (let f = 0; f < 20; f++) stepRealmSession(s, blank(), VW, VH);

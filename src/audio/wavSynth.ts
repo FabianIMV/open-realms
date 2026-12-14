@@ -1833,6 +1833,91 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.32
       );
+    case 'blink_close':
+      // R-25: you close your eyes: a soft falling shimmer and a low hum
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.045, durSec: 0.1, freqStart: midiFreq(84 - i * 4), gain: 0.035, decay: true })),
+          { wave: 'triangle', startSec: 0, durSec: 0.34, freqStart: midiFreq(67), freqEnd: midiFreq(55), gain: 0.15 },
+        ],
+        0.4
+      );
+    case 'blink_open':
+      // R-25: you open your eyes: the shimmer rises back, a little brighter
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.045, durSec: 0.1, freqStart: midiFreq(72 + i * 4), gain: 0.035, decay: true })),
+          { wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: midiFreq(60), freqEnd: midiFreq(72), gain: 0.14 },
+        ],
+        0.36
+      );
+    case 'door_plant':
+      // R-25: the memory door pops up out of the ground with a little chime
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.12, freqStart: midiFreq(55), freqEnd: midiFreq(67), gain: 0.22, decay: true },
+          { wave: 'pulse25', startSec: 0.08, durSec: 0.1, freqStart: midiFreq(79), gain: 0.07, decay: true },
+          { wave: 'pulse25', startSec: 0.16, durSec: 0.18, freqStart: midiFreq(84), gain: 0.07, decay: true },
+        ],
+        0.38
+      );
+    case 'door_fold':
+      // R-25: the door folds flat like a paper card
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.1, freqStart: 3000, freqEnd: 1200, gain: 0.04, decay: true },
+          { wave: 'triangle', startSec: 0.02, durSec: 0.16, freqStart: midiFreq(72), freqEnd: midiFreq(60), gain: 0.16, decay: true },
+        ],
+        0.22
+      );
+    case 'door_through':
+      // R-25: through the memory door: a dreamy swirl that lands softly
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3, 4, 5].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.04, durSec: 0.09, freqStart: midiFreq([72, 76, 79, 83, 79, 76][i]), gain: 0.04, decay: true })),
+          { wave: 'triangle', startSec: 0, durSec: 0.4, freqStart: midiFreq(64), freqEnd: midiFreq(71), gain: 0.13 },
+          { wave: 'noise', startSec: 0, durSec: 0.25, freqStart: 6000, freqEnd: 2500, gain: 0.02, decay: true },
+        ],
+        0.46
+      );
+    case 'telly_static':
+      // R-25: a floating TV spits a spark of soft static
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.22, freqStart: 7000, freqEnd: 3000, gain: 0.05, decay: true },
+          { wave: 'pulse12', startSec: 0, durSec: 0.12, freqStart: midiFreq(91), freqEnd: midiFreq(86), gain: 0.025, decay: true },
+        ],
+        0.26
+      );
+    case 'ducky_squeak':
+      // R-25: a rubber duck squeaks as it hops
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.08, freqStart: midiFreq(81), freqEnd: midiFreq(88), gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.09, durSec: 0.06, freqStart: midiFreq(86), freqEnd: midiFreq(83), gain: 0.06, decay: true },
+        ],
+        0.18
+      );
+    case 'doorling_creak':
+      // R-25: a little door creaks open before it charges
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.28, freqStart: midiFreq(50), freqEnd: midiFreq(58), gain: 0.05 },
+          { wave: 'noise', startSec: 0, durSec: 0.28, freqStart: 900, freqEnd: 1400, gain: 0.025 },
+          { wave: 'triangle', startSec: 0.26, durSec: 0.06, freqStart: midiFreq(62), gain: 0.14, decay: true },
+        ],
+        0.34
+      );
+    case 'set_static':
+      // R-25: the Dreaming Set hums and spits static sparks
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.4, freqStart: 6000, freqEnd: 2200, gain: 0.06, decay: true },
+          { wave: 'pulse50', startSec: 0, durSec: 0.36, freqStart: midiFreq(43), gain: 0.05, decay: true },
+          { wave: 'pulse12', startSec: 0.05, durSec: 0.2, freqStart: midiFreq(95), freqEnd: midiFreq(88), gain: 0.02, decay: true },
+        ],
+        0.44
+      );
     case 'bamboo_water':
       // R-22: the watering can: a gurgle of water and a little splash
       return renderToneEvents(

@@ -1119,6 +1119,42 @@ function templeSong(): Song {
   };
 }
 
+/**
+ * R-25 Pastel Reverie: "Afternoon Nap", F Lydian at 92 bpm. A soft, wobbly
+ * lead with a long echo drifts over a music-box arpeggio; the raised B of the
+ * Lydian scale keeps every phrase a little bit unresolved, like a daydream.
+ * A slow bass and the gentlest kick-and-hat underneath.
+ */
+function reverieSong(): Song {
+  const ch = ['Fmaj7', 'G', 'Fmaj7', 'G', 'Am', 'G', 'Fmaj7', 'Cmaj7', 'Dm', 'G', 'Em', 'Am', 'Fmaj7', 'G', 'Cmaj7', 'Cmaj7'];
+  const lead = bars(
+    'A5 . . . C6 . . . E6 . . . D6 . C6 .',
+    'B5 . . . . . . . D6 . . . B5 . G5 .',
+    'A5 . . . F5 . . . C6 . . . E6 . . .',
+    'D6 . . . . . B5 . . . . . - . . .',
+    'C6 . . . A5 . E5 . A5 . . . B5 . C6 .',
+    'D6 . . . B5 . G5 . D5 . . . G5 . A5 .',
+    'A5 . . . . . G5 . F5 . . . E5 . F5 .',
+    'G5 . . . . . . . - . . . E5 . G5 .',
+    'F5 . . . A5 . . . D6 . . . C6 . A5 .',
+    'B5 . . . . . . . G5 . . . B5 . D6 .',
+    'E6 . . . D6 . B5 . G5 . . . E5 . G5 .',
+    'A5 . . . . . . . - . . . C6 . E6 .',
+    'F6 . . . E6 . C6 . A5 . . . C6 . E6 .',
+    'D6 . . . B5 . . . G5 . . . A5 . B5 .',
+    'C6 . . . . . . . E6 . . . G6 . . .',
+    'E6 . . . . . . . - . . . - . . .'
+  );
+  return {
+    bpm: 92,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_SOFT, gain: 0.13, vibrato: 0.6, vibratoRate: 4, echo: 0.5 }, steps: lead },
+    harmony: { inst: { ...ARP_ECHO, gain: 0.065 }, steps: arp(ch, '0 . 2 . 1+ . 2 . 0+ . 2 . 1+ . 2 .', 4) },
+    bass: { inst: BASS_LONG, steps: bassLine(ch, 'R . . . . . . . 5 . . . . . . .') },
+    drums: { steps: drumLoop('K . . . H . . . K . . . H . . .', 16, 'K . . . H . . . K . H . S . H .'), gain: 0.035 },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // ESTRELLA PRISMA — "Carrera Prisma" (la menor, 168 bpm: diez segundos a toda
 // velocidad; el arpegio sube como un arcoíris y el bajo salta de octava)
@@ -1175,6 +1211,7 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   bamboo: bambooSong,
   manor: manorSong,
   temple: templeSong,
+  reverie: reverieSong,
   power: powerSong,
   boss: bossSong,
 };

@@ -2291,6 +2291,134 @@ export function buildTileArt(): TileArt[] {
       add(frieze ? 'bg_templewall_frieze' : 'bg_templewall', pc);
     }
   }
+  // R-25 Pastel Reverie
+  {
+    const PINK = hex('#fbcfe8');
+    const PINK_D = hex('#f9a8d4');
+    const WHITE = hex('#ffffff');
+    const CREAM = hex('#fdf4ff');
+    const LILAC = hex('#c4b5fd');
+    const LILAC_L = hex('#ede9fe');
+    const LILAC_D = hex('#a78bfa');
+    const MINT = hex('#86efac');
+    const MINT_L = hex('#bbf7d0');
+    const MINT_D = hex('#4ade80');
+    const MINT_DD = hex('#22a35a');
+    // CHECKER: pink and white checks, polished on top
+    for (const top of [false, true]) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const on = (Math.floor(x / 8) + Math.floor(y / 8)) % 2 === 0;
+          pc.set(x, y, on ? PINK : CREAM);
+        }
+      }
+      pc.rect(0, 15, S, 1, PINK_D);
+      pc.rect(15, 0, 1, S, mix(PINK_D, CREAM, 0.5));
+      if (top) {
+        pc.rect(0, 0, S, 2, WHITE);
+        pc.rect(0, 2, S, 1, PINK_D);
+        pc.set(3, 0, hex('#fef9c3'));
+        pc.set(11, 0, hex('#fef9c3'));
+      }
+      add(top ? 't_checker_top' : 't_checker', pc);
+    }
+    // DREAM_FAINT: the dream seen with your eyes open, a dotted outline of a
+    // cloud step that shimmers a little
+    for (let f = 0; f < 2; f++) {
+      const pc = canvas();
+      pc.rect(1, 2, 14, 12, hex('#ede9fe', 46));
+      const dot = hex('#a78bfa', 200);
+      for (let x = 0; x < S; x++) {
+        if ((x + f) % 3 === 0) {
+          pc.set(x, 1, dot);
+          pc.set(x, 14, dot);
+        }
+      }
+      for (let y = 2; y < 14; y++) {
+        if ((y + f) % 3 === 0) {
+          pc.set(0, y, dot);
+          pc.set(15, y, dot);
+        }
+      }
+      pc.set(5 + f * 4, 6 + f, hex('#ffffff', 120));
+      add(`t_dream_faint_${f}`, pc);
+    }
+    // DREAM_SOLID: with your eyes closed, the step is a puffy lilac cloud
+    // with a little star in it
+    {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const edge = y >= 13;
+          pc.set(x, y, y < 3 ? LILAC_L : edge ? LILAC_D : hash2(x, y, 881) > 0.9 ? LILAC_L : LILAC);
+        }
+      }
+      for (const bx of [3, 8, 13]) pc.disc(bx, 2, 2.4, LILAC_L);
+      pc.rect(0, 0, S, 1, WHITE);
+      pc.set(8, 8, hex('#fef08a'));
+      pc.set(7, 8, hex('#fde68a'));
+      pc.set(9, 8, hex('#fde68a'));
+      pc.set(8, 7, hex('#fde68a'));
+      pc.set(8, 9, hex('#fde68a'));
+      add('t_dream_solid', pc);
+    }
+    // WAKE_SOLID: a neat mint hedge of toy blocks, trimmed flat on top
+    for (const top of [false, true]) {
+      const pc = canvas();
+      speckle(pc, 883, MINT, MINT_D, MINT_L, 0.18, 0.14);
+      for (let k = 0; k < 4; k++) {
+        const x = Math.floor(hash2(k, 1, 885) * 14) + 1;
+        const y = Math.floor(hash2(k, 2, 885) * 12) + 3;
+        pc.set(x, y, k % 2 ? hex('#fbcfe8') : WHITE);
+      }
+      pc.rect(0, 15, S, 1, MINT_DD);
+      if (top) {
+        pc.rect(0, 0, S, 2, MINT_L);
+        pc.rect(0, 2, S, 1, MINT_D);
+      }
+      add(top ? 't_wake_top' : 't_wake', pc);
+    }
+    // WAKE_FAINT: the hedge with your eyes closed, a pale see-through ghost
+    {
+      const pc = canvas();
+      pc.rect(1, 1, 14, 14, hex('#dcfce7', 40));
+      const line = hex('#4ade80', 150);
+      pc.rect(0, 0, S, 1, line);
+      pc.rect(0, 15, S, 1, line);
+      pc.rect(0, 0, 1, S, line);
+      pc.rect(15, 0, 1, S, line);
+      for (let k = 0; k < 6; k++) pc.set(2 + ((k * 5) % 12), 3 + ((k * 7) % 10), hex('#dcfce7', 90));
+      add('t_wake_faint', pc);
+    }
+    // Pastel grass: mint tufts with tiny pink and white flowers over soft earth
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      speckle(pc, 887 + v, hex('#e8c7b8'), hex('#cfa898'), hex('#f5dcd0'), 0.12, 0.1);
+      for (let x = 0; x < S; x++) {
+        const depth = 3 + Math.floor(hash2(x, v, 889) * 2);
+        for (let y = 0; y < depth; y++) pc.set(x, y, y === 0 ? MINT_L : y === depth - 1 ? MINT_D : MINT);
+      }
+      pc.set(3 + v * 5, 0, PINK_D);
+      pc.set(11 - v * 3, 1, WHITE);
+      pc.set(7, 0, hex('#fde047'));
+      add(`t_grass_pastel_${v}`, pc);
+    }
+    // The Nap Room's wallpaper: soft lilac with little moons and stars
+    {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) pc.set(x, y, (x + y) % 8 === 0 ? hex('#6d5a8f') : hex('#5f4d80'));
+      }
+      pc.set(4, 4, hex('#fef3c7'));
+      pc.set(3, 4, hex('#fde68a'));
+      pc.set(4, 3, hex('#fde68a'));
+      pc.set(12, 11, hex('#fbcfe8'));
+      pc.set(11, 11, hex('#f9a8d4'));
+      pc.set(12, 10, hex('#f9a8d4'));
+      add('bg_napwall', pc);
+    }
+  }
   // CLOUD_SEA (2 cuadros) + superficie: mar de nubes espesas
   for (let f = 0; f < 2; f++) {
     const pc = canvas();

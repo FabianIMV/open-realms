@@ -1191,6 +1191,59 @@ export function buildBackgrounds(): BgLayer[] {
     out.push({ name: 'bg_temple_far', pc: far });
     out.push({ name: 'bg_temple_haze', pc: cloudStrip(W, 56, 1017, hex('#fff1d6', 120), hex('#fcd9a8', 90)) });
   }
+  // R-25 Pastel Reverie: soft mint hills under a pink and lilac afternoon,
+  // with things left standing in the fields: a lone door, a staircase that
+  // stops in the air, a little arch, and giant daisies. Puffy clouds drift
+  // above (a separate strip)
+  {
+    const far = new PixelCanvas(W, 120);
+    const hillsFar = ridge(W, 120, 7.3, 70, 9, 2);
+    const hills = ridge(W, 120, 2.7, 92, 6, 3);
+    fillRidge(far, hillsFar, hex('#d8f3e6'), hex('#c3e9d6'));
+    // A lone door standing in the far field, a little ajar, with sky behind
+    {
+      const dx = 46;
+      const base = hillsFar[dx] + 1;
+      far.rect(dx - 5, base - 18, 11, 18, hex('#c4b5fd'));
+      far.rect(dx - 4, base - 17, 9, 17, hex('#fbcfe8'));
+      far.rect(dx - 4, base - 17, 3, 17, hex('#e9d5ff'));
+      far.set(dx + 2, base - 9, hex('#f9a8d4'));
+    }
+    // A staircase that climbs to nowhere
+    {
+      const sx = 120;
+      const base = hillsFar[sx] + 1;
+      for (let k = 0; k < 7; k++) far.rect(sx + k * 3, base - (k + 1) * 3, 3 * (7 - k), 3, k % 2 ? hex('#fde2f3') : hex('#f5d0fe'));
+    }
+    // A little pastel arch with nothing behind it
+    {
+      const ax = 196;
+      const base = hillsFar[ax] + 1;
+      far.rect(ax - 9, base - 14, 3, 14, hex('#bae6fd'));
+      far.rect(ax + 7, base - 14, 3, 14, hex('#bae6fd'));
+      for (let k = -9; k <= 9; k++) far.set(ax + k, base - 14 - Math.round(Math.sqrt(Math.max(0, 81 - k * k)) / 2), hex('#bae6fd'));
+    }
+    fillRidge(far, hills, hex('#bbf7d0'), hex('#a7ecc0'));
+    // Giant daisies dotted on the near hills
+    for (let i = 0; i < 7; i++) {
+      const x = Math.floor((i / 7) * W + 12 + hash2(i, 3, 1031) * 20);
+      const base = hills[Math.min(W - 1, x)] + 1;
+      const hgt = 8 + Math.floor(hash2(i, 4, 1031) * 8);
+      far.rect(x, base - hgt, 1, hgt, hex('#4ade80'));
+      const petal = i % 3 === 0 ? hex('#ffffff') : i % 3 === 1 ? hex('#fbcfe8') : hex('#ddd6fe');
+      far.rect(x - 2, base - hgt - 1, 5, 3, petal);
+      far.rect(x - 1, base - hgt - 2, 3, 5, petal);
+      far.set(x, base - hgt, hex('#fde047'));
+    }
+    // Checkerboard patches lie in the grass like picnic blankets
+    for (let i = 0; i < 3; i++) {
+      const x = 30 + i * 84;
+      const y = hills[Math.min(W - 1, x)] + 6;
+      for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 12; xx++) if (y + yy < 120) far.set(x + xx, y + yy, (Math.floor(xx / 2) + Math.floor(yy / 2)) % 2 ? hex('#fbcfe8') : hex('#ffffff'));
+    }
+    out.push({ name: 'bg_reverie_far', pc: far });
+    out.push({ name: 'bg_reverie_clouds', pc: cloudStrip(W, 56, 1037, hex('#ffffff', 230), hex('#fbe4f3', 210)) });
+  }
   // Estrellas (para cielos nocturnos)
   {
     const stars = new PixelCanvas(W, 128);

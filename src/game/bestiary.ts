@@ -111,6 +111,10 @@ export const BEASTS: BeastInfo[] = [
   { kind: 'sun_scarab', name: 'Sun Scarab', realms: [23], tip: 'It rolls at you when you get close. Rewind it (X) and it turns back into a harmless egg; age it (Y) and it hardens into a fossil you can stand on for a while.' },
   { kind: 'dust_mummy', name: 'Dust Mummy', realms: [23], tip: 'It shuffles along the halls and lunges when it sees you. Rewind it (X) into a little mummy that runs away, or age it (Y) and it crumbles into dust.' },
   { kind: 'glyph_hawk', name: 'Glyph Hawk', realms: [23], tip: 'It circles above the courts and dives at you. Rewind it (X) into a chick, or age it (Y) until it is too old to fly. Age it once more and it turns to dust.' },
+  { kind: 'floatie_telly', name: 'Floatie Telly', realms: [24], tip: 'An old television that bobs in the air and spits slow sparks of static. It only exists while you are awake: close your eyes (X) and it is just a faint picture.' },
+  { kind: 'pool_ducky', name: 'Pool Ducky', realms: [24], tip: 'A rubber duck that waddles around the pools and hops at you with a squeak. A waking critter: blink (X) and you walk right through it.' },
+  { kind: 'daydream_moth', name: 'Daydream Moth', realms: [24], tip: 'A soft moth that drifts after you in lazy loops. It only exists in the dream: with your eyes open it cannot touch you, and you cannot touch it.' },
+  { kind: 'doorling', name: 'Doorling', realms: [24], tip: 'A little door on legs. It creaks, swings open and charges. A dream critter that takes two stomps: open your eyes (X) if you would rather not meet it.' },
 ];
 
 export const GUARDIANS: GuardianInfo[] = [
@@ -138,6 +142,7 @@ export const GUARDIANS: GuardianInfo[] = [
   { kind: 'jade_mantis', name: 'JADE MANTIS', realm: 21, sprite: 'b_mantis0', tip: 'Its jade armour shrugs off stomps, and its scythes fell any bamboo in its way. Lure it over a shoot and water it (X): it flips on its back. Then stomp its belly!' },
   { kind: 'phantom_duke', name: 'PHANTOM DUKE', realm: 22, sprite: 'b_duke0', tip: 'Your blows pass right through him, and he hides inside the haunted pillars of his ballroom. Turn into a ghost (X) and touch him: spooked, he falls to the floor. Back in your body, stomp him!' },
   { kind: 'eon_sphinx', name: 'EON SPHINX', realm: 23, sprite: 'b_sphinx0', tip: 'Time cannot touch it, but it can touch the floor. Wait for it to prowl over the plank bridge, age the planks (Y) and it crashes into the pit. Stomp it while it is stuck, then rewind the bridge (X) to mend it.' },
+  { kind: 'dreaming_set', name: 'THE DREAMING SET', realm: 24, sprite: 'b_dreaming_set0', tip: 'It only exists in the waking world, and it floats too high to reach from the floor. Close your eyes (X), climb the dream steps onto the walkway above it and open your eyes right over it: you drop onto its screen.' },
 ];
 
 const BY_KIND = new Map<string, BeastInfo>(BEASTS.map((b) => [b.kind, b]));

@@ -115,6 +115,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'milenios', title: 'Ancient History', desc: 'Age 40 things or critters with the hourglass' },
   { id: 'milenario', title: 'Old Growth', desc: 'Grow 10 ancient trees in the Temple of Ages' },
   { id: 'esfinge', title: 'Riddle Solved', desc: 'Defeat the Eon Sphinx' },
+  { id: 'parpadeo', title: 'Forty Winks', desc: 'Blink 100 times between the dream and the waking world' },
+  { id: 'puerta', title: 'Door to Door', desc: 'Step through the memory door 25 times' },
+  { id: 'lucecita', title: 'Night Light', desc: 'Beat 15 dream critters in the Pastel Reverie' },
+  { id: 'televisor', title: 'Off the Air', desc: 'Defeat the Dreaming Set' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -198,6 +202,8 @@ interface Snapshot {
   possessions: number;
   rewinds: number;
   ages: number;
+  blinks: number;
+  doorTrips: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -284,6 +290,8 @@ function snap(w: RealmView): Snapshot {
     possessions: w.possessions ?? 0,
     rewinds: w.timeRewinds ?? 0,
     ages: w.timeAges ?? 0,
+    blinks: w.blinks ?? 0,
+    doorTrips: w.doorTrips ?? 0,
   };
 }
 
@@ -381,6 +389,8 @@ export class AchievementTracker {
     add('possessions', now.possessions - b.possessions);
     add('rewinds', now.rewinds - b.rewinds);
     add('ages', now.ages - b.ages);
+    add('blinks', now.blinks - b.blinks);
+    add('doorTrips', now.doorTrips - b.doorTrips);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -513,6 +523,10 @@ export class AchievementTracker {
       milenios: stats.ages >= 40,
       milenario: w.realm === 'temple' && w.ancientTrees >= 10,
       esfinge: w.realm === 'temple' && w.guardian?.defeated === true,
+      parpadeo: stats.blinks >= 100,
+      puerta: stats.doorTrips >= 25,
+      lucecita: w.realm === 'reverie' && w.dreamCritters >= 15,
+      televisor: w.realm === 'reverie' && w.guardian?.defeated === true,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

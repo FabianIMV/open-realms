@@ -44,6 +44,7 @@ export const HOUSE_THEMES: Record<string, HouseTheme> = {
   bamboo: { wall: '#eef2df', roof: '#3f6212', door: '#5a3a1a', sky: '#d1e7dd', land: '#6b8f5a', backdrop: '#0f1a12' },
   manor: { wall: '#9ca3af', roof: '#3b2a4a', door: '#2a1a2a', sky: '#2a2340', land: '#3a3a4a', backdrop: '#0c0a12' },
   temple: { wall: '#ecd9a8', roof: '#b45309', door: '#6b4423', sky: '#fcd38a', land: '#e0b060', backdrop: '#1c1408' },
+  reverie: { wall: '#fdf2f8', roof: '#f472b6', door: '#a78bfa', sky: '#fbcfe8', land: '#bbf7d0', backdrop: '#1e1428' },
 };
 
 /** The backdrop around the room of R-1 (and of a realm without a theme) */

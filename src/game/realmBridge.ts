@@ -283,6 +283,16 @@ interface StepDelta {
   ancientTrees?: number;
   crittersAged?: number;
   sphinxFalls?: number;
+  eyesClosed?: boolean;
+  blinkCool?: number;
+  doorCool?: number;
+  doorC?: number;
+  doorR?: number;
+  setDir?: number;
+  blinks?: number;
+  doorTrips?: number;
+  dreamCritters?: number;
+  setDrops?: number;
   veinsBroken?: number;
   gemsBroken?: number;
   cold?: number;
@@ -625,6 +635,16 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     ancientTrees: 0,
     crittersAged: 0,
     sphinxFalls: 0,
+    eyesClosed: false,
+    blinkCool: 0,
+    doorCool: 0,
+    doorC: -1,
+    doorR: -1,
+    setDir: -1,
+    blinks: 0,
+    doorTrips: 0,
+    dreamCritters: 0,
+    setDrops: 0,
     veinsBroken: 0,
     gemsBroken: 0,
     cold: 0,
@@ -888,6 +908,16 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.ancientTrees = d.ancientTrees ?? 0;
   w.crittersAged = d.crittersAged ?? 0;
   w.sphinxFalls = d.sphinxFalls ?? 0;
+  w.eyesClosed = d.eyesClosed ?? false;
+  w.blinkCool = d.blinkCool ?? 0;
+  w.doorCool = d.doorCool ?? 0;
+  w.doorC = d.doorC ?? -1;
+  w.doorR = d.doorR ?? -1;
+  w.setDir = d.setDir ?? -1;
+  w.blinks = d.blinks ?? 0;
+  w.doorTrips = d.doorTrips ?? 0;
+  w.dreamCritters = d.dreamCritters ?? 0;
+  w.setDrops = d.setDrops ?? 0;
   w.veinsBroken = d.veinsBroken ?? 0;
   w.gemsBroken = d.gemsBroken ?? 0;
   w.cold = d.cold ?? 0;

@@ -206,6 +206,13 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#d97706', R: '#92400e', w: '#2dd4bf', y: '#fef3c7', Y: '#fbbf24', b: '#0f766e', B: '#134e4a', u: '#451a03' },
   },
   {
+    id: 'sonador',
+    name: 'Daydreamer',
+    realm: 24,
+    how: 'Beat the Dreaming Set (R-25)',
+    colors: { r: '#f9a8d4', R: '#db2777', w: '#c4b5fd', y: '#fdf2f8', Y: '#bae6fd', b: '#a5b4fc', B: '#6366f1', u: '#831843' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,
