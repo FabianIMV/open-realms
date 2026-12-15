@@ -61,6 +61,10 @@ impl RealmWorld {
             self.fx(fxk::SPARKLE, x, y, fxc::WHITE, 4);
             return;
         }
+        // R-27: the first stomp on a checker slime splits it in two
+        if self.enemies[idx].kind == EnemyKind::CheckerSlime && self.split_slime(events, idx, amount, dir) {
+            return;
+        }
         let e = &mut self.enemies[idx];
         e.hp -= amount;
         e.hurt_timer = 14;
@@ -1161,6 +1165,11 @@ impl RealmWorld {
                     EnemyKind::SwivelChair => self.chair_step(idx, dx, dy),
                     EnemyKind::CautionHopper => self.hopper_step(events, idx, dx, dy),
                     EnemyKind::Buzzfly => self.buzzfly_step(idx, dx, dy),
+                    // R-27: the Corrupted Cartridge
+                    EnemyKind::PixelMite => self.mite_step(idx, dx, dy),
+                    EnemyKind::LagGhost => self.lag_ghost_step(idx, dx, dy),
+                    EnemyKind::CheckerSlime => self.slime_step(idx, dx, dy),
+                    EnemyKind::ScanlineBat => self.scanline_bat_step(idx),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1294,6 +1303,10 @@ impl RealmWorld {
                 }
                 // R-26: critters that sleep in the light or in the dark
                 if self.halls_contact(idx) {
+                    continue;
+                }
+                // R-27: a scanline bat whose line is off is just a picture
+                if self.cartridge_contact(idx) {
                     continue;
                 }
                 let e = &self.enemies[idx];
@@ -1576,6 +1589,15 @@ impl RealmWorld {
             g.stun = 0;
             g.state = super::halls::FL_RISE;
             g.state_timer = 0;
+        } else if g.kind == GuardianKind::FragmentedSprite {
+            // R-27: nothing touches it; only a shard pasted into the
+            // Checksum Altar (which sets `stun` for that one hit) hurts it
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "COPY A SHARD (Y), PASTE IT IN THE ALTAR (X)!", fxc::MAGENTA);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = 0;
         }
         if end_freeze {
             self.time_freeze = self.time_freeze.min(24);
@@ -2246,6 +2268,9 @@ impl RealmWorld {
                 GuardianKind::OldFlicker => {
                     // R-26: moves in update_halls (rides its rail, falls in the dark)
                 }
+                GuardianKind::FragmentedSprite => {
+                    // R-27: moves in update_cartridge (blinks around the vault)
+                }
                 GuardianKind::ArmoredBeetle => {
                     // Camina hacia ti, escarba y embiste de lado a lado; en la
                     // fase 2 también salta (temblor al caer). Sólo un gigante lo
@@ -2664,6 +2689,7 @@ impl RealmWorld {
                         | ProjectileKind::Candy
                         | ProjectileKind::LeafBlade
                         | ProjectileKind::BuzzSpark
+                        | ProjectileKind::GlitchPixel
                 ) {
                     let c = (pr.x / TS).floor() as i32;
                     let r = (pr.y / TS).floor() as i32;
@@ -2681,6 +2707,7 @@ impl RealmWorld {
                             ProjectileKind::Foam => fxc::WHITE,
                             ProjectileKind::LeafBlade => fxc::GREEN,
                             ProjectileKind::BuzzSpark => fxc::YELLOW,
+                            ProjectileKind::GlitchPixel => fxc::MAGENTA,
                             _ => fxc::BROWN,
                         };
                         self.fx(fxk::DEBRIS, pr.x, pr.y, col, 8);

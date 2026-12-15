@@ -30,6 +30,7 @@ pub(crate) mod manor;
 pub(crate) mod temple;
 pub(crate) mod reverie;
 pub(crate) mod halls;
+pub(crate) mod cartridge;
 pub mod home;
 mod fishing;
 mod interact;
@@ -248,6 +249,13 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "halls"
             }
         }
+        RealmId::Cartridge => {
+            if (pr > 74 && pr <= 87) || ((cartridge::CAVE_L..=cartridge::CAVE_R).contains(&pc) && pr >= cartridge::CAVE_TOP) {
+                "caves"
+            } else {
+                "cartridge"
+            }
+        }
     }
 }
 
@@ -365,6 +373,7 @@ impl RealmWorld {
         self.manor_reset();
         self.reverie_wake();
         self.halls_reset();
+        self.cartridge_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
         self.player.vx = 0.0;
@@ -394,6 +403,7 @@ impl RealmWorld {
         self.manor_reset();
         self.reverie_wake();
         self.halls_reset();
+        self.cartridge_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
         self.player.y = s.y - self.player.h;
@@ -705,6 +715,7 @@ impl RealmWorld {
         self.update_temple(&mut events);
         self.update_reverie(&mut events);
         self.update_halls(&mut events);
+        self.update_cartridge(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
         self.update_symphony(&mut events);
@@ -1175,6 +1186,17 @@ impl RealmWorld {
                         let y = bc as f32 * TS;
                         self.fx(fxk::BURST, x, y, fxc::PINK, 10);
                         events.extend([RealmEvent::Sfx("bounce"), RealmEvent::Haptic("medium")]);
+                    } else if (t == tile::BOUNCE_BYTE || t == tile::PASTE_BOUNCE) && !input.down {
+                        // R-27: a bounce byte springs you very high
+                        self.player.vy = -(cartridge::BYTE_BOUNCE + if input.jump { cartridge::BYTE_JUMP } else { 0.0 });
+                        self.player.jump_rising = false;
+                        self.player.air_jumps = if self.upgrades.double_jump { 1 } else { 0 };
+                        let x = c as f32 * TS + 16.0;
+                        let y = bc as f32 * TS;
+                        self.fx(fxk::BURST, x, y, fxc::CYAN, 10);
+                        self.fx(fxk::SPARKLE, x, y, fxc::MAGENTA, 6);
+                        self.byte_bounces += 1;
+                        events.extend([RealmEvent::Sfx("byte_bounce"), RealmEvent::Haptic("medium")]);
                     } else if t == tile::LEAF_PILE && !input.down {
                         // R-20: el montón de hojas del otoño te lanza muy alto
                         self.player.vy = -(LEAF_BOUNCE + if input.jump { LEAF_JUMP } else { 0.0 });
@@ -1223,6 +1245,7 @@ impl RealmWorld {
                             && t != tile::DREAM_SOLID
                             && t != tile::WAKE_SOLID
                             && t != tile::CABINET
+                            && !cartridge::is_pasted(t)
                         {
                             self.player.last_safe_x = self.player.x;
                             self.player.last_safe_y = self.player.y;
@@ -1309,6 +1332,10 @@ impl RealmWorld {
                 if center_t == tile::LAVA {
                     self.fx(fxk::BURST, x, y, fxc::RED, 10);
                     self.show_hint("Lava burns! Cross it by jumping, with crates or with the Eruption (Y)", 240);
+                }
+                if center_t == tile::STATIC {
+                    self.fx(fxk::SPARKLE, x, y, fxc::WHITE, 10);
+                    self.show_hint("Static scrambles you! Bridge the pit with pasted data: copy a brick (Y), paste it ahead (X)", 260);
                 }
                 self.fx(fxk::SPLASH, x, y, col, 14);
                 self.player.hooked = false;

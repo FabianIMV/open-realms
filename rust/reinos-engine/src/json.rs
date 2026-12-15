@@ -850,6 +850,39 @@ impl RealmWorld {
             j.close(']');
             j.ch(',');
         }
+        if self.realm == RealmId::Cartridge {
+            j.kint("clipboard", self.clipboard as i64);
+            j.kint("byteCopyCool", self.byte_copy_cool as i64);
+            j.kint("bytePasteCool", self.byte_paste_cool as i64);
+            // [c, r, kind] of your pasted blocks, the oldest first
+            j.key("pasted");
+            j.ch('[');
+            for &(c, r, k, _) in self.pasted.iter() {
+                j.ch('[');
+                j.int(c as i64);
+                j.ch(',');
+                j.int(r as i64);
+                j.ch(',');
+                j.int(k as i64);
+                j.raw("],");
+            }
+            j.close(']');
+            j.ch(',');
+            // [x, y, state] of the Fragmented Sprite's shards
+            j.key("shards");
+            j.ch('[');
+            for &(x, y, st, _, _) in self.shards.iter() {
+                j.ch('[');
+                j.int(x.round() as i64);
+                j.ch(',');
+                j.int(y.round() as i64);
+                j.ch(',');
+                j.int(st as i64);
+                j.raw("],");
+            }
+            j.close(']');
+            j.ch(',');
+        }
         if self.realm == RealmId::Lantern {
             // [id, x, y, apoyo] de los faroles encendidos
             j.key("faroles");
@@ -981,6 +1014,13 @@ impl RealmWorld {
         j.kint("chalkDrawn", self.chalk_drawn as i64);
         j.kint("seamsOpened", self.seams_opened as i64);
         j.kint("flickerFalls", self.flicker_falls as i64);
+        j.kint("blocksCopied", self.blocks_copied as i64);
+        j.kint("blocksPasted", self.blocks_pasted as i64);
+        j.kint("heavyCrushes", self.heavy_crushes as i64);
+        j.kint("shardsRestored", self.shards_restored as i64);
+        j.kint("spriteFlawless", self.sprite_flawless as i64);
+        j.kint("byteBounces", self.byte_bounces as i64);
+        j.kb("debugMenuFound", self.debug_menu_found);
         j.kint("veinsBroken", self.veins_broken as i64);
         j.kint("gemsBroken", self.gems_broken as i64);
         j.kint("starKills", self.star_kills as i64);

@@ -42,7 +42,8 @@ impl RealmWorld {
             | RealmId::Manor
             | RealmId::Temple
             | RealmId::Reverie
-            | RealmId::Halls => tile::BUILT,
+            | RealmId::Halls
+            | RealmId::Cartridge => tile::BUILT,
             RealmId::Magnet => {
                 if self.player.polarity == 1 {
                     tile::MAGNET_BLUE
@@ -116,6 +117,12 @@ impl RealmWorld {
                 return;
             }
         }
+        // R-27: static scrambles a crate; only pasted data holds over it
+        if self.realm == RealmId::Cartridge && self.tile_at(c, r) == tile::STATIC {
+            self.show_hint("Static scrambles crates! Paste data over the pit instead: Y copies a brick, X pastes it", 220);
+            events.push(RealmEvent::Sfx("bump"));
+            return;
+        }
         let t = self.block_tile();
         self.set_tile(c, r, t);
         self.set_paint(c, r, paint::NONE);
@@ -147,7 +154,8 @@ impl RealmWorld {
             | RealmId::Manor
             | RealmId::Temple
             | RealmId::Reverie
-            | RealmId::Halls => fxc::ORANGE,
+            | RealmId::Halls
+            | RealmId::Cartridge => fxc::ORANGE,
             RealmId::Magnet => {
                 if t == tile::MAGNET_RED {
                     fxc::RED
@@ -229,6 +237,9 @@ impl RealmWorld {
                 }
                 RealmId::Halls => {
                     "Cardboard box! It stays put, lights on or off • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Cartridge => {
+                    "Pixel crate! Static scrambles it: only pasted data holds over a static pit • B (Dash) or ▼ in the air takes it back"
                 }
             };
             self.show_hint(tip, 300);

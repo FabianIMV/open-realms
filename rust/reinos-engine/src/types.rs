@@ -35,10 +35,11 @@ pub enum RealmId {
     Temple = 23,
     Reverie = 24,
     Halls = 25,
+    Cartridge = 26,
 }
 
-/// Number of realms (R-1 to R-26)
-pub const REALM_COUNT: usize = 26;
+/// Number of realms (R-1 to R-27)
+pub const REALM_COUNT: usize = 27;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -68,7 +69,8 @@ impl RealmId {
             22 => RealmId::Manor,
             23 => RealmId::Temple,
             24 => RealmId::Reverie,
-            _ => RealmId::Halls,
+            25 => RealmId::Halls,
+            _ => RealmId::Cartridge,
         }
     }
 
@@ -100,6 +102,7 @@ impl RealmId {
             RealmId::Temple => "temple",
             RealmId::Reverie => "reverie",
             RealmId::Halls => "halls",
+            RealmId::Cartridge => "cartridge",
         }
     }
 }
@@ -380,7 +383,34 @@ pub mod tile {
     pub const CABINET: u8 = 133;
     /// White pool tiles (R-26): the floors and edges of the Pool Rooms
     pub const POOL_TILE: u8 = 134;
-    pub const COUNT: u8 = 135;
+    /// Corrupted ground (R-27): the floor of the cartridge, in stripes of a
+    /// palette that slipped
+    pub const GLITCH_GROUND: u8 = 135;
+    /// Missing texture (R-27): a magenta-and-black checker block, solid
+    pub const MISSING: u8 = 136;
+    /// Data brick (R-27): a plain solid data block. Y next to it copies it
+    pub const DATA_BRICK: u8 = 137;
+    /// Bounce byte (R-27): a springy data block that launches you up high
+    pub const BOUNCE_BYTE: u8 = 138;
+    /// Heavy byte (R-27): a dense data block. Copied and pasted in mid-air,
+    /// it falls, presses the byte plates and crushes critters
+    pub const HEAVY_BYTE: u8 = 139;
+    /// The pasted copies (R-27): at most 3 at a time, never saved
+    pub const PASTE_BRICK: u8 = 140;
+    pub const PASTE_BOUNCE: u8 = 141;
+    pub const PASTE_HEAVY: u8 = 142;
+    /// A static pit (R-27): it stings and sends you back to safe ground.
+    /// Bridge it with pasted bricks
+    pub const STATIC: u8 = 143;
+    /// Byte plate (R-27): only the weight of a heavy byte presses it, and
+    /// it opens its corrupted gate for good
+    pub const BYTE_PLATE: u8 = 144;
+    pub const PLATE_DOWN: u8 = 145;
+    /// Corrupted gate (R-27): a wall of scrambled pixels, opened by its plate
+    pub const GLITCH_GATE: u8 = 146;
+    /// The Checksum Altar (R-27): paste a shard of the Fragmented Sprite here
+    pub const ALTAR: u8 = 147;
+    pub const COUNT: u8 = 148;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -396,6 +426,7 @@ pub fn is_solid(t: u8) -> bool {
             | tile::SPIKES
             | tile::INK_SEA
             | tile::LAVA
+            | tile::STATIC
             | tile::LEAVES
             | tile::ANCHOR
             | tile::CLOUD_SEA
@@ -484,6 +515,8 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::CARPET
             | tile::HALL_WALL
             | tile::POOL_TILE
+            | tile::GLITCH_GROUND
+            | tile::MISSING
     )
 }
 
@@ -494,7 +527,7 @@ pub fn is_slippery(t: u8) -> bool {
 
 /// Mares dañinos (tinta, nubes de tormenta): dañan y devuelven a suelo seguro.
 pub fn is_hazard_sea(t: u8) -> bool {
-    t == tile::INK_SEA || t == tile::CLOUD_SEA || t == tile::LAVA
+    t == tile::INK_SEA || t == tile::CLOUD_SEA || t == tile::LAVA || t == tile::STATIC
 }
 
 pub fn is_one_way(t: u8, is_night: bool) -> bool {
@@ -820,6 +853,18 @@ pub enum EnemyKind {
     /// Buzzfly (R-26): a little moth of light that circles its lamp, and in
     /// the dark drifts after the only light left: you
     Buzzfly,
+    /// Pixel mite (R-27): a tiny jittery speck that scuttles around in
+    /// little swarms
+    PixelMite,
+    /// Lag ghost (R-27): drifts after you in stutters, and now and then
+    /// snaps back to where it was a second ago
+    LagGhost,
+    /// Checker slime (R-27): a blob of missing texture. Stomp it once and it
+    /// splits in two smaller blobs
+    CheckerSlime,
+    /// Scanline bat (R-27): flies back and forth along its scanline. It only
+    /// hurts (and can only be stomped) while its line is switched on
+    ScanlineBat,
 }
 
 impl EnemyKind {
@@ -851,6 +896,8 @@ impl EnemyKind {
                 | EnemyKind::FloatieTelly
                 | EnemyKind::DaydreamMoth
                 | EnemyKind::Buzzfly
+                | EnemyKind::LagGhost
+                | EnemyKind::ScanlineBat
         )
     }
 
@@ -942,6 +989,10 @@ impl EnemyKind {
             EnemyKind::SwivelChair => "swivel_chair",
             EnemyKind::CautionHopper => "caution_hopper",
             EnemyKind::Buzzfly => "buzzfly",
+            EnemyKind::PixelMite => "pixel_mite",
+            EnemyKind::LagGhost => "lag_ghost",
+            EnemyKind::CheckerSlime => "checker_slime",
+            EnemyKind::ScanlineBat => "scanline_bat",
         }
     }
 
@@ -1028,6 +1079,10 @@ impl EnemyKind {
             EnemyKind::SwivelChair => (24.0, 28.0, 2),
             EnemyKind::CautionHopper => (22.0, 28.0, 2),
             EnemyKind::Buzzfly => (22.0, 18.0, 1),
+            EnemyKind::PixelMite => (16.0, 14.0, 1),
+            EnemyKind::LagGhost => (24.0, 26.0, 1),
+            EnemyKind::CheckerSlime => (28.0, 24.0, 3),
+            EnemyKind::ScanlineBat => (30.0, 14.0, 1),
         }
     }
 
@@ -1191,6 +1246,12 @@ pub enum GuardianKind {
     /// and climbs back up. In its fury it slides faster, drops three sparks
     /// and runs on its backup battery a little longer before it falls
     OldFlicker,
+    /// The Fragmented Sprite (R-27): a broken sprite that blinks from place
+    /// to place around the Checksum Vault, with three glitched shards of
+    /// itself orbiting it. It can't be stomped: copy a shard (Y) and paste it
+    /// into the Checksum Altar (X). It chases you faster while you carry one.
+    /// In its fury it blinks more often and scatters its shards further
+    FragmentedSprite,
 }
 
 impl GuardianKind {
@@ -1222,6 +1283,7 @@ impl GuardianKind {
             GuardianKind::EonSphinx => "eon_sphinx",
             GuardianKind::DreamingSet => "dreaming_set",
             GuardianKind::OldFlicker => "old_flicker",
+            GuardianKind::FragmentedSprite => "fragmented_sprite",
         }
     }
 }
@@ -1657,6 +1719,14 @@ pub enum DecorKind {
     WallDoor,
     WaterCooler,
     OfficePlant,
+    /// Corrupted Cartridge (R-27): a sign whose letters keep swapping, a
+    /// floating fragment of a tile, a debug terminal, a column of colour
+    /// bars and a giant mouse cursor stuck in the scenery
+    GarbledSign,
+    TileFragment,
+    DebugTerminal,
+    ColorBars,
+    BigCursor,
 }
 
 impl DecorKind {
@@ -1735,6 +1805,11 @@ impl DecorKind {
             DecorKind::WallDoor => "wall_door",
             DecorKind::WaterCooler => "water_cooler",
             DecorKind::OfficePlant => "office_plant",
+            DecorKind::GarbledSign => "garbled_sign",
+            DecorKind::TileFragment => "tile_fragment",
+            DecorKind::DebugTerminal => "debug_terminal",
+            DecorKind::ColorBars => "color_bars",
+            DecorKind::BigCursor => "big_cursor",
         }
     }
 }
@@ -1807,6 +1882,9 @@ pub enum ProjectileKind {
     /// Buzz spark of the flicker tubes and Old Flicker (R-26): falls from
     /// the ceiling and fizzles out on the floor
     BuzzSpark,
+    /// Glitch pixel of the Fragmented Sprite (R-27): flies straight and
+    /// pops on the first wall
+    GlitchPixel,
 }
 
 impl ProjectileKind {
@@ -1842,6 +1920,7 @@ impl ProjectileKind {
             ProjectileKind::GhostFlame => "ghost_flame",
             ProjectileKind::StaticSpark => "static_spark",
             ProjectileKind::BuzzSpark => "buzz_spark",
+            ProjectileKind::GlitchPixel => "glitch_pixel",
         }
     }
 }
@@ -2670,6 +2749,46 @@ pub struct RealmWorld {
     pub chalk_drawn: i32,
     pub seams_opened: i32,
     pub flicker_falls: i32,
+    /// R-27: what's on your clipboard (0 empty, 1 data brick, 2 bounce
+    /// byte, 3 heavy byte, 4 a shard of the Fragmented Sprite) and the
+    /// cooldowns of the copy (Y) and the paste (X)
+    pub clipboard: u8,
+    pub byte_copy_cool: i32,
+    pub byte_paste_cool: i32,
+    /// R-27: your pasted blocks, the oldest first: column, row, kind (1-3)
+    /// and the tile that was there before (not saved: they vanish when you
+    /// travel or respawn)
+    pub pasted: Vec<(i32, i32, u8, u8)>,
+    /// R-27: byte plates and the corrupted gates they open (plate column,
+    /// plate row, gate column, gate row; built with the map, not saved)
+    pub byte_links: Vec<[i32; 4]>,
+    /// R-27: checker slimes and the twin each one splits off (built with
+    /// the map, not saved)
+    pub slime_twins: Vec<(usize, usize)>,
+    /// R-27: where each lag ghost was a second ago (enemy, x, y; not saved)
+    pub lag_marks: Vec<(usize, f32, f32)>,
+    /// R-27: the Fragmented Sprite's shards (x, y, state: 0 loose, 1 on your
+    /// clipboard, 2 back in the altar, and where it flies when scattered),
+    /// how long they stay scattered and where the sprite drifts (not saved)
+    pub shards: Vec<(f32, f32, u8, f32, f32)>,
+    pub shard_scatter: i32,
+    pub sprite_tx: f32,
+    pub sprite_ty: f32,
+    /// R-27: no hit taken in this fight with the Fragmented Sprite, and
+    /// the health it is checked against (not saved)
+    pub sprite_clean: bool,
+    pub sprite_hp_seen: i32,
+    /// R-27: blocks copied and pasted, critters crushed by a heavy byte,
+    /// shards restored, flawless wins against the Fragmented Sprite, and
+    /// whether you found the hidden debug menu
+    pub blocks_copied: i32,
+    pub blocks_pasted: i32,
+    pub heavy_crushes: i32,
+    pub shards_restored: i32,
+    pub sprite_flawless: i32,
+    pub debug_menu_found: bool,
+    /// R-27: times a bounce byte sprang you up
+    pub byte_bounces: i32,
     /// 3.32: the little houses you can walk into and decorate (R-1 has two,
     /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,

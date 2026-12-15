@@ -262,6 +262,14 @@ impl RealmWorld {
                     self.chalk_tool(events);
                 }
             }
+            RealmId::Cartridge => {
+                // X: paste; Y: copy
+                if fire_pressed {
+                    self.paste_data_tool(events);
+                } else if spin_pressed {
+                    self.copy_data_tool(events);
+                }
+            }
         }
     }
 
@@ -867,6 +875,10 @@ impl RealmWorld {
             RealmId::Halls => {
                 self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
                 self.fx(fxk::DUST, cx, fy, fxc::CREAM, 12);
+            }
+            RealmId::Cartridge => {
+                self.fx(fxk::RING, cx, fy, fxc::MAGENTA, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::CYAN, 12);
             }
         }
 

@@ -179,6 +179,13 @@ impl RealmWorld {
                 tiles[i] = self.pristine_tiles.get(i).copied().unwrap_or(tiles[i]);
             }
         }
+        // R-27: pasted blocks are only a copy: they aren't saved
+        for &(c, r, _, under) in &self.pasted {
+            let i = r as usize * self.cols + c as usize;
+            if c >= 0 && r >= 0 && i < tiles.len() && crate::sim::cartridge::is_pasted(tiles[i]) {
+                tiles[i] = under;
+            }
+        }
         for &(c, r, _) in &self.fuse_burnt {
             let i = r as usize * self.cols + c as usize;
             if i < tiles.len() && tiles[i] == tile::AIR {
@@ -391,6 +398,27 @@ impl RealmWorld {
             );
             let marks: Vec<String> = self.chalk_marks.iter().map(|(c, r, d)| format!("{},{},{}", c, r, d)).collect();
             kv("tiza", marks.join(";"));
+        }
+        // R-27 (3.36): blocks copied and pasted, heavy-byte crushes, shards
+        // restored, flawless wins, bounce-byte springs and the hidden debug
+        // menu, plus what's on the clipboard (a shard isn't saved). The
+        // pasted blocks aren't saved either: they're only copies.
+        if self.realm == RealmId::Cartridge {
+            kv(
+                "cartucho",
+                format!(
+                    "{},{},{},{},{},{},{}",
+                    self.blocks_copied,
+                    self.blocks_pasted,
+                    self.heavy_crushes,
+                    self.shards_restored,
+                    self.sprite_flawless,
+                    self.byte_bounces,
+                    self.debug_menu_found as i32
+                ),
+            );
+            let clip = if self.clipboard <= 3 { self.clipboard } else { 0 };
+            kv("portapapeles", clip.to_string());
         }
         kv(
             "vetas",
@@ -808,6 +836,24 @@ impl RealmWorld {
                 if f.len() == 3 && f[0] > 0 && f[1] > 0 && (f[0] as usize) < self.cols && (f[1] as usize) < self.rows {
                     self.chalk_marks.push((f[0], f[1], f[2].signum() as i8));
                 }
+            }
+        }
+        // R-27 (3.36): optional, older saves don't have them
+        if let Some(v) = map.get("cartucho") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 7 {
+                self.blocks_copied = f[0].max(0);
+                self.blocks_pasted = f[1].max(0);
+                self.heavy_crushes = f[2].max(0);
+                self.shards_restored = f[3].max(0);
+                self.sprite_flawless = f[4].max(0);
+                self.byte_bounces = f[5].max(0);
+                self.debug_menu_found = f[6] == 1;
+            }
+        }
+        if let Some(v) = map.get("portapapeles") {
+            if let Ok(k) = v.trim().parse::<u8>() {
+                self.clipboard = if k <= 3 { k } else { 0 };
             }
         }
         if let Some(v) = map.get("ensueno") {

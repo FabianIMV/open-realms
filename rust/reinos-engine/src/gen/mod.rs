@@ -30,6 +30,7 @@ mod manor;
 mod temple;
 mod reverie;
 mod halls;
+mod cartridge;
 
 use crate::types::*;
 
@@ -432,6 +433,26 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         chalk_drawn: 0,
         seams_opened: 0,
         flicker_falls: 0,
+        clipboard: 0,
+        byte_copy_cool: 0,
+        byte_paste_cool: 0,
+        pasted: Vec::new(),
+        byte_links: Vec::new(),
+        slime_twins: Vec::new(),
+        lag_marks: Vec::new(),
+        shards: Vec::new(),
+        shard_scatter: 0,
+        sprite_tx: 0.0,
+        sprite_ty: 0.0,
+        sprite_clean: true,
+        sprite_hp_seen: 0,
+        blocks_copied: 0,
+        blocks_pasted: 0,
+        heavy_crushes: 0,
+        shards_restored: 0,
+        sprite_flawless: 0,
+        debug_menu_found: false,
+        byte_bounces: 0,
         home: Home::default(),
         star_kills: 0,
         golden_kills: 0,
@@ -1275,7 +1296,8 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         22 => manor::build(),
         23 => temple::build(),
         24 => reverie::build(),
-        _ => halls::build(),
+        25 => halls::build(),
+        _ => cartridge::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los
