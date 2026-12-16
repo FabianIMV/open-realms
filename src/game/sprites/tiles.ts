@@ -3511,6 +3511,17 @@ export function buildTileArt(): TileArt[] {
     ['dunes', '#e9c48f', '#c99a5f', '#fff0c8', '#f59e0b'],
     ['dreams', '#a5a0c8', '#6e6a96', '#e0e7ff', '#f472b6'],
     ['fireworks', '#8b7a6a', '#4a3d33', '#c9b8a6', '#fb923c'],
+    ['railway', '#8a6f5a', '#4a3a2e', '#c4a98e', '#f97316'],
+    ['tides', '#d8c39a', '#9a7f55', '#f4e7c8', '#2dd4bf'],
+    ['seasons', '#a98a5e', '#5f4a2e', '#dcc39a', '#84cc16'],
+    ['globe', '#d6dee8', '#8b98ab', '#ffffff', '#ef4444'],
+    ['bamboo', '#9fb38a', '#56684a', '#d6e3c4', '#10b981'],
+    ['manor', '#7f7585', '#463f4c', '#b8aec0', '#a855f7'],
+    ['temple', '#d7b981', '#8f7343', '#f2dfb4', '#0ea5e9'],
+    ['reverie', '#e3c8ef', '#a07cb8', '#fbf2ff', '#67e8f9'],
+    ['halls', '#cdbd7a', '#8a7c42', '#ece0a8', '#84cc16'],
+    ['cartridge', '#5a4a8a', '#2e2450', '#9a88d0', '#22d3ee'],
+    ['plaza', '#e8d3e6', '#a3809f', '#fff4fd', '#2dd4bf'],
     ['fair', '#f4a6c6', '#b03a6e', '#ffe3ee', '#facc15'],
   ];
   const gemAt = (pc: PixelCanvas, cx: number, cy: number, gem: RGBA) => {
