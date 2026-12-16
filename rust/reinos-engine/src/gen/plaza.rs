@@ -351,6 +351,7 @@ pub fn build() -> RealmWorld {
         g.pickup(PickupKind::BlockCrate, c, r, 900);
     }
     g.fishing_spot(78, G, 1);
+    g.fishing_spot(150, ROOF - 2, 1);
     g.w.player.blocks = 10;
 
     // ------------------------------------------------------------------
