@@ -367,7 +367,7 @@ const plan: Array<{
   { realm: 27, name: 'frame_plaza_cart', frames: 1, pos: [37, 74], esc: 1, actions: [[{ right: true }, 1], [{}, 10], [{ spin: true }, 1], [{}, 60]] },
   { realm: 27, name: 'frame_plaza_roof', frames: 40, pos: [160, 41] },
   { realm: 27, name: 'frame_plaza_corridors', frames: 40, pos: [262, 74] },
-  { realm: 27, name: 'frame_plaza_boss', frames: 100, boss: true, pos: [340, 74] },
+  { realm: 27, name: 'frame_plaza_boss', frames: 100, boss: true, pos: [322, 64] },
   { realm: 22, name: 'frame_manor_spook', frames: 30, boss: true, pos: [245, 72], form: 1, chaseDuke: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 19, name: 'frame_seasons_slip', frames: 12, boss: true, season: 3, pos: [270, 70], until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 17, name: 'frame_railway_village', frames: 60, input: { right: true } },
