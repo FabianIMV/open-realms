@@ -220,6 +220,28 @@ function escalatorRunsUp(t: number, flipped: boolean): boolean {
   return carry * rise > 0;
 }
 
+/** R-29: the family of an inflatable tile (puff, dome or tube) and its
+ * stage (0 flat, 1 puffy, 2 taut), or null */
+function fairFamily(t: number): [string, number] | null {
+  if (t >= T.PUFF_FLAT && t <= T.PUFF_TAUT) return ['puff', t - T.PUFF_FLAT];
+  if (t >= T.DOME_FLAT && t <= T.DOME_TAUT) return ['dome', t - T.DOME_FLAT];
+  if (t >= T.TUBE_FLAT && t <= T.TUBE_TAUT) return ['tube', t - T.TUBE_FLAT];
+  return null;
+}
+
+/** R-29: an inflatable tile, rounded where the inflatable ends */
+function fairTileName(w: RealmView, t: number, c: number, r: number): string {
+  const [fam, stage] = fairFamily(t)!;
+  const same = (cc: number, rr: number) => {
+    if (cc < 0 || rr < 0 || cc >= w.cols || rr >= w.rows) return false;
+    const f = fairFamily(w.tiles[rr * w.cols + cc]);
+    return !!f && f[0] === fam;
+  };
+  if (stage === 0) return same(c, r + 1) ? `t_${fam}_ghost` : `t_${fam}_flat`;
+  const mask = (same(c - 1, r) ? 1 : 0) | (same(c + 1, r) ? 2 : 0) | (same(c, r - 1) ? 4 : 0) | (same(c, r + 1) ? 8 : 0);
+  return `t_${fam}_${stage}_${mask}`;
+}
+
 function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: number): string | null {
   const v = (c * 7 + r * 13) % 3;
   const above = r > 0 ? w.tiles[(r - 1) * w.cols + c] : T.AIR;
@@ -611,6 +633,29 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       return 't_cart_plate';
     case T.CART_PLATE_DOWN:
       return 't_cart_plate_down';
+    case T.FAIR_FLOOR:
+      return !isSolidTile(above) ? `t_fair_floor_top_${v % 2}` : `t_fair_floor_${v % 2}`;
+    case T.FAIR_WALL: {
+      // Deep inside a big wall the canvas is quilted; the rim keeps the stripes
+      const at = (cc: number, rr: number) =>
+        cc < 0 || rr < 0 || cc >= w.cols || rr >= w.rows ? T.FAIR_WALL : w.tiles[rr * w.cols + cc];
+      const deep = above === T.FAIR_WALL && at(c - 1, r) === T.FAIR_WALL && at(c + 1, r) === T.FAIR_WALL && at(c, r + 1) === T.FAIR_WALL;
+      return `t_fair_wall_${deep ? 'in_' : ''}${(c + r) % 2}`;
+    }
+    case T.PUFF_FLAT:
+    case T.PUFF_SOFT:
+    case T.PUFF_TAUT:
+    case T.DOME_FLAT:
+    case T.DOME_SOFT:
+    case T.DOME_TAUT:
+    case T.TUBE_FLAT:
+    case T.TUBE_SOFT:
+    case T.TUBE_TAUT:
+      return fairTileName(w, t, c, r);
+    case T.BALL_PIT:
+      if (above !== T.BALL_PIT) return `t_ball_pit_top_${(Math.floor(frame / 14) + c) % 2}`;
+      // Two cells under the surface the balls sit in shadow
+      return `t_ball_pit_${r >= 2 && w.tiles[(r - 2) * w.cols + c] === T.BALL_PIT ? 'deep_' : ''}${(c + r) % 2}`;
     case T.SOAP:
       return `t_soap_${v % 2}`;
     case T.VENT:
@@ -1139,6 +1184,182 @@ function drawPlazaSky(c: SkCanvas, w: RealmView, viewW: number, viewH: number): 
   }
 }
 
+/** R-29: the balloon platforms: a striped board on ropes under a balloon
+ * that is limp (flat), round (puffy) or big and shiny (taut); one that was
+ * over-pumped shakes */
+function drawFairBalloons(c: SkCanvas, w: RealmView, t: number, inView: (x: number, y: number, m: number) => boolean): void {
+  const BW = 96;
+  const colors = ['#ef4444', '#3b82f6', '#facc15', '#22c55e'];
+  w.balloons.forEach((b, i) => {
+    if (!inView(b.x + BW / 2, b.y - 40, 160)) return;
+    const shake = b.wobble > 0 ? Math.sin(t * 1.7) * 3 : 0;
+    const cx = b.x + BW / 2 + shake;
+    const r = b.stage === 2 ? 38 : b.stage === 1 ? 28 : 14;
+    const by = b.y - (b.stage === 0 ? 24 : b.stage === 1 ? 52 : 64) + Math.sin(t * 0.05 + i) * (b.stage ? 2 : 0);
+    const bc = colors[i % colors.length];
+    // Ropes from the board's corners to the knot
+    stroke.setColor(col('#e2e8f0'));
+    stroke.setStrokeWidth(1);
+    const knotY = by + (b.stage === 0 ? 4 : r * 0.95);
+    c.drawLine(b.x + 4, b.y, cx, knotY, stroke);
+    c.drawLine(b.x + BW - 4, b.y, cx, knotY, stroke);
+    fill.setAntiAlias(true);
+    if (b.stage === 0) {
+      // Limp: a wrinkled sack slumped over the knot
+      fill.setColor(col(bc));
+      c.drawOval(Skia.XYWHRect(cx - 16, by - 8, 32, 16), fill);
+      fill.setColor(col('#000000'));
+      fill.setAlphaf(0.25);
+      c.drawRect(Skia.XYWHRect(cx - 8, by - 2, 16, 2), fill);
+      fill.setAlphaf(1);
+    } else {
+      fill.setColor(col(bc));
+      c.drawOval(Skia.XYWHRect(cx - r, by - r * 1.1, r * 2, r * 2.15), fill);
+      // Shine, bigger and brighter when taut
+      fill.setColor(col('#ffffff'));
+      fill.setAlphaf(b.stage === 2 ? 0.7 : 0.4);
+      c.drawOval(Skia.XYWHRect(cx - r * 0.55, by - r * 0.8, r * 0.35, r * 0.55), fill);
+      fill.setAlphaf(1);
+      // The knot
+      fill.setColor(col(bc));
+      const k = Skia.PathBuilder.Make();
+      k.moveTo(cx, knotY - 4);
+      k.lineTo(cx - 4, knotY + 3);
+      k.lineTo(cx + 4, knotY + 3);
+      k.close();
+      c.drawPath(k.build(), fill);
+    }
+    fill.setAntiAlias(false);
+    // The board: candy-striped planks with a dark edge
+    for (let k = 0; k < BW; k += 8) rect(c, b.x + k, b.y, 8, 12, (k >> 3) % 2 ? '#fff7ed' : '#ef4444');
+    rect(c, b.x, b.y + 10, BW, 2, '#7f1d1d');
+    rect(c, b.x, b.y, BW, 1, '#fecaca');
+    if (w.ridingBalloon === i) ring(c, cx, by, r + 6 + Math.sin(t * 0.2) * 2, '#facc15', 1.5);
+  });
+}
+
+/** R-29: a colour between two (t quantized to 1/24, so few colours get cached) */
+function mixHex(a: string, b: string, t: number): string {
+  const q = Math.round(Math.max(0, Math.min(1, t)) * 24) / 24;
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * q).toString(16).padStart(2, '0')).join('');
+}
+
+/** R-29: how far night has fallen over the fair (0 at Bunting Lane, 1 at the Big Top) */
+function fairNight(w: RealmView, viewW: number): number {
+  return Math.max(0, Math.min(1, ((w.cameraX + viewW * 0.5) / TS - 30) / 270));
+}
+
+/**
+ * R-29: the sky over the fair turns from dusk to night as you go east: a
+ * low orange sun gives way to stars and a moon, a Ferris wheel turns in
+ * the distance with its lights coming on, and striped tents stand on the
+ * horizon. Under the boardwalk there is only the dark of the pump works.
+ */
+function drawFairSky(c: SkCanvas, w: RealmView, viewW: number, viewH: number): void {
+  const t = w.frame;
+  const camRow = (w.cameraY + viewH * 0.5) / TS;
+  if (camRow > 79) {
+    skyBands(c, viewW, viewH, ['#1e293b', '#1a2433', '#151d2b']);
+    return;
+  }
+  const n = fairNight(w, viewW);
+  const dusk = ['#4c1d95', '#7e22ce', '#c026d3', '#ec4899', '#fb7185', '#fb923c', '#fdba74'];
+  const night = ['#020617', '#0b1033', '#111a4a', '#1e1b5c', '#312e81', '#4338ca', '#6d28d9'];
+  skyBands(c, viewW, viewH, dusk.map((d, i) => mixHex(d, night[i], n)));
+  const parY = Math.max(-160, Math.min(80, -(w.cameraY - 60 * TS) * 0.15));
+  const horizon = viewH * 0.74 + parY;
+  fill.setAntiAlias(true);
+  // Stars come out as night falls
+  if (n > 0.15) {
+    fill.setColor(col('#fef9c3'));
+    for (let i = 0; i < 40; i++) {
+      const sx = (((i * 157 - w.cameraX * 0.02) % viewW) + viewW) % viewW;
+      const sy = (i * 71) % Math.max(40, horizon - 60);
+      fill.setAlphaf(Math.min(1, (n - 0.15) * 1.6) * (0.4 + 0.5 * Math.abs(Math.sin(t * 0.03 + i))));
+      c.drawRect(Skia.XYWHRect(sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1), fill);
+    }
+    fill.setAlphaf(1);
+  }
+  // The sun sinks and the moon rises
+  if (n < 0.7) {
+    const sy = horizon - 50 + n * 90;
+    fill.setColor(col('#fde68a'));
+    fill.setAlphaf(0.25 * (1 - n));
+    c.drawCircle(viewW * 0.22, sy, 70, fill);
+    fill.setAlphaf(1 - n);
+    fill.setColor(col('#fbbf24'));
+    c.drawCircle(viewW * 0.22, sy, 40, fill);
+    fill.setAlphaf(1);
+  }
+  if (n > 0.35) {
+    const my = 70 + (1 - n) * 60 + parY * 0.3;
+    fill.setColor(col('#fef3c7'));
+    fill.setAlphaf(Math.min(1, (n - 0.35) * 2));
+    c.drawCircle(viewW * 0.8, my, 18, fill);
+    fill.setColor(col(mixHex('#312e81', '#0b1033', n)));
+    c.drawCircle(viewW * 0.8 + 7, my - 4, 15, fill);
+    fill.setAlphaf(1);
+  }
+  // The Ferris wheel, far away: a dark rim with spokes and lights
+  const wx = viewW * 0.55 - ((w.cameraX * 0.06) % (viewW + 600)) + 300;
+  const wr = 96;
+  const wy = horizon - wr - 14;
+  const sil = mixHex('#581c87', '#0f0a2e', n);
+  stroke.setColor(col(sil));
+  stroke.setStrokeWidth(4);
+  c.drawCircle(wx, wy, wr, stroke);
+  stroke.setStrokeWidth(2);
+  c.drawCircle(wx, wy, wr * 0.35, stroke);
+  const rot = t * 0.004;
+  for (let k = 0; k < 12; k++) {
+    const ang = rot + (k * Math.PI) / 6;
+    c.drawLine(wx, wy, wx + Math.cos(ang) * wr, wy + Math.sin(ang) * wr, stroke);
+  }
+  stroke.setStrokeWidth(4);
+  c.drawLine(wx, wy, wx - 50, horizon, stroke);
+  c.drawLine(wx, wy, wx + 50, horizon, stroke);
+  const bulbs = ['#f87171', '#facc15', '#60a5fa', '#4ade80', '#f472b6'];
+  for (let k = 0; k < 12; k++) {
+    const ang = rot + (k * Math.PI) / 6;
+    const bx = wx + Math.cos(ang) * wr;
+    const by = wy + Math.sin(ang) * wr;
+    // The gondolas hang under the rim
+    fill.setColor(col(sil));
+    c.drawRect(Skia.XYWHRect(bx - 6, by + 2, 12, 9), fill);
+    fill.setColor(col(bulbs[k % bulbs.length]));
+    fill.setAlphaf(0.35 + n * 0.65 * (0.6 + 0.4 * Math.sin(t * 0.1 + k)));
+    c.drawCircle(bx, by, 3, fill);
+    fill.setAlphaf(1);
+  }
+  // Striped tents on the horizon
+  if (horizon < viewH + 40) {
+    const off = (w.cameraX * 0.22) % 240;
+    for (let k = -1; k < viewW / 240 + 2; k++) {
+      const tx = k * 240 - off;
+      const th = 60 + (k & 1) * 20;
+      const tw = 120;
+      for (let s = 0; s < 6; s++) {
+        const path = Skia.PathBuilder.Make();
+        const x0 = tx + (s * tw) / 6;
+        const x1 = tx + ((s + 1) * tw) / 6;
+        path.moveTo(tx + tw / 2, horizon - th);
+        path.lineTo(x0, horizon);
+        path.lineTo(x1, horizon);
+        path.close();
+        fill.setColor(col(s % 2 ? mixHex('#fda4af', '#4c1d4f', n) : mixHex('#fff1f2', '#2e1a47', n)));
+        c.drawPath(path.build(), fill);
+      }
+      fill.setColor(col(mixHex('#facc15', '#a16207', n)));
+      c.drawRect(Skia.XYWHRect(tx + tw / 2 - 1, horizon - th - 12, 2, 12), fill);
+      c.drawRect(Skia.XYWHRect(tx + tw / 2 + 1, horizon - th - 12, 8, 5), fill);
+    }
+    rect(c, 0, horizon, viewW, viewH - horizon + 1, mixHex('#7c2d12', '#0f0a2e', n));
+  }
+  fill.setAntiAlias(false);
+}
+
 function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, viewH: number): void {
   const camRow = (w.cameraY + viewH * 0.5) / TS;
   const surfaceGuess = w.realm === 'roots' ? 40 : w.realm === 'magnet' ? w.waterRow : 999;
@@ -1450,6 +1671,10 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
   }
   if (w.realm === 'plaza') {
     drawPlazaSky(c, w, viewW, viewH);
+    return;
+  }
+  if (w.realm === 'fair') {
+    drawFairSky(c, w, viewW, viewH);
     return;
   }
   if (w.realm === 'halls') {
@@ -2287,6 +2512,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fCartVault = a.frames.get('bg_cartvault');
   const fMall = a.frames.get('bg_mall');
   const fMallDim = a.frames.get('bg_mall_dim');
+  const fFairTent = a.frames.get('bg_fair_tent');
+  const fWorks = a.frames.get('bg_works');
   // Pared de fondo de huecos cerrados, tapones abiertos y pozos (3.11.1)
   const wallMask = backdropMask(w);
   const fWall =
@@ -2344,6 +2571,13 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           const floor = r + 1 < w.rows && isSolidTile(w.tiles[(r + 1) * w.cols + cc]);
           batch.add(floor ? fHallSkirt : fHallPaper, cc * TS, r * TS);
         }
+        continue;
+      }
+      if (w.realm === 'fair') {
+        // R-29: striped canvas inside the Bounce Castle and the Big Top, pipes
+        // and rivets in the Air Pump Works and the prize booth, rock below
+        if (r > 74) batch.add((cc >= 51 && cc <= 157 && r >= 75 && r <= 85) ? fWorks : fStone, cc * TS, r * TS);
+        else if ((cc >= 72 && cc <= 112 && r >= 58) || (cc >= 301 && cc <= 359 && r >= 52) || wallMask[r * w.cols + cc]) batch.add(fFairTent, cc * TS, r * TS);
         continue;
       }
       if (w.realm === 'plaza') {
@@ -2547,6 +2781,56 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       c.drawCircle(ax, ay - 4, 30, fill);
       fill.setAlphaf(1);
       ring(c, ax, ay - 4, 14 + (t % 20) * 0.8, '#a5f3fc', 1.5);
+    }
+  }
+  // R-29: strings of fairy lights on the bunting poles and over the tents,
+  // brighter as night falls; an over-pumped inflatable shakes (its cells
+  // flash white at the seams); the pump's target gets a dotted outline
+  if (w.realm === 'fair') {
+    batch.flush(c);
+    const night = fairNight(w, viewW);
+    const bulbs = ['#f87171', '#facc15', '#60a5fa', '#4ade80', '#f472b6'];
+    fill.setAntiAlias(true);
+    for (const d of w.decor) {
+      if ((d.kind !== 'bunting_pole' && d.kind !== 'candy_tent' && d.kind !== 'prize_stand') || !inView(d.x, d.y - 40, 120)) continue;
+      // Along the bunting strings, the tent's scalloped edge, the awning
+      const pole = d.kind === 'bunting_pole';
+      const top = pole ? d.y - 54 : d.kind === 'candy_tent' ? d.y - 24 : d.y - 38;
+      for (let k = -4; k <= 4; k++) {
+        const bx = d.x + k * (pole ? 10 : 7);
+        const by = top + (pole ? Math.abs(k) * 2.4 : 0);
+        const on = (Math.floor(t / 20) + k) % 3 !== 0 || night < 0.3;
+        fill.setColor(col(bulbs[(k + 5 + Math.floor(d.x / TS)) % bulbs.length]));
+        fill.setAlphaf((0.15 + night * 0.25) * (on ? 1 : 0.4));
+        c.drawCircle(bx, by, 6, fill);
+        fill.setAlphaf(on ? 1 : 0.5);
+        c.drawCircle(bx, by, 1.8, fill);
+      }
+    }
+    fill.setAlphaf(1);
+    fill.setAntiAlias(false);
+    const wob = w.wobble;
+    if (wob.length >= 3) {
+      const jit = Math.sin(t * 1.9) * 2;
+      for (let i = 1; i + 1 < wob.length; i += 2) {
+        const x = wob[i] * TS + jit;
+        const y = wob[i + 1] * TS;
+        if (!inView(x, y, 40)) continue;
+        fill.setColor(col('#ffffff'));
+        fill.setAlphaf(t % 6 < 3 ? 0.35 : 0.15);
+        c.drawRect(Skia.XYWHRect(x, y, TS, TS), fill);
+        fill.setAlphaf(1);
+      }
+    }
+    const [kind, , tx, ty] = w.pumpTarget;
+    if (kind >= 1 && kind <= 3) {
+      const cc = Math.floor(tx / TS);
+      const cr = Math.floor(ty / TS);
+      stroke.setColor(col('#fef08a'));
+      stroke.setStrokeWidth(1.5);
+      stroke.setAlphaf(0.5 + Math.sin(t * 0.25) * 0.3);
+      c.drawRect(Skia.XYWHRect(cc * TS + 2, cr * TS + 2, TS - 4, TS - 4), stroke);
+      stroke.setAlphaf(1);
     }
   }
   // R-28: the neon signs glow and flicker now and then
@@ -2912,7 +3196,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         break;
       case 'quest_item':
         batch.center(
-          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : 'o_quest_gear',
+          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : w.realm === 'fair' ? 'o_quest_hoop' : 'o_quest_gear',
           pk.x,
           pk.y + bob
         );
@@ -3276,6 +3560,22 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         // Flaps while its line is lit; only a dim picture while it's off
         fr = e.state === 1 ? flap(5) : 2;
         break;
+      case 'balloon_hound':
+        // Hopping full size, or popped small and scampering
+        fr = e.state === 1 ? 2 + flap(4) : flap(7);
+        break;
+      case 'jack_crate':
+        // Shut in its crate (it rattles now and then), or sprung up
+        fr = e.state === 1 ? 2 + flap(6) : Math.floor(e.tick / 5) % 12 === 0 ? 1 : 0;
+        break;
+      case 'streamer_snake':
+        // Wriggling up and down its wall, or lashing out its tongue
+        fr = e.state === 1 ? 2 : flap(8);
+        break;
+      case 'bouncy_ball':
+        // Its stripes turn as it rolls
+        fr = Math.floor(e.tick / 5) % 4;
+        break;
       case 'runaway_cart':
         // Wheels turning, or tipped over on its side
         fr = e.state === 1 ? 2 : flap(4);
@@ -3366,6 +3666,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       e.kind === 'runaway_cart' ||
       e.kind === 'floor_sweeper' ||
       e.kind === 'mannequin' ||
+      e.kind === 'balloon_hound' ||
+      e.kind === 'jack_crate' ||
       (e.kind === 'flicker_tube' && e.state === 1) ||
       (e.kind === 'glyph_hawk' && e.state >= 8) ||
       (e.kind === 'bumblebee' && e.state === 2)
@@ -3386,6 +3688,38 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         batch.flush(c);
         ring(c, kx + 14, ky + 12, 20 + Math.sin(t * 0.2) * 2, '#f472b6', 1.5);
       }
+    }
+  }
+  // R-29: the balloon platforms (a board hanging from a balloon that is
+  // limp, round or stretched tight), and the streamer snakes' tongues
+  if (w.realm === 'fair') {
+    batch.flush(c);
+    drawFairBalloons(c, w, t, inView);
+    for (const e of w.enemies) {
+      if (e.kind !== 'streamer_snake' || e.state !== 1) continue;
+      const k = e.tick;
+      const full = 4.5 * TS;
+      const len = k <= 9 ? (full * (k + 1)) / 10 : k <= 25 ? full : k <= 35 ? (full * (36 - k)) / 10 : 0;
+      if (len < 2) continue;
+      const ty = e.y + e.h / 2;
+      const x0 = e.dir > 0 ? e.x + e.w : e.x;
+      const x1 = x0 + e.dir * len;
+      // A ribbon that ripples as it shoots out, with a curl at the tip
+      stroke.setColor(col('#f472b6'));
+      stroke.setStrokeWidth(4);
+      const path = Skia.PathBuilder.Make();
+      path.moveTo(x0, ty);
+      const segs = 8;
+      for (let i = 1; i <= segs; i++) {
+        const f = i / segs;
+        path.lineTo(x0 + (x1 - x0) * f, ty + Math.sin(f * 9 + t * 0.6) * 2.5 * (1 - f * 0.5));
+      }
+      c.drawPath(path.build(), stroke);
+      stroke.setColor(col('#facc15'));
+      stroke.setStrokeWidth(1.5);
+      c.drawPath(path.build(), stroke);
+      circle(c, x1, ty, 3.5, '#f472b6');
+      circle(c, x1, ty, 1.5, '#fef9c3');
     }
   }
   batch.flush(c);
@@ -4142,6 +4476,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     ? `b_fragmented_sprite${g.hurtTimer > 0 ? 3 : w.clipboard === 4 ? 2 : Math.floor(t / 9) % 3 === 0 ? 1 : 0}${(g.vx ?? 1) < 0 ? '_l' : ''}`
                                     : g.kind === 'marble_bust'
                                     ? `b_marble_bust${g.hurtTimer > 0 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(Math.abs(g.x) / 9) % 2}${(g.vx ?? 1) < 0 ? '_l' : ''}`
+                                    : g.kind === 'grand_puff'
+                                    ? `b_grand_puff${g.hurtTimer > 0 || g.state === 4 ? 4 : g.state === 1 ? 1 : g.state === 2 ? 2 : g.state === 3 ? 3 : g.state === 5 ? 5 : 0}${w.puffFace < 0 ? '_l' : ''}`
                                     : 'b_leviathan0';
       if (g.kind === 'magnet_leviathan') {
         c.save();
@@ -4187,6 +4523,20 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       }
     }
     batch.flush(c);
+    if (g.kind === 'grand_puff' && g.state === 3 && !g.defeated) {
+      // R-29: sitting dazed after a big bounce, its tail valve glows: pump
+      // it (X) three times. The pips show the pumps so far
+      const vx = w.puffFace > 0 ? g.x + 10 : g.x + g.w - 10;
+      const vy = g.y + g.h - 18;
+      fill.setColor(col('#facc15'));
+      fill.setAlphaf(0.25 + Math.sin(t * 0.3) * 0.1);
+      fill.setAntiAlias(true);
+      c.drawCircle(vx, vy, 13, fill);
+      fill.setAlphaf(1);
+      fill.setAntiAlias(false);
+      ring(c, vx, vy, 10 + (t % 16) * 0.5, '#fef08a', 1.5);
+      for (let k = 0; k < 3; k++) circle(c, vx - 10 + k * 10, vy - 22, 3, k < Math.max(0, g.polarity ?? 0) ? '#facc15' : '#475569');
+    }
     if (g.kind === 'fragmented_sprite') {
       // R-27: its three shards: orbiting it, scattered after a blink,
       // riding over your head (copied) or sitting in the altar (restored)
@@ -4606,6 +4956,21 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       circle(c, pr.x, pr.y, 6, '#ff7a12');
       circle(c, pr.x - 1, pr.y - 1, 3.2, '#ffd34d');
       circle(c, pr.x - 2, pr.y - 2, 1.2, '#ffffff');
+    } else if (pr.kind === 'confetti') {
+      // R-29: a puff of confetti from Grand Puff's fury: little paper squares
+      // in every colour, tumbling
+      const cols = ['#ef4444', '#facc15', '#3b82f6', '#22c55e', '#f472b6', '#ffffff'];
+      fill.setColor(col('#fef9c3'));
+      fill.setAlphaf(0.22);
+      c.drawCircle(pr.x, pr.y, 9, fill);
+      fill.setAlphaf(1);
+      for (let k = 0; k < 5; k++) {
+        const ang = t * 0.2 + pr.id + k * 1.26;
+        const fx = pr.x + Math.cos(ang) * (3 + k);
+        const fy = pr.y + Math.sin(ang * 1.3) * (2 + k * 0.6);
+        const flip = Math.abs(Math.sin(t * 0.3 + k + pr.id));
+        rect(c, fx - 2, fy - 1.5 * flip, 4, Math.max(1, 3 * flip), cols[(k + pr.id) % cols.length]);
+      }
     } else if (pr.kind === 'glitch_pixel') {
       // R-27: a glitch pixel: a square that can't decide on its colour
       const k = Math.floor(t / 3 + pr.id) % 3;
@@ -5534,6 +5899,26 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
     }
     return;
   }
+  if (w.realm === 'fair') {
+    // R-29: a warm dusk glow that cools to a deep blue as night falls, and
+    // flecks of confetti drifting down over the fair (none in the works)
+    if (prow > 75) return;
+    const night = fairNight(w, viewW);
+    fill.setColor(col(night > 0.5 ? '#1e1b4b' : '#fb923c'));
+    fill.setAlphaf(night > 0.5 ? (night - 0.5) * 0.4 : (0.5 - night) * 0.16);
+    c.drawRect(Skia.XYWHRect(0, 0, viewW, viewH), fill);
+    const cols = ['#ef4444', '#facc15', '#3b82f6', '#22c55e', '#f472b6', '#ffffff'];
+    for (let i = 0; i < 22; i++) {
+      const x = (((i * 89 + Math.sin(t * 0.02 + i) * 30 - w.cameraX * 0.4) % viewW) + viewW) % viewW;
+      const y = (((i * 61 + t * (0.25 + (i % 4) * 0.08)) % viewH) + viewH) % viewH;
+      fill.setColor(col(cols[i % cols.length]));
+      fill.setAlphaf(0.55);
+      const flip = Math.abs(Math.sin(t * 0.12 + i));
+      c.drawRect(Skia.XYWHRect(x, y, 3, Math.max(1, 3 * flip)), fill);
+    }
+    fill.setAlphaf(1);
+    return;
+  }
   if (w.realm === 'plaza') {
     // R-28: a warm sunset haze, deeper in the dim halls, and specks of dust
     // drifting slowly through the light of the skylights
@@ -6272,6 +6657,43 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
       if (on) rect(c, tx + 28 + k * 9, 23, 7, 2, '#a5f3fc');
     }
     if (w.bytePasteCool > 0) arc(c, tx + 40, 26, 9, '#94a3b8', 2, (1 - w.bytePasteCool / 14) * 360);
+  } else if (w.realm === 'fair') {
+    // A hand pump (X) and a valve (Y), then what they work on now and its
+    // air: three cells for flat, puffy and taut (or Grand Puff's tail valve
+    // and the pumps so far)
+    const px = tx + 10;
+    rect(c, px - 4, 9, 8, 16, '#ef4444');
+    rect(c, px - 4, 9, 8, 2, '#fecaca');
+    rect(c, px - 1, 4, 2, 5, '#94a3b8');
+    rect(c, px - 6, 3, 12, 2, '#475569');
+    rect(c, px - 6, 25, 12, 2, '#475569');
+    if (w.pumpCool > 0) arc(c, px, 15, 13, '#94a3b8', 2, (1 - w.pumpCool / 10) * 360);
+    const vx = tx + 28;
+    circle(c, vx, 15, 6, '#facc15');
+    circle(c, vx, 15, 2, '#a16207');
+    rect(c, vx - 1, 7, 2, 3, '#94a3b8');
+    const [kind, stage] = w.pumpTarget;
+    const names = ['', 'BLOCK', 'DOME', 'TUBE', 'BALLOON', 'TAIL VALVE'];
+    const gx = tx + 40;
+    if (kind === 5) {
+      text(c, font, names[5], gx, 14, '#fef08a', 0.3);
+      for (let k = 0; k < 3; k++) {
+        const on = k < stage;
+        rect(c, gx + k * 10, 19, 8, 7, on ? '#facc15' : '#1e293b');
+        if (on) rect(c, gx + k * 10, 19, 8, 2, '#fef9c3');
+      }
+    } else if (kind >= 1 && kind <= 4) {
+      const sc = ['#94a3b8', '#60a5fa', '#f472b6'];
+      text(c, font, names[kind], gx, 14, '#e2e8f0', 0.3);
+      for (let k = 0; k < 3; k++) {
+        const on = k <= stage;
+        rect(c, gx + k * 10, 19, 8, 7, on ? sc[stage] : '#1e293b');
+        if (on) rect(c, gx + k * 10, 19, 8, 2, '#ffffff');
+      }
+      text(c, font, stage === 2 ? 'TAUT' : stage === 1 ? 'PUFFY' : 'FLAT', gx + 34, 26, sc[stage], 0.28);
+    } else {
+      text(c, font, 'NO TARGET', gx, 18, '#64748b', 0.3);
+    }
   } else if (w.realm === 'plaza') {
     // An escalator sign with the way they run now (X flips them) and your
     // shopping cart (Y), lit while it is out

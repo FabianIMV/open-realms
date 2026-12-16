@@ -1233,6 +1233,44 @@ function cartridgeSong(): Song {
 }
 
 /**
+ * R-29 Bounce Fair: "Air Pump Polka", G major at 116 bpm in 2/4. A bouncy
+ * fairground polka: an oompah bass that thumps the root and the fifth, chord
+ * stabs on the off-beats, a whistling lead that skips up and down the
+ * chords, and a snare on every "pah".
+ */
+function fairSong(): Song {
+  const W = 8;
+  const ch = ['G', 'G', 'D7', 'G', 'G', 'G', 'D7', 'G', 'C', 'C', 'G', 'G', 'D7', 'D7', 'G', 'G'];
+  const lead = barsOf(
+    W,
+    'D5 . G5 . B5 . G5 .',
+    'D6 . . . B5 . G5 .',
+    'A5 . F#5 . D5 . F#5 .',
+    'B5 . G5 . - . D5 .',
+    'G5 . B5 . D6 . B5 .',
+    'E6 . D6 . B5 . G5 .',
+    'A5 . C6 . F#5 . A5 .',
+    'G5 . . . - . . .',
+    'E5 . G5 . C6 . G5 .',
+    'E6 . . . C6 . G5 .',
+    'D5 . G5 . B5 . D6 .',
+    'B5 . . . G5 . - .',
+    'A5 . F#5 . A5 . C6 .',
+    'B5 . A5 . F#5 . D5 .',
+    'G5 . D5 . B4 . D5 .',
+    'G5 . . . - . . .'
+  );
+  return {
+    bpm: 116,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_BRIGHT, duty: 0.5, gain: 0.13, vibrato: 0.5, vibratoRate: 6.5, slide: 0.25, release: 0.08 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.07 }, steps: arp(ch, '. . 1 . . . 2 .', 4, W) },
+    bass: { inst: { ...BASS, gain: 0.3 }, steps: bassLine(ch, 'R . - . 5 . - .', 2, W) },
+    drums: { steps: drumLoop('K . S . K . S .', 16, 'K . S . S S S S'), gain: 0.09 },
+  };
+}
+
+/**
  * R-28 Dusk Plaza: "Plaza at Dusk", F major at 84 bpm. Slow lo-fi elevator
  * music for an empty mall at sunset: lazy seventh chords that drift down a
  * step at a time, a soft, sliding lead with a long echo like a pager chime
@@ -1330,6 +1368,7 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   halls: hallsSong,
   cartridge: cartridgeSong,
   plaza: plazaSong,
+  fair: fairSong,
   power: powerSong,
   boss: bossSong,
 };

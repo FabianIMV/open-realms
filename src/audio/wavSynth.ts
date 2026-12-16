@@ -2230,6 +2230,144 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.56
       );
+    case 'pump':
+      // R-29: a stroke of the hand pump: a breathy push of air that rises
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.18, freqStart: 700, freqEnd: 1600, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.02, durSec: 0.14, freqStart: midiFreq(55), freqEnd: midiFreq(62), gain: 0.1, decay: true },
+        ],
+        0.22
+      );
+    case 'pump_taut':
+      // R-29: pumped up tight: a squeaky stretch of vinyl and a high "plink"
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.14, freqStart: 1200, freqEnd: 2600, gain: 0.05, decay: true },
+          { wave: 'pulse25', startSec: 0.04, durSec: 0.12, freqStart: midiFreq(79), freqEnd: midiFreq(86), gain: 0.05, decay: true },
+          { wave: 'triangle', startSec: 0.12, durSec: 0.12, freqStart: midiFreq(91), gain: 0.06, decay: true },
+        ],
+        0.26
+      );
+    case 'pump_empty':
+      // R-29: pumping at nothing: a little dry wheeze
+      return renderToneEvents([{ wave: 'noise', startSec: 0, durSec: 0.09, freqStart: 500, freqEnd: 300, gain: 0.04, decay: true }], 0.1);
+    case 'valve_hiss':
+      // R-29: the valve opens: a long hiss of air that falls away
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.42, freqStart: 5200, freqEnd: 2200, gain: 0.06, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: midiFreq(60), freqEnd: midiFreq(48), gain: 0.07, decay: true },
+        ],
+        0.46
+      );
+    case 'inflate_wobble':
+      // R-29: too much air: the inflatable shakes with a rubbery wobble
+      return renderToneEvents(
+        [0, 1, 2, 3, 4, 5].map((i) => ({ wave: 'triangle' as WaveKind, startSec: i * 0.06, durSec: 0.06, freqStart: midiFreq(i % 2 ? 50 : 55), gain: 0.12 - i * 0.012, decay: true })),
+        0.4
+      );
+    case 'boing':
+      // R-29: a bounce off a puffy dome: a short spring that rises
+      return renderToneEvents(
+        [{ wave: 'triangle', startSec: 0, durSec: 0.18, freqStart: midiFreq(52), freqEnd: midiFreq(71), gain: 0.16, decay: true }],
+        0.2
+      );
+    case 'boing_big':
+      // R-29: a bounce off a taut dome: a big stretchy spring and a twang
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.32, freqStart: midiFreq(45), freqEnd: midiFreq(79), gain: 0.18, decay: true },
+          { wave: 'pulse12', startSec: 0.06, durSec: 0.2, freqStart: midiFreq(76), freqEnd: midiFreq(88), gain: 0.04, decay: true },
+        ],
+        0.34
+      );
+    case 'balloon_pop':
+      // R-29: a balloon hound pops: a sharp crack and a rubbery flutter
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 7000, freqEnd: 3000, gain: 0.14, decay: true },
+          { wave: 'pulse25', startSec: 0.03, durSec: 0.12, freqStart: midiFreq(72), freqEnd: midiFreq(60), gain: 0.04, decay: true },
+        ],
+        0.16
+      );
+    case 'balloon_squeak':
+      // R-29: a balloon is twisted or rubbed: a squeak
+      return renderToneEvents(
+        [{ wave: 'pulse25', startSec: 0, durSec: 0.12, freqStart: midiFreq(84), freqEnd: midiFreq(91), gain: 0.05, decay: true }],
+        0.14
+      );
+    case 'balloon_creak':
+      // R-29: a balloon platform starts to rise or sink: a creak of rope
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.2, freqStart: midiFreq(48), freqEnd: midiFreq(46), gain: 0.04, decay: false },
+          { wave: 'noise', startSec: 0, durSec: 0.16, freqStart: 400, freqEnd: 300, gain: 0.03, decay: true },
+        ],
+        0.22
+      );
+    case 'jack_pop':
+      // R-29: a jack springs out of its crate: a boing and a toy horn
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.14, freqStart: midiFreq(48), freqEnd: midiFreq(72), gain: 0.15, decay: true },
+          { wave: 'pulse25', startSec: 0.1, durSec: 0.16, freqStart: midiFreq(79), gain: 0.05, decay: true },
+          { wave: 'pulse25', startSec: 0.1, durSec: 0.16, freqStart: midiFreq(83), gain: 0.04, decay: true },
+        ],
+        0.28
+      );
+    case 'streamer_lash':
+      // R-29: a streamer snake lashes out its tongue: a paper whip-crack
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 2000, freqEnd: 6500, gain: 0.07, decay: true },
+          { wave: 'noise', startSec: 0.1, durSec: 0.04, freqStart: 7000, gain: 0.05, decay: true },
+        ],
+        0.16
+      );
+    case 'ball_thump':
+      // R-29: a bouncing ball hits the floor: a hollow rubber thump
+      return renderToneEvents(
+        [{ wave: 'triangle', startSec: 0, durSec: 0.1, freqStart: midiFreq(50), freqEnd: midiFreq(43), gain: 0.16, decay: true }],
+        0.12
+      );
+    case 'ball_pit':
+      // R-29: you drop into the ball pit: a rustle of a hundred plastic balls
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.32, freqStart: 3600, freqEnd: 1800, gain: 0.06, decay: true },
+          ...[0, 1, 2, 3].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.05, durSec: 0.03, freqStart: midiFreq([74, 79, 71, 76][i]), gain: 0.025, decay: true })),
+        ],
+        0.34
+      );
+    case 'seam_burst':
+      // R-29: a seam of Grand Puff bursts: a pop and air rushing out
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.06, freqStart: 6000, freqEnd: 3000, gain: 0.15, decay: true },
+          { wave: 'noise', startSec: 0.05, durSec: 0.7, freqStart: 3000, freqEnd: 900, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.05, durSec: 0.6, freqStart: midiFreq(62), freqEnd: midiFreq(38), gain: 0.12, decay: true },
+        ],
+        0.8
+      );
+    case 'puff_refill':
+      // R-29: Grand Puff patches itself and puffs back up: a rising whoosh
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.5, freqStart: 600, freqEnd: 2400, gain: 0.05, decay: false },
+          { wave: 'triangle', startSec: 0, durSec: 0.5, freqStart: midiFreq(40), freqEnd: midiFreq(55), gain: 0.12, decay: true },
+        ],
+        0.55
+      );
+    case 'confetti':
+      // R-29: a burst of confetti: a party popper and a flutter of paper
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 5000, gain: 0.12, decay: true },
+          ...[0, 1, 2, 3, 4].map((i) => ({ wave: 'noise' as WaveKind, startSec: 0.06 + i * 0.05, durSec: 0.04, freqStart: 7000 - i * 600, gain: 0.03, decay: true })),
+        ],
+        0.36
+      );
     case 'bamboo_water':
       // R-22: the watering can: a gurgle of water and a little splash
       return renderToneEvents(

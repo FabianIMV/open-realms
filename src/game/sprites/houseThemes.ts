@@ -48,6 +48,7 @@ export const HOUSE_THEMES: Record<string, HouseTheme> = {
   halls: { wall: '#e8d98a', roof: '#a3a08a', door: '#8b6b3e', sky: '#d6c56a', land: '#b5a77a', backdrop: '#17150c' },
   cartridge: { wall: '#c4b5fd', roof: '#d946ef', door: '#1e1b4b', sky: '#3b0764', land: '#22d3ee', backdrop: '#0a0612' },
   plaza: { wall: '#fbcfe8', roof: '#2dd4bf', door: '#7c3aed', sky: '#f9a8d4', land: '#e2e8f0', backdrop: '#1e1b4b' },
+  fair: { wall: '#fff7ed', roof: '#ef4444', door: '#2563eb', sky: '#7e22ce', land: '#c08457', backdrop: '#1e1b5c' },
 };
 
 /** The backdrop around the room of R-1 (and of a realm without a theme) */

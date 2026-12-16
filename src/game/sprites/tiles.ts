@@ -2958,6 +2958,195 @@ export function buildTileArt(): TileArt[] {
       add(dim ? 'bg_mall_dim' : 'bg_mall', pc);
     }
   }
+  // R-29 Bounce Fair: a boardwalk, candy-striped walls, the inflatables
+  // (Puffy Blocks, Bounce Domes and Inflatable Tubes) in their three stages,
+  // with rounded edges where a block ends, the foam-ball pit and two
+  // backdrops (a striped tent and the pump works)
+  {
+    const PLANK = hex('#c08457');
+    const PLANK_D = hex('#8a5a36');
+    const PLANK_L = hex('#e0a878');
+    const RED = hex('#ef4444');
+    const CREAM = hex('#fff7ed');
+    const CREAM_D = hex('#fde2c8');
+    // Boardwalk planks, with a red-and-white striped edge where you walk
+    for (let v = 0; v < 2; v++) {
+      for (const top of [false, true]) {
+        const pc = canvas();
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            const seam = y % 5 === 4 || ((x + (Math.floor(y / 5) % 2) * 8 + v * 4) % 16 === 0);
+            const grain = hash2(x, y, 990 + v) > 0.9;
+            pc.set(x, y, seam ? PLANK_D : grain ? PLANK_L : PLANK);
+          }
+        }
+        // Nail heads
+        pc.set(3 + v * 6, 2, hex('#475569'));
+        pc.set(11 - v * 4, 7, hex('#475569'));
+        if (top) {
+          for (let x = 0; x < S; x++) pc.rect(x, 0, 1, 3, ((x >> 2) % 2) ? CREAM : RED);
+          pc.rect(0, 3, S, 1, PLANK_D);
+        }
+        add(`t_fair_floor${top ? '_top' : ''}_${v}`, pc);
+      }
+    }
+    // Candy-striped wall: diagonal red and cream stripes of tent canvas (period
+    // 8, so the stripes run on from one cell to the next). Deep inside a big
+    // wall the canvas is quilted and quieter, so a cliff doesn't buzz.
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const band = (((x + y) >> 2) % 2) === 0;
+          const n = hash2(x, y, 993 + v);
+          pc.set(x, y, band ? (n > 0.92 ? hex('#dc2626') : RED) : n > 0.92 ? CREAM_D : CREAM);
+        }
+      add(`t_fair_wall_${v}`, pc);
+      const q = canvas();
+      const QA = hex('#b9475a');
+      const QB = hex('#a33a4e');
+      const QS = hex('#7f2a3d');
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const seam = x === 0 || y === 0;
+          const n = hash2(x, y, 997 + v);
+          q.set(x, y, seam ? QS : (x + y) % 16 < 8 ? (n > 0.9 ? QB : QA) : n > 0.9 ? QA : QB);
+        }
+      // Button tufts where the quilting crosses
+      q.set(8, 8, hex('#fde68a'));
+      q.set(8 + (v ? -4 : 4), 4, hex('#e58a9a'));
+      add(`t_fair_wall_in_${v}`, q);
+    }
+    // The inflatables. mask: bit 1 the same inflatable goes on to the left,
+    // 2 to the right, 4 above, 8 below (no edge there, only a seam)
+    const FAM: Record<string, [RGBA, RGBA, RGBA, RGBA]> = {
+      // base, dark, light, accent
+      puff: [hex('#ef4444'), hex('#991b1b'), hex('#fecaca'), hex('#facc15')],
+      dome: [hex('#3b82f6'), hex('#1e3a8a'), hex('#bfdbfe'), hex('#ffffff')],
+      tube: [hex('#22c55e'), hex('#14532d'), hex('#bbf7d0'), hex('#facc15')],
+    };
+    for (const fam of ['puff', 'dome', 'tube']) {
+      const [base, dark, light, acc] = FAM[fam];
+      for (const stage of [1, 2]) {
+        for (let mask = 0; mask < 16; mask++) {
+          const pc = canvas();
+          const openL = !(mask & 1);
+          const openR = !(mask & 2);
+          const openU = !(mask & 4);
+          const openD = !(mask & 8);
+          const horiz = (mask & 3) !== 0 || (mask & 12) === 0;
+          const rad = stage === 2 ? 5 : 4;
+          for (let y = 0; y < S; y++) {
+            for (let x = 0; x < S; x++) {
+              // Rounded corners where two open sides meet
+              const cxr = openL && x < rad ? rad - x : openR && x > S - 1 - rad ? x - (S - 1 - rad) : 0;
+              const cyr = openU && y < rad ? rad - y : openD && y > S - 1 - rad ? y - (S - 1 - rad) : 0;
+              if (cxr > 0 && cyr > 0 && cxr * cxr + cyr * cyr > rad * rad) continue;
+              // Distance to the nearest open edge (for the puffy shading)
+              let d = 99;
+              if (openL) d = Math.min(d, x);
+              if (openR) d = Math.min(d, S - 1 - x);
+              if (openU) d = Math.min(d, y);
+              if (openD) d = Math.min(d, S - 1 - y);
+              if (cxr > 0 && cyr > 0) d = Math.min(d, rad - Math.sqrt(cxr * cxr + cyr * cyr));
+              let c = stage === 2 ? shade(base, 1.1) : base;
+              if (fam === 'dome' && (((x + 2) >> 2) % 2) === 0) c = stage === 2 ? acc : mix(acc, base, 0.25);
+              if (fam === 'tube') {
+                const ring = horiz ? x % 8 === 3 || x % 8 === 4 : y % 8 === 3 || y % 8 === 4;
+                if (ring) c = acc;
+              }
+              if (d < 1) c = dark;
+              else if (d < 2.5) c = mix(c, dark, stage === 2 ? 0.35 : 0.45);
+              // Light from the top left
+              const lightSide = (openU && y >= 1 && y < 4) || (openL && x >= 1 && x < 3);
+              if (d >= 1 && lightSide && !(openR && x > S - 4) && !(openD && y > S - 4)) c = mix(c, light, stage === 2 ? 0.55 : 0.35);
+              pc.set(x, y, c);
+            }
+          }
+          // Seams to the neighbours (stitched) and wrinkles or a shine
+          if (!openR) for (let y = 2; y < S - 2; y += 3) pc.set(S - 1, y, mix(base, dark, 0.6));
+          if (!openD) for (let x = 2; x < S - 2; x += 3) pc.set(x, S - 1, mix(base, dark, 0.6));
+          if (stage === 1) {
+            pc.set(6, 9, mix(base, dark, 0.5));
+            pc.set(7, 10, mix(base, dark, 0.5));
+            pc.set(10, 6, mix(base, dark, 0.4));
+          } else {
+            pc.rect(4, 4, 3, 1, hex('#ffffff'));
+            pc.set(4, 5, hex('#ffffff'));
+            pc.set(11, 11, light);
+          }
+          add(`t_${fam}_${stage}_${mask}`, pc);
+        }
+      }
+      // Flat: a crumpled skin on the ground (pile), or only a faint dashed
+      // outline where the rest of it hangs above the pile (ghost)
+      {
+        const pc = canvas();
+        for (let x = 0; x < S; x++) {
+          const h = 3 + Math.round(Math.sin(x * 1.3 + fam.length) * 1.2 + hash2(x, 1, 997) * 1.4);
+          for (let y = S - h; y < S; y++) pc.set(x, y, y === S - h ? light : (x + y) % 5 === 0 ? dark : base);
+        }
+        pc.set(5, S - 2, dark);
+        pc.set(11, S - 3, dark);
+        add(`t_${fam}_flat`, pc);
+      }
+      {
+        const pc = canvas();
+        const ghost: RGBA = [light[0], light[1], light[2], 110];
+        for (let k = 0; k < S; k += 3) {
+          pc.set(k, 0, ghost);
+          pc.set(k, S - 1, ghost);
+          pc.set(0, k, ghost);
+          pc.set(S - 1, k, ghost);
+        }
+        add(`t_${fam}_ghost`, pc);
+      }
+    }
+    // Foam-ball pit: packed balls in primary colours (the top row shows
+    // round tops that jiggle; 2 frames)
+    const BALLS = [hex('#ef4444'), hex('#facc15'), hex('#3b82f6'), hex('#22c55e'), hex('#f8fafc'), hex('#f472b6')];
+    // Deeper down the balls sit in shadow, so a full screen of pit stays readable
+    for (const [top, deep] of [[false, false], [true, false], [false, true]] as const) {
+      for (let f = 0; f < 2; f++) {
+        const pc = canvas();
+        if (!top) pc.rect(0, 0, S, S, hex(deep ? '#111827' : '#1e293b'));
+        else pc.rect(0, 5, S, S - 5, hex('#1e293b'));
+        const pts: [number, number][] = [];
+        for (let y = top ? 4 : 1; y < S + 2; y += 5) for (let x = (Math.floor(y / 5) % 2) * 2 - 1; x < S + 3; x += 5) pts.push([x, y]);
+        pts.forEach(([x, y], i) => {
+          const jig = top && y <= 4 ? ((i + f) % 2) : 0;
+          const b0 = BALLS[Math.floor(hash2(x, y, 1001 + f * (top ? 1 : 0)) * BALLS.length)];
+          const bc = deep ? mix(b0, hex('#1e1b4b'), 0.45) : b0;
+          pc.disc(x, y - jig, 2.4, bc);
+          pc.set(x - 1, y - 1 - jig, mix(bc, hex('#ffffff'), deep ? 0.3 : 0.6));
+        });
+        add(`t_ball_pit${top ? '_top' : deep ? '_deep' : ''}_${f}`, pc);
+      }
+    }
+    // Backdrops: the inside of a striped tent, and the dark pump works with
+    // pipes and rivets
+    {
+      const pc = canvas();
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const band = (x >> 3) % 2 === 0;
+          const n = hash2(x, y, 1007) > 0.94;
+          pc.set(x, y, band ? (n ? hex('#7f1d1d') : hex('#991b1b')) : n ? hex('#9a7b6a') : hex('#a8907e'));
+        }
+      add('bg_fair_tent', pc);
+    }
+    {
+      const pc = canvas();
+      speckle(pc, 1009, hex('#334155'), hex('#1e293b'), hex('#475569'), 0.08, 0.05);
+      pc.rect(0, 5, S, 3, hex('#64748b'));
+      pc.rect(0, 5, S, 1, hex('#94a3b8'));
+      pc.rect(0, 7, S, 1, hex('#1e293b'));
+      pc.rect(6, 4, 2, 5, hex('#475569'));
+      pc.set(2, 13, hex('#94a3b8'));
+      pc.set(13, 13, hex('#94a3b8'));
+      add('bg_works', pc);
+    }
+  }
   // CLOUD_SEA (2 cuadros) + superficie: mar de nubes espesas
   for (let f = 0; f < 2; f++) {
     const pc = canvas();
@@ -3322,6 +3511,7 @@ export function buildTileArt(): TileArt[] {
     ['dunes', '#e9c48f', '#c99a5f', '#fff0c8', '#f59e0b'],
     ['dreams', '#a5a0c8', '#6e6a96', '#e0e7ff', '#f472b6'],
     ['fireworks', '#8b7a6a', '#4a3d33', '#c9b8a6', '#fb923c'],
+    ['fair', '#f4a6c6', '#b03a6e', '#ffe3ee', '#facc15'],
   ];
   const gemAt = (pc: PixelCanvas, cx: number, cy: number, gem: RGBA) => {
     for (let dy = -2; dy <= 2; dy++) {

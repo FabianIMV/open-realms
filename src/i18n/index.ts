@@ -59,6 +59,7 @@ const ES_TEMPLATES: Template[] = [
   [/^WAVE (\d+)\/(\d+)$/, (m) => `OLEADA ${m[1]}/${m[2]}`],
   [/^WAVE (\d+)!$/, (m) => `¡OLEADA ${m[1]}!`],
   [/^-(\d+) ORBS!$/, (m) => `¡-${m[1]} ORBES!`],
+  [/^PUMP! (\d+)\/(\d+)$/, (m) => `¡BOMBEA! ${m[1]}/${m[2]}`],
   [/^(.+)! Beat (\d+) waves in (\d+) s without leaving the arena$/, (m) => `¡${tr(m[1])}! Vence ${m[2]} oleadas en ${m[3]} s sin salir de la arena`],
   [/^You beat (.+) with (\d+) s to spare! \+30 orbs and full health$/, (m) => `¡Superaste ${tr(m[1])} con ${m[2]} s de sobra! +30 orbes y vida llena`],
   [/^Challenge beaten again \((\d+) s to spare\)! \+10 orbs$/, (m) => `¡Desafío superado otra vez (${m[1]} s de sobra)! +10 orbes`],

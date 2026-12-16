@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -54,6 +54,7 @@ export type BgmTrackId =
   | 'halls'
   | 'cartridge'
   | 'plaza'
+  | 'fair'
   | 'power'
   | 'boss';
 
@@ -91,6 +92,7 @@ export const ALL_BGM: BgmTrackId[] = [
   'halls',
   'cartridge',
   'plaza',
+  'fair',
   'power',
   'boss',
 ];
@@ -303,6 +305,23 @@ export const ALL_SFX = [
   'bust_roll',
   'bust_tumble',
   'bust_splash',
+  'pump',
+  'pump_taut',
+  'pump_empty',
+  'valve_hiss',
+  'inflate_wobble',
+  'boing',
+  'boing_big',
+  'balloon_pop',
+  'balloon_squeak',
+  'balloon_creak',
+  'jack_pop',
+  'streamer_lash',
+  'ball_thump',
+  'ball_pit',
+  'seam_burst',
+  'puff_refill',
+  'confetti',
   'grow',
   'gargoyle',
   'gate_close',
@@ -661,8 +680,28 @@ export const T = {
   /** Cart plate (R-28): only your rolling shopping cart presses it */
   CART_PLATE: 157,
   CART_PLATE_DOWN: 158,
+  /** Fairground boardwalk (R-29) */
+  FAIR_FLOOR: 159,
+  /** Candy-striped funfair wall (R-29) */
+  FAIR_WALL: 160,
+  /** Puffy Blocks (R-29) in their three stages: flat (a skin you walk
+   * through), puffy (solid) and taut (solid and bouncy). X pumps air in,
+   * Y lets it out */
+  PUFF_FLAT: 161,
+  PUFF_SOFT: 162,
+  PUFF_TAUT: 163,
+  /** Bounce Domes (R-29): puffy ones give a small bounce, taut ones a huge one */
+  DOME_FLAT: 164,
+  DOME_SOFT: 165,
+  DOME_TAUT: 166,
+  /** Inflatable Tubes (R-29): bridges over pits and tubes across halls */
+  TUBE_FLAT: 167,
+  TUBE_SOFT: 168,
+  TUBE_TAUT: 169,
+  /** Foam-ball pit (R-29): you sink slowly and swim through it, never short of air */
+  BALL_PIT: 170,
 } as const;
-export const TILE_COUNT = 159;
+export const TILE_COUNT = 171;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -718,7 +757,11 @@ export function isSolidTile(t: number): boolean {
     t === T.DREAM_FAINT ||
     t === T.WAKE_FAINT ||
     t === T.SEAM_OPEN ||
-    t === T.STATIC
+    t === T.STATIC ||
+    t === T.PUFF_FLAT ||
+    t === T.DOME_FLAT ||
+    t === T.TUBE_FLAT ||
+    t === T.BALL_PIT
   );
 }
 
@@ -839,9 +882,13 @@ export type EnemyKind =
   | 'floor_sweeper'
   | 'mannequin'
   | 'court_gull'
+  | 'balloon_hound'
+  | 'jack_crate'
+  | 'streamer_snake'
+  | 'bouncy_ball'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff';
 
 export type PickupKind =
   | 'orb'
@@ -949,9 +996,14 @@ export type DecorKind =
   | 'plinth_bust'
   | 'neon_sign'
   | 'mall_bench'
-  | 'dry_fountain';
+  | 'dry_fountain'
+  | 'bunting_pole'
+  | 'candy_tent'
+  | 'balloon_bunch'
+  | 'ferris_wheel'
+  | 'prize_stand';
 
-export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel';
+export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel' | 'confetti';
 
 export interface PlayerView {
   x: number;
@@ -1649,6 +1701,27 @@ export interface RealmView {
   bustSplashes: number;
   bustSkyhigh: number;
   hiddenStoreFound: boolean;
+  /** R-29: the pump's cooldown, what X and Y work on now ([kind, stage, x,
+   * y]: kind 0 nothing, 1 puffy block, 2 dome, 3 tube, 4 balloon, 5 Grand
+   * Puff's valve, whose stage is then the pumps so far), the shaking
+   * over-pumped inflatable ([frames, c, r, c, r...], empty when none), the
+   * balloon platforms ([x, y, stage, wobble] each), the balloon you ride
+   * (-1 none), taut domes bounced in a row and the way Grand Puff faces */
+  pumpCool: number;
+  pumpTarget: [number, number, number, number];
+  wobble: number[];
+  balloons: { x: number; y: number; stage: number; wobble: number }[];
+  ridingBalloon: number;
+  domeChain: number;
+  puffFace: number;
+  /** R-29: pumps, valves, Balloon Hounds popped, best run of taut-dome
+   * bounces, seams of Grand Puff burst and whether the prize booth was found */
+  fairPumps: number;
+  fairValves: number;
+  houndPops: number;
+  domeChainBest: number;
+  puffBursts: number;
+  prizeBoothFound: boolean;
   /** 3.11: vetas y vetas de gemas rotas en este reino */
   veinsBroken: number;
   gemsBroken: number;
@@ -1963,6 +2036,16 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'CART',
     accent: '#f472b6',
   },
+  {
+    id: 'fair',
+    code: 'R-29',
+    name: 'BOUNCE FAIR',
+    tagline: 'A funfair of inflatables at nightfall: pump air into blocks, domes, tubes and balloons, or let it out, to bounce, float and squeeze your way through',
+    guardianName: 'GRAND PUFF, THE BOUNCE DRAGON',
+    toolX: 'PUMP',
+    toolY: 'VALVE',
+    accent: '#facc15',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -2063,6 +2146,9 @@ export interface PlayerStats {
   /** 3.37: escalator flips and critters bowled over by your cart in R-28 */
   escFlips: number;
   cartKnocks: number;
+  /** 3.38: pumps and Balloon Hounds popped in R-29 */
+  fairPumps: number;
+  houndPops: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

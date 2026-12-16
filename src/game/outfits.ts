@@ -234,6 +234,13 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#f9a8d4', R: '#db2777', w: '#ffffff', y: '#fde7f3', Y: '#fbcfe8', b: '#5eead4', B: '#0f766e', u: '#a78bfa' },
   },
   {
+    id: 'peto_fiesta',
+    name: 'Party Overalls',
+    realm: 28,
+    how: 'Beat Grand Puff (R-29)',
+    colors: { r: '#ef4444', R: '#991b1b', w: '#ffffff', y: '#fef08a', Y: '#facc15', b: '#3b82f6', B: '#1e3a8a', u: '#22c55e' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,

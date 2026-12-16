@@ -326,6 +326,19 @@ interface StepDelta {
   bustSplashes?: number;
   bustSkyhigh?: number;
   hiddenStoreFound?: boolean;
+  pumpCool?: number;
+  pumpTarget?: number[];
+  wobble?: number[];
+  balloons?: number[];
+  ridingBalloon?: number;
+  domeChain?: number;
+  puffFace?: number;
+  fairPumps?: number;
+  fairValves?: number;
+  houndPops?: number;
+  domeChainBest?: number;
+  puffBursts?: number;
+  prizeBoothFound?: boolean;
   veinsBroken?: number;
   gemsBroken?: number;
   cold?: number;
@@ -711,6 +724,19 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     bustSplashes: 0,
     bustSkyhigh: 0,
     hiddenStoreFound: false,
+    pumpCool: 0,
+    pumpTarget: [0, 0, 0, 0],
+    wobble: [],
+    balloons: [],
+    ridingBalloon: -1,
+    domeChain: 0,
+    puffFace: -1,
+    fairPumps: 0,
+    fairValves: 0,
+    houndPops: 0,
+    domeChainBest: 0,
+    puffBursts: 0,
+    prizeBoothFound: false,
     veinsBroken: 0,
     gemsBroken: 0,
     cold: 0,
@@ -1017,6 +1043,29 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.bustSplashes = d.bustSplashes ?? 0;
   w.bustSkyhigh = d.bustSkyhigh ?? 0;
   w.hiddenStoreFound = d.hiddenStoreFound ?? false;
+  w.pumpCool = d.pumpCool ?? 0;
+  w.pumpTarget =
+    d.pumpTarget && d.pumpTarget.length >= 4
+      ? [d.pumpTarget[0], d.pumpTarget[1], d.pumpTarget[2], d.pumpTarget[3]]
+      : [0, 0, 0, 0];
+  w.wobble = d.wobble ?? [];
+  {
+    const b = d.balloons ?? [];
+    const list: { x: number; y: number; stage: number; wobble: number }[] = [];
+    for (let i = 0; i + 3 < b.length; i += 4) {
+      list.push({ x: b[i], y: b[i + 1], stage: b[i + 2], wobble: b[i + 3] });
+    }
+    w.balloons = list;
+  }
+  w.ridingBalloon = d.ridingBalloon ?? -1;
+  w.domeChain = d.domeChain ?? 0;
+  w.puffFace = d.puffFace ?? -1;
+  w.fairPumps = d.fairPumps ?? 0;
+  w.fairValves = d.fairValves ?? 0;
+  w.houndPops = d.houndPops ?? 0;
+  w.domeChainBest = d.domeChainBest ?? 0;
+  w.puffBursts = d.puffBursts ?? 0;
+  w.prizeBoothFound = d.prizeBoothFound ?? false;
   w.veinsBroken = d.veinsBroken ?? 0;
   w.gemsBroken = d.gemsBroken ?? 0;
   w.cold = d.cold ?? 0;

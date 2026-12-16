@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.37 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.38 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 28, '28 reinos');
+check(REALM_COUNT === 29, '29 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -2719,6 +2719,157 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-29 Bounce Fair (3.38): X pumps air into the inflatable in front of you
+// (or under your feet), Y lets it out: flat (a skin you walk through), puffy
+// (solid) and taut (bouncy). The air is never saved. Balloon platforms rise
+// when taut and sink when flat, tubes bridge pits, the ball pit is a slow
+// swim, and Grand Puff can't be stomped: pump its tail valve three times
+// while it sits dazed after a big bound.
+{
+  const FAIR = 28;
+  const s = createRealmSession(FAIR, jsEngine);
+  const w = s.world;
+  check(w.realm === 'fair' && w.name === 'BOUNCE FAIR' && w.code === 'R-29', 'R-29: Bounce Fair');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  check(count(T.FAIR_FLOOR) > 300 && count(T.BALL_PIT) >= 300, `R-29: a boardwalk and the ball pit (${count(T.FAIR_FLOOR)}, ${count(T.BALL_PIT)})`);
+  check(count(T.PUFF_SOFT) + count(T.PUFF_FLAT) >= 10 && count(T.DOME_FLAT) >= 6 && count(T.TUBE_FLAT) + count(T.TUBE_SOFT) >= 20, 'R-29: puffy blocks, bounce domes and tubes');
+  check(w.balloons.length === 2 && w.ridingBalloon === -1, 'R-29: two balloon platforms');
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'grand_puff' && w.guardian.name === 'GRAND PUFF, THE BOUNCE DRAGON', 'R-29: guardian Grand Puff');
+  for (const k of ['balloon_hound', 'jack_crate', 'streamer_snake', 'bouncy_ball'] as const) {
+    check(w.enemies.filter((e) => e.kind === k).length >= 3, `R-29: ${k}`);
+  }
+  check(w.music === 'fair' && BGM.has('fair'), `R-29: Air Pump Polka plays (${w.music})`);
+  check(['bunting_pole', 'candy_tent', 'balloon_bunch', 'ferris_wheel', 'prize_stand'].every((k) => w.decor.some((d) => d.kind === k)), 'R-29: bunting, tents, balloons, a Ferris wheel and prize stands');
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  /** X or Y, after the pump's cooldown */
+  const pump = () => {
+    idle(12);
+    return press({ fire: true });
+  };
+  const valve = () => {
+    idle(12);
+    return press({ spin: true });
+  };
+  /** Sets the air of the inflatable at a cell (debug 24) */
+  const inflate = (c: number, r: number, stage: number) => Engine.pe_debug(s.handle, 24, (c << 16) | (r << 2) | stage);
+  const pcx = () => (w.player.x + w.player.w / 2) / REALM_TILE;
+  const foot = () => (w.player.y + w.player.h) / REALM_TILE;
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  const faceRight = () => {
+    stepRealmSession(s, input({ right: true }), 700, 360);
+    idle(2);
+  };
+  // Y lets the air out of the puffy wall across Bunting Lane; X puffs it up
+  // again, then taut; one pump too many makes it wobble back to puffy
+  check(tileAt(47, 72) === T.PUFF_SOFT && tileAt(48, 70) === T.PUFF_SOFT, 'R-29: a puffy wall across Bunting Lane');
+  put(45, 74);
+  faceRight();
+  put(45, 74);
+  idle(3);
+  check(w.pumpTarget[0] === 1 && w.pumpTarget[1] === 1, `R-29: the HUD shows the puffy block in front of you (${w.pumpTarget.join(',')})`);
+  let evs = valve();
+  check(sfx(evs, 'valve_hiss') && tileAt(47, 72) === T.PUFF_FLAT && tileAt(48, 70) === T.PUFF_FLAT && w.fairValves === 1, 'R-29: Y lets the whole wall go flat');
+  evs = pump();
+  check(sfx(evs, 'pump') && tileAt(47, 72) === T.PUFF_SOFT, 'R-29: X puffs it back up');
+  evs = pump();
+  check(sfx(evs, 'pump_taut') && tileAt(47, 72) === T.PUFF_TAUT, 'R-29: ...and taut');
+  evs = pump();
+  check(sfx(evs, 'inflate_wobble') && w.wobble.length > 2 && tileAt(47, 72) === T.PUFF_TAUT, 'R-29: one pump too many: it wobbles');
+  idle(50);
+  check(tileAt(47, 72) === T.PUFF_SOFT && w.wobble.length === 0 && w.fairPumps === 3, 'R-29: ...and sighs back to puffy');
+  // A taut bounce dome throws you more than nine tiles up
+  const set24 = inflate(78, 73, 2);
+  idle(1);
+  check(set24 === 1 && tileAt(80, 73) === T.DOME_TAUT, 'R-29: debug 24 sets the air of an inflatable');
+  check(inflate(10, 70, 1) === 0, 'R-29: ...only where there is one');
+  put(79, 73);
+  let top = foot();
+  evs = [];
+  for (let f = 0; f < 80; f++) {
+    evs.push(...idle(1));
+    top = Math.min(top, foot());
+  }
+  check(sfx(evs, 'boing_big') && 73 - top > 8, `R-29: a taut dome throws you high (${(73 - top).toFixed(1)} tiles)`);
+  inflate(78, 73, 0);
+  // The balloon lift: pumped taut it carries you up to the top of the slide tower
+  const b0 = w.balloons[0];
+  put(133, 73);
+  idle(20);
+  check(w.ridingBalloon === 0, `R-29: you stand on the balloon's board (${w.ridingBalloon})`);
+  evs = pump();
+  pump();
+  check(w.balloons[0].stage === 2 && sfx(evs, 'pump'), 'R-29: X pumps the balloon up to taut');
+  idle(700);
+  check(Math.abs(w.balloons[0].y - 44 * REALM_TILE) < 1 && Math.abs(foot() - 44) < 0.05, `R-29: the balloon rises with you to the tower top (foot ${foot().toFixed(2)})`);
+  valve();
+  valve();
+  check(w.balloons[0].stage === 0, 'R-29: Y lets it go limp');
+  idle(700);
+  check(Math.abs(w.balloons[0].y - b0.y) < 300 && w.balloons[0].y > 70 * REALM_TILE, 'R-29: ...and it sinks back down');
+  // A tube in a pit of the pump works: pumped, it bridges the pit
+  check(tileAt(70, 85) === T.TUBE_FLAT && tileAt(70, 87) === T.SPIKES, 'R-29: a flat tube over a spike pit in the works');
+  put(68, 85);
+  faceRight();
+  put(68, 85);
+  idle(3);
+  pump();
+  check(tileAt(70, 85) === T.TUBE_SOFT && tileAt(78, 85) === T.TUBE_SOFT, 'R-29: X puffs the tube across the pit');
+  put(74, 85);
+  idle(30);
+  check(Math.abs(foot() - 85) < 0.05, `R-29: ...and you can stand on it (foot ${foot().toFixed(2)})`);
+  // The hidden prize booth behind the cracked wall
+  check(tileAt(147, 82) === T.CRACKED && !w.prizeBoothFound, 'R-29: a cracked wall in the works');
+  put(151, 85);
+  idle(5);
+  check(w.prizeBoothFound, 'R-29: the hidden prize booth is found');
+  // The ball pit: a slow sink, no shortage of air
+  put(190, 74);
+  idle(30);
+  const air = w.player.oxygen;
+  let maxVy = 0;
+  for (let f = 0; f < 120; f++) {
+    idle(1);
+    maxVy = Math.max(maxVy, w.player.vy);
+  }
+  check(w.player.swimming && maxVy <= 1.85 && w.player.oxygen >= air, `R-29: you sink slowly through the ball pit and never run short of air (${maxVy.toFixed(2)})`);
+  // Grand Puff: a stomp only bounces you; pump its tail valve three times
+  // while it sits dazed after a big bound, three times over
+  Engine.pe_debug(s.handle, 3, 0);
+  put(312, 74);
+  idle(10);
+  check(w.guardian!.active && w.guardian!.hp === 3, 'R-29: Grand Puff wakes up');
+  const burst = (): boolean => {
+    const hp = w.guardian!.hp;
+    for (let f = 0; f < 3000; f++) {
+      const g = w.guardian!;
+      if (g.hp < hp || g.defeated) return true;
+      if (g.state === 3) {
+        const target = w.puffFace > 0 ? g.x - 10 : g.x + g.w + 10;
+        put(Math.round((target - 16) / REALM_TILE), 74);
+        idle(1);
+        pump();
+      } else idle(1);
+    }
+    return false;
+  };
+  check(burst() && w.guardian!.hp === 2 && w.puffBursts === 1, `R-29: three pumps in its tail valve burst a seam (${w.guardian!.hp})`);
+  for (let round = 0; round < 6 && !w.guardian!.defeated; round++) burst();
+  check(w.guardian!.defeated && w.puffBursts >= 3 && w.portal.open, `R-29: three seams beat Grand Puff (${w.puffBursts})`);
+  destroyRealmSession(s);
+}
+
 // Pesca en todos los reinos
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
@@ -3723,4 +3874,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.37: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.38: TODAS LAS PRUEBAS PASARON 🦀🌍');

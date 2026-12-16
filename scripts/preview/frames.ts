@@ -105,6 +105,8 @@ const plan: Array<{
   clip?: number;
   /** 3.37 (R-28): the escalators and walkways (pe_debug 23: 0 their own way, 1 flipped), after placing the player */
   esc?: number;
+  /** 3.38 (R-29): inflatables to set (pe_debug 24: [col, row, stage 0 flat, 1 puffy, 2 taut]), after placing the player */
+  inflate?: Array<[number, number, number]>;
   /** 3.32: furniture to place (pe_debug 19: [slot, id]; slot 7 wallpaper, 8 floor), then walk into `house` and stand at spot `at` (cells from the left wall) */
   home?: { house: number; place: Array<[number, number]>; at: number; night?: boolean };
   /** 3.18: entrada para cada fotograma de `until` */
@@ -368,6 +370,13 @@ const plan: Array<{
   { realm: 27, name: 'frame_plaza_roof', frames: 40, pos: [160, 41] },
   { realm: 27, name: 'frame_plaza_corridors', frames: 40, pos: [262, 74] },
   { realm: 27, name: 'frame_plaza_boss', frames: 100, boss: true, pos: [322, 64] },
+  { realm: 28, name: 'frame_fair_village', frames: 60, input: { right: true } },
+  { realm: 28, name: 'frame_fair_dome', frames: 1, pos: [75, 74], inflate: [[78, 73, 2]], actions: [[{ right: true }, 4], [{ right: true, jump: true }, 12], [{ right: true }, 4], [{}, 26]] },
+  { realm: 28, name: 'frame_fair_balloon', frames: 1, pos: [133, 73], actions: [[{}, 20], [{ fire: true }, 1], [{}, 12], [{ fire: true }, 1], [{}, 220]] },
+  { realm: 28, name: 'frame_fair_ballpit', frames: 70, pos: [188, 74] },
+  { realm: 28, name: 'frame_fair_arches', frames: 30, pos: [168, 34], inflate: [[172, 34, 1], [186, 33, 2]] },
+  { realm: 28, name: 'frame_fair_works', frames: 30, pos: [66, 85], inflate: [[70, 85, 1]] },
+  { realm: 28, name: 'frame_fair_boss', frames: 110, boss: true, pos: [316, 74] },
   { realm: 22, name: 'frame_manor_spook', frames: 30, boss: true, pos: [245, 72], form: 1, chaseDuke: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 19, name: 'frame_seasons_slip', frames: 12, boss: true, season: 3, pos: [270, 70], until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 17, name: 'frame_railway_village', frames: 60, input: { right: true } },
@@ -479,6 +488,7 @@ for (const p of plan) {
   if (p.lights != null) Engine.pe_debug(s.handle, 21, p.lights);
   if (p.clip != null) Engine.pe_debug(s.handle, 22, p.clip);
   if (p.esc != null) Engine.pe_debug(s.handle, 23, p.esc);
+  for (const [c, r, st] of p.inflate ?? []) Engine.pe_debug(s.handle, 24, (c << 16) | (r << 2) | st);
   if (p.possess) {
     if (p.pos) Engine.pe_debug(s.handle, 5, (p.pos[0] << 16) | p.pos[1]);
     Engine.pe_debug(s.handle, 17, 2);

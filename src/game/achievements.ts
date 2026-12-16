@@ -131,6 +131,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'carrito', title: 'Aisle Bowling', desc: 'Bowl over 10 critters with your rolling shopping cart' },
   { id: 'busto_aereo', title: 'Never Touched the Floor', desc: 'Beat the Marble Bust without setting foot on the floor of the Fountain Court' },
   { id: 'tienda_oculta', title: 'Closed for Renovation', desc: 'Find the hidden store in the Dusk Plaza' },
+  { id: 'bombin', title: 'Pump It Up', desc: 'Pump air into inflatables 200 times' },
+  { id: 'triple_rebote', title: 'Bounce, Bounce, Bounce', desc: 'Bounce off a taut dome 3 times in a row without landing' },
+  { id: 'globos_pinchados', title: 'Pop Goes the Hound', desc: 'Pop 20 Balloon Hounds' },
+  { id: 'caseta_premios', title: 'Everybody Wins', desc: 'Find the hidden prize booth in the Bounce Fair' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -222,6 +226,8 @@ interface Snapshot {
   byteCrushes: number;
   escFlips: number;
   cartKnocks: number;
+  fairPumps: number;
+  houndPops: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -316,6 +322,8 @@ function snap(w: RealmView): Snapshot {
     byteCrushes: w.heavyCrushes ?? 0,
     escFlips: w.plazaFlips ?? 0,
     cartKnocks: w.cartKnocks ?? 0,
+    fairPumps: w.fairPumps ?? 0,
+    houndPops: w.houndPops ?? 0,
   };
 }
 
@@ -421,6 +429,8 @@ export class AchievementTracker {
     add('byteCrushes', now.byteCrushes - b.byteCrushes);
     add('escFlips', now.escFlips - b.escFlips);
     add('cartKnocks', now.cartKnocks - b.cartKnocks);
+    add('fairPumps', now.fairPumps - b.fairPumps);
+    add('houndPops', now.houndPops - b.houndPops);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -569,6 +579,10 @@ export class AchievementTracker {
       carrito: stats.cartKnocks >= 10,
       busto_aereo: w.realm === 'plaza' && w.bustSkyhigh >= 1,
       tienda_oculta: w.realm === 'plaza' && w.hiddenStoreFound,
+      bombin: stats.fairPumps >= 200,
+      triple_rebote: w.realm === 'fair' && w.domeChainBest >= 3,
+      globos_pinchados: stats.houndPops >= 20,
+      caseta_premios: w.realm === 'fair' && w.prizeBoothFound,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

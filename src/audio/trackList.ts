@@ -46,6 +46,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   { id: 'halls', name: 'Fluorescent Hum', desc: 'R-26: a low, buzzing drone under a lonely square-wave tune that keeps losing its place, like a hallway you have walked before', icon: '💡' },
   { id: 'cartridge', name: 'Bitrot Waltz', desc: 'R-27: a chiptune waltz in three that skips, detunes and loses bars, as if the cartridge were dusty', icon: '👾' },
   { id: 'plaza', name: 'Plaza at Dusk', desc: 'R-28: slow lo-fi elevator music for an empty mall at sunset, with lazy seventh chords and a chime that echoes down the atrium', icon: '🌴' },
+  { id: 'fair', name: 'Air Pump Polka', desc: 'R-29: a bouncy fairground polka in 2/4, with an oompah bass, off-beat chord stabs and a whistling lead', icon: '🎈' },
   { id: 'power', name: 'Prism Rush', desc: 'Invincible with the Prism Star!', icon: '🌈' },
   { id: 'boss', name: 'Guardian', desc: 'The battle against the bosses', icon: '🔥' },
 ];
