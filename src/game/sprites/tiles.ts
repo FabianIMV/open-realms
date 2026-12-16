@@ -2811,6 +2811,153 @@ export function buildTileArt(): TileArt[] {
       add(vault ? 'bg_cartvault' : 'bg_cartgrid', pc);
     }
   }
+  // R-28 Dusk Plaza: checkered marble, pastel walls, escalator steps and
+  // moving walkways (with arrows for the way they run now), rolled-down
+  // shutters, cart plates and two mall backdrops
+  {
+    const MARBLE = hex('#f8fafc');
+    const MARBLE_V = hex('#e2e8f0');
+    const PINKM = hex('#f9a8d4');
+    const PINKM_V = hex('#f472b6');
+    const TEAL = hex('#2dd4bf');
+    const TEAL_D = hex('#0f766e');
+    const TEAL_L = hex('#99f6e4');
+    const STEEL = hex('#94a3b8');
+    const STEEL_L = hex('#cbd5e1');
+    const STEEL_D = hex('#475569');
+    const BELT = hex('#334155');
+    const LILAC = hex('#e9d5ff');
+    const LILAC_D = hex('#c4b5fd');
+    const GOLDY = hex('#facc15');
+    // Checkered marble: big pink and white squares with fine grey veins
+    for (let v = 0; v < 2; v++) {
+      for (const top of [false, true]) {
+        const pc = canvas();
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            const pinkSq = ((x >> 3) + (y >> 3) + v) % 2 === 1;
+            const vein = Math.abs(((x + y * 2 + v * 5) % 11) - 5) === 0 && hash2(x, y, 971 + v) > 0.45;
+            pc.set(x, y, pinkSq ? (vein ? PINKM_V : PINKM) : vein ? MARBLE_V : MARBLE);
+          }
+        }
+        if (top) {
+          pc.rect(0, 0, S, 2, TEAL);
+          pc.rect(0, 0, S, 1, TEAL_L);
+          pc.rect(0, 2, S, 1, TEAL_D);
+        }
+        add(`t_plaza_floor${top ? '_top' : ''}_${v}`, pc);
+      }
+    }
+    // Pastel wall: lilac plaster with a teal stripe and a thin gold trim
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      speckle(pc, 975 + v, LILAC, LILAC_D, hex('#f5f3ff'), 0.06, 0.06);
+      pc.rect(0, 9, S, 2, TEAL);
+      pc.rect(0, 9, S, 1, TEAL_L);
+      pc.rect(0, 12, S, 1, hex('#fde68a'));
+      if (v === 1) pc.rect(7, 0, 1, 9, LILAC_D);
+      add(`t_plaza_wall_${v}`, pc);
+    }
+    // Escalator steps: a steel step with a grooved tread, the teal side
+    // panel and a chevron for the way it runs now (2 frames of moving
+    // grooves). The stairs rise to the right (r) or the left (l)
+    for (const rise of ['r', 'l']) {
+      for (const up of [true, false]) {
+        for (let f = 0; f < 2; f++) {
+          const pc = canvas();
+          pc.rect(0, 0, S, S, STEEL);
+          // The tread on top, its grooves moving with the belt
+          pc.rect(0, 0, S, 4, STEEL_L);
+          for (let x = 0; x < S; x++) if ((x + f * 2) % 4 === 0) pc.rect(x, 0, 1, 4, STEEL);
+          pc.rect(0, 4, S, 1, STEEL_D);
+          // The riser on the high side, the side panel below
+          const hx = rise === 'r' ? 13 : 0;
+          pc.rect(hx, 5, 3, 11, STEEL_D);
+          pc.rect(0, 10, S, 6, TEAL);
+          pc.rect(0, 10, S, 1, TEAL_L);
+          pc.rect(0, 15, S, 1, TEAL_D);
+          // The arrow: which way it carries you
+          const right = (rise === 'r') === up;
+          const ay = up ? 6 : 8;
+          const cx = 8;
+          for (let k = 0; k < 3; k++) {
+            const dx = right ? k : -k;
+            const dy = up ? -k : k;
+            pc.set(cx + dx, ay + 1 + dy, GOLDY);
+            pc.set(cx + dx - (right ? 1 : -1), ay + 1 + dy, GOLDY);
+          }
+          pc.set(cx + (right ? 2 : -2), ay + 1 + (up ? -2 : 2), hex('#fef9c3'));
+          add(`t_esc_${rise}_${up ? 'up' : 'dn'}_${f}`, pc);
+        }
+      }
+    }
+    // Moving walkway: a dark rubber belt with teal chevrons sliding along
+    // (4 frames each way) and steel combs at the edges
+    for (const dir of ['r', 'l']) {
+      for (let f = 0; f < 4; f++) {
+        const pc = canvas();
+        pc.rect(0, 0, S, S, STEEL_D);
+        pc.rect(0, 0, S, 5, BELT);
+        pc.rect(0, 0, S, 1, hex('#64748b'));
+        for (let k = 0; k < 2; k++) {
+          const base = ((k * 8 + f * 2) % S);
+          const x0 = dir === 'r' ? base : S - 1 - base;
+          for (let j = 0; j < 3; j++) {
+            pc.set(x0 + (dir === 'r' ? -j : j), 1 + j, TEAL_L);
+            pc.set(x0 + (dir === 'r' ? -j : j), 3 - j + 1, TEAL);
+          }
+        }
+        pc.rect(0, 5, S, 1, STEEL_L);
+        pc.rect(0, 10, S, 6, TEAL);
+        pc.rect(0, 10, S, 1, TEAL_L);
+        add(`t_walk_${dir}_${f}`, pc);
+      }
+    }
+    // A rolled-down shop shutter: grey corrugated slats with a handle
+    {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) pc.rect(0, y, S, 1, y % 4 === 0 ? STEEL_L : y % 4 === 3 ? STEEL_D : STEEL);
+      pc.rect(0, 0, 1, S, STEEL_D);
+      pc.rect(15, 0, 1, S, STEEL_D);
+      pc.rect(6, 12, 4, 1, BELT);
+      add('t_shutter', pc);
+    }
+    // Cart plate: a yellow plate with a little cart on it set into the
+    // marble (up), or pressed flush with a green light (down)
+    for (const down of [false, true]) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) pc.set(x, y, ((x >> 3) + (y >> 3)) % 2 ? PINKM : MARBLE);
+      const py = down ? 2 : 0;
+      pc.rect(1, py, 14, 4, down ? hex('#a16207') : GOLDY);
+      pc.rect(1, py, 14, 1, down ? hex('#ca8a04') : hex('#fef08a'));
+      pc.rect(1, py + 3, 14, 1, hex('#713f12'));
+      if (!down) {
+        // A tiny cart glyph under the plate
+        pc.rect(5, 6, 6, 3, BELT);
+        pc.set(5, 9, BELT);
+        pc.set(10, 9, BELT);
+        pc.set(11, 5, BELT);
+      } else {
+        pc.rect(7, 7, 2, 2, hex('#4ade80'));
+        pc.set(7, 7, hex('#dcfce7'));
+      }
+      add(down ? 't_cart_plate_down' : 't_cart_plate', pc);
+    }
+    // Backdrops: a warm pastel mall wall with tall panels, and a dim one
+    // for the closed wing and the service corridors
+    for (const dim of [false, true]) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const seam = x === 0 || x === 15;
+          const base = dim ? hex('#3b2f5c') : hex('#5b3f7a');
+          pc.set(x, y, seam ? shade(base, 0.8) : y < 2 ? shade(base, 1.12) : base);
+        }
+      if (!dim) pc.rect(7, 4, 2, 2, hex('#7c5a9c'));
+      else pc.set(4, 11, hex('#4c3d73'));
+      add(dim ? 'bg_mall_dim' : 'bg_mall', pc);
+    }
+  }
   // CLOUD_SEA (2 cuadros) + superficie: mar de nubes espesas
   for (let f = 0; f < 2; f++) {
     const pc = canvas();

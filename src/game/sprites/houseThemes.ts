@@ -47,6 +47,7 @@ export const HOUSE_THEMES: Record<string, HouseTheme> = {
   reverie: { wall: '#fdf2f8', roof: '#f472b6', door: '#a78bfa', sky: '#fbcfe8', land: '#bbf7d0', backdrop: '#1e1428' },
   halls: { wall: '#e8d98a', roof: '#a3a08a', door: '#8b6b3e', sky: '#d6c56a', land: '#b5a77a', backdrop: '#17150c' },
   cartridge: { wall: '#c4b5fd', roof: '#d946ef', door: '#1e1b4b', sky: '#3b0764', land: '#22d3ee', backdrop: '#0a0612' },
+  plaza: { wall: '#fbcfe8', roof: '#2dd4bf', door: '#7c3aed', sky: '#f9a8d4', land: '#e2e8f0', backdrop: '#1e1b4b' },
 };
 
 /** The backdrop around the room of R-1 (and of a realm without a theme) */

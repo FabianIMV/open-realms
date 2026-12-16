@@ -123,6 +123,10 @@ export const BEASTS: BeastInfo[] = [
   { kind: 'lag_ghost', name: 'Lag Ghost', realms: [26], tip: 'A see-through copy of something that was here a second ago. It stutters after you and now and then snaps back to where it was, so never trust where it seems to be.' },
   { kind: 'checker_slime', name: 'Checker Slime', realms: [26], tip: 'A wobbly blob of missing texture. Stomp it and it splits into two small blobs that hop faster; stomp those too. A heavy byte dropped on it does the job at once.' },
   { kind: 'scanline_bat', name: 'Scanline Bat', realms: [26], tip: 'It flies back and forth along a scanline that keeps switching on and off. While its line is dark it is only a picture: it cannot hurt you, and you cannot stomp it.' },
+  { kind: 'runaway_cart', name: 'Runaway Cart', realms: [27], tip: 'A shopping cart that nobody pushes any more. It rattles up and down the aisles and the walkways, and a stomp only clangs off its basket. Flip the belt under it (X) to tip it over, then stomp it.' },
+  { kind: 'floor_sweeper', name: 'Floor Sweeper', realms: [27], tip: 'A tireless little cleaning robot that buffs the marble back and forth. It does not hurt, but its brushes shove you out of its way, even off a ledge. Its lid is soft: stomp it.' },
+  { kind: 'mannequin', name: 'Mannequin', realms: [27], tip: 'It stands perfectly still in its pose while you look its way, harmless as a shop dummy, and shuffles after you as soon as you turn your back. Face it, then stomp it.' },
+  { kind: 'court_gull', name: 'Food Court Gull', realms: [27], tip: 'A bold gull that circles the food court and swoops for your orbs. It snatches a few if it reaches you, so stomp it in the air or bowl it over with your cart.' },
 ];
 
 export const GUARDIANS: GuardianInfo[] = [
@@ -153,6 +157,7 @@ export const GUARDIANS: GuardianInfo[] = [
   { kind: 'dreaming_set', name: 'THE DREAMING SET', realm: 24, sprite: 'b_dreaming_set0', tip: 'It only exists in the waking world, and it floats too high to reach from the floor. Close your eyes (X), climb the dream steps onto the walkway above it and open your eyes right over it: you drop onto its screen.' },
   { kind: 'old_flicker', name: 'OLD FLICKER', realm: 25, sprite: 'b_old_flicker0', tip: 'A giant light fixture that slides along the ceiling rail of the Grand Room, far out of reach. Switch the lights off (X): it runs on its backup battery for a moment, then crashes to the floor, dazed. Stomp it before it switches the lights back on!' },
   { kind: 'fragmented_sprite', name: 'THE FRAGMENTED SPRITE', realm: 26, sprite: 'b_fragmented_sprite0', tip: 'A broken character sprite that blinks around the Checksum Vault, with three shards of itself in orbit. Stomping it does nothing: copy a shard (Y) when one drifts close and paste it into the Checksum Altar (X). It chases you while you carry one, and in its fury it scatters its shards further.' },
+  { kind: 'marble_bust', name: 'THE MARBLE BUST', realm: 27, sprite: 'b_marble_bust0', tip: 'A huge marble bust that rolls back and forth on the moving walkways of the Fountain Court. Stomping it does nothing: flip the walkways (X) at the right moment so they carry it over the edge into the fountain. Three splashes beat it, and it rolls faster after each one. In its fury it flips the escalators itself.' },
 ];
 
 const BY_KIND = new Map<string, BeastInfo>(BEASTS.map((b) => [b.kind, b]));

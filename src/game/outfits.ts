@@ -227,6 +227,13 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#e879f9', R: '#a21caf', w: '#22d3ee', y: '#f0abfc', Y: '#67e8f9', b: '#1e1b4b', B: '#0f0a1f', u: '#4ade80' },
   },
   {
+    id: 'cortavientos_pastel',
+    name: 'Pastel Windbreaker',
+    realm: 27,
+    how: 'Beat the Marble Bust (R-28)',
+    colors: { r: '#f9a8d4', R: '#db2777', w: '#ffffff', y: '#fde7f3', Y: '#fbcfe8', b: '#5eead4', B: '#0f766e', u: '#a78bfa' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,

@@ -127,6 +127,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'byte_pesado', title: 'Heavy Data', desc: 'Crush a critter with a heavy byte' },
   { id: 'checksum', title: 'Clean Checksum', desc: 'Restore every shard of the Fragmented Sprite without getting hit' },
   { id: 'menu_debug', title: 'Developer Mode', desc: 'Find the hidden debug menu in the Corrupted Cartridge' },
+  { id: 'escaleras', title: 'Going Up, Going Down', desc: 'Flip the escalators 100 times' },
+  { id: 'carrito', title: 'Aisle Bowling', desc: 'Bowl over 10 critters with your rolling shopping cart' },
+  { id: 'busto_aereo', title: 'Never Touched the Floor', desc: 'Beat the Marble Bust without setting foot on the floor of the Fountain Court' },
+  { id: 'tienda_oculta', title: 'Closed for Renovation', desc: 'Find the hidden store in the Dusk Plaza' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -216,6 +220,8 @@ interface Snapshot {
   chalkStrokes: number;
   pastes: number;
   byteCrushes: number;
+  escFlips: number;
+  cartKnocks: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -308,6 +314,8 @@ function snap(w: RealmView): Snapshot {
     chalkStrokes: w.chalkDrawn ?? 0,
     pastes: w.blocksPasted ?? 0,
     byteCrushes: w.heavyCrushes ?? 0,
+    escFlips: w.plazaFlips ?? 0,
+    cartKnocks: w.cartKnocks ?? 0,
   };
 }
 
@@ -411,6 +419,8 @@ export class AchievementTracker {
     add('chalkStrokes', now.chalkStrokes - b.chalkStrokes);
     add('pastes', now.pastes - b.pastes);
     add('byteCrushes', now.byteCrushes - b.byteCrushes);
+    add('escFlips', now.escFlips - b.escFlips);
+    add('cartKnocks', now.cartKnocks - b.cartKnocks);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -555,6 +565,10 @@ export class AchievementTracker {
       byte_pesado: stats.byteCrushes >= 1,
       checksum: w.realm === 'cartridge' && w.spriteFlawless >= 1,
       menu_debug: w.realm === 'cartridge' && w.debugMenuFound,
+      escaleras: stats.escFlips >= 100,
+      carrito: stats.cartKnocks >= 10,
+      busto_aereo: w.realm === 'plaza' && w.bustSkyhigh >= 1,
+      tienda_oculta: w.realm === 'plaza' && w.hiddenStoreFound,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

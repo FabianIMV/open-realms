@@ -147,6 +147,17 @@ const TILE_RGB: Record<number, [number, number, number]> = {
   [T.PLATE_DOWN]: [161, 98, 7],
   [T.GLITCH_GATE]: [236, 72, 153],
   [T.ALTAR]: [103, 232, 249],
+  [T.PLAZA_FLOOR]: [226, 232, 240],
+  [T.PLAZA_WALL]: [249, 168, 212],
+  [T.ESC_UR]: [45, 212, 191],
+  [T.ESC_UL]: [45, 212, 191],
+  [T.ESC_DR]: [45, 212, 191],
+  [T.ESC_DL]: [45, 212, 191],
+  [T.WALK_R]: [94, 234, 212],
+  [T.WALK_L]: [94, 234, 212],
+  [T.SHUTTER]: [148, 163, 184],
+  [T.CART_PLATE]: [250, 204, 21],
+  [T.CART_PLATE_DOWN]: [161, 98, 7],
 };
 
 /** Con el Detector de Vetas (3.11) las vetas brillan aunque la zona no esté explorada. */

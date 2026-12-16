@@ -315,6 +315,17 @@ interface StepDelta {
   spriteFlawless?: number;
   byteBounces?: number;
   debugMenuFound?: boolean;
+  escalatorsFlipped?: boolean;
+  flipCool?: number;
+  cartCool?: number;
+  ridingCart?: boolean;
+  cart?: number[];
+  plazaFlips?: number;
+  cartKnocks?: number;
+  cartDrops?: number;
+  bustSplashes?: number;
+  bustSkyhigh?: number;
+  hiddenStoreFound?: boolean;
   veinsBroken?: number;
   gemsBroken?: number;
   cold?: number;
@@ -689,6 +700,17 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     spriteFlawless: 0,
     byteBounces: 0,
     debugMenuFound: false,
+    escalatorsFlipped: false,
+    flipCool: 0,
+    cartCool: 0,
+    ridingCart: false,
+    cart: null,
+    plazaFlips: 0,
+    cartKnocks: 0,
+    cartDrops: 0,
+    bustSplashes: 0,
+    bustSkyhigh: 0,
+    hiddenStoreFound: false,
     veinsBroken: 0,
     gemsBroken: 0,
     cold: 0,
@@ -984,6 +1006,17 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.spriteFlawless = d.spriteFlawless ?? 0;
   w.byteBounces = d.byteBounces ?? 0;
   w.debugMenuFound = d.debugMenuFound ?? false;
+  w.escalatorsFlipped = d.escalatorsFlipped ?? false;
+  w.flipCool = d.flipCool ?? 0;
+  w.cartCool = d.cartCool ?? 0;
+  w.ridingCart = d.ridingCart ?? false;
+  w.cart = d.cart && d.cart.length >= 3 ? [d.cart[0], d.cart[1], d.cart[2]] : null;
+  w.plazaFlips = d.plazaFlips ?? 0;
+  w.cartKnocks = d.cartKnocks ?? 0;
+  w.cartDrops = d.cartDrops ?? 0;
+  w.bustSplashes = d.bustSplashes ?? 0;
+  w.bustSkyhigh = d.bustSkyhigh ?? 0;
+  w.hiddenStoreFound = d.hiddenStoreFound ?? false;
   w.veinsBroken = d.veinsBroken ?? 0;
   w.gemsBroken = d.gemsBroken ?? 0;
   w.cold = d.cold ?? 0;

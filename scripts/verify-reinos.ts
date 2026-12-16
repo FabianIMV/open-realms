@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.36 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.37 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 27, '27 reinos');
+check(REALM_COUNT === 28, '28 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -2595,6 +2595,130 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-28 Dusk Plaza (3.37): X flips every escalator and moving walkway in the
+// realm at once (the direction is never saved), Y drops your shopping cart
+// (Y again calls it back). Escalators carry you up or down, a cart that
+// rolls fast onto a cart plate raises its shutter, and the Marble Bust can't
+// be stomped: flip the decks at the right moment so they carry it into the
+// fountain.
+{
+  const PLAZA = 27;
+  const s = createRealmSession(PLAZA, jsEngine);
+  const w = s.world;
+  check(w.realm === 'plaza' && w.name === 'DUSK PLAZA' && w.code === 'R-28', 'R-28: Dusk Plaza');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  const esc = count(T.ESC_UR) + count(T.ESC_UL) + count(T.ESC_DR) + count(T.ESC_DL);
+  check(count(T.PLAZA_FLOOR) > 300 && esc >= 60 && count(T.WALK_R) + count(T.WALK_L) >= 40, `R-28: marble floors, escalators and walkways (${count(T.PLAZA_FLOOR)}, ${esc})`);
+  check(count(T.SHUTTER) >= 12 && count(T.CART_PLATE) >= 10 && !w.escalatorsFlipped && w.cart === null, 'R-28: shutters, cart plates, escalators their own way and no cart out');
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'marble_bust' && w.guardian.name === 'THE MARBLE BUST', 'R-28: guardian the Marble Bust');
+  for (const k of ['runaway_cart', 'floor_sweeper', 'mannequin', 'court_gull'] as const) {
+    check(w.enemies.filter((e) => e.kind === k).length >= 4, `R-28: ${k}`);
+  }
+  check(w.music === 'plaza' && BGM.has('plaza'), `R-28: Plaza at Dusk plays (${w.music})`);
+  check(['potted_palm', 'plinth_bust', 'neon_sign', 'mall_bench', 'dry_fountain'].every((k) => w.decor.some((d) => d.kind === k)), 'R-28: palms, busts, neon signs, benches and dry fountains');
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  /** Sets the escalators at once, with no cooldown (debug 23) */
+  const setEsc = (flipped: boolean) => Engine.pe_debug(s.handle, 23, flipped ? 1 : 0);
+  const pcx = () => (w.player.x + w.player.w / 2) / REALM_TILE;
+  const foot = () => (w.player.y + w.player.h) / REALM_TILE;
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  const faceRight = () => {
+    stepRealmSession(s, input({ right: true }), 700, 360);
+    idle(12);
+  };
+  // An up escalator carries you to the mezzanine
+  check(tileAt(66, 72) === T.ESC_UR, 'R-28: escalator A starts in the Atrium');
+  put(66, 72);
+  idle(3);
+  let top = false;
+  for (let f = 0; f < 400 && !top; f++) {
+    idle(1);
+    top = foot() <= 65.05;
+  }
+  check(top && pcx() > 72, `R-28: the escalator carries you up to the mezzanine (foot ${foot().toFixed(2)}, col ${pcx().toFixed(1)})`);
+  // X flips every escalator and walkway, with a short cooldown
+  idle(40);
+  let evs = press({ fire: true });
+  check(sfx(evs, 'esc_flip') && w.escalatorsFlipped && w.plazaFlips === 1 && w.flipCool > 0, 'R-28: X flips the escalators');
+  evs = press({ fire: true });
+  check(w.escalatorsFlipped && w.plazaFlips === 1, 'R-28: ...not again until the cooldown is over');
+  check(setEsc(false) === 1, 'R-28: debug 23 sets the escalators');
+  idle(1);
+  check(!w.escalatorsFlipped, 'R-28: ...back to their own way');
+  // Flipped, the same escalator runs down: walking and jumping up it gets
+  // you nowhere, and it carries you down to the floor
+  setEsc(true);
+  put(71, 67);
+  idle(3);
+  const start = foot();
+  let climbed = false;
+  for (let f = 0; f < 200; f++) {
+    stepRealmSession(s, input({ right: true, jump: f % 10 < 5 }), 700, 360);
+    climbed = climbed || foot() < start - 0.5;
+  }
+  idle(200);
+  check(!climbed && foot() > 73.95, `R-28: a down escalator can't be climbed and carries you down (foot ${foot().toFixed(2)})`);
+  setEsc(false);
+  // Y drops your cart in front of you; Y again calls it back
+  put(20, 74);
+  faceRight();
+  evs = press({ spin: true });
+  check(sfx(evs, 'cart_drop') && w.cart !== null && w.cart[0] > w.player.x && w.cartDrops === 1, 'R-28: Y drops a shopping cart in front of you');
+  for (let f = 0; f < 40; f++) stepRealmSession(s, input({ left: true }), 700, 360);
+  idle(30);
+  faceRight();
+  press({ spin: true });
+  check(w.cart !== null && Math.abs(w.cart[0] - (w.player.x + w.player.w + 4)) < 3 && w.cartDrops === 1, 'R-28: ...Y again calls it back in front of you');
+  // The tutorial walkway runs away from the kiosk's cart plate: flip it and
+  // send the cart down it onto the plate, which raises the kiosk's shutter
+  check(tileAt(46, 74) === T.CART_PLATE && tileAt(49, 72) === T.SHUTTER, 'R-28: the kiosk is shut, its cart plate up');
+  setEsc(true);
+  put(37, 74);
+  faceRight();
+  put(37, 74);
+  idle(2);
+  evs = press({ spin: true });
+  for (let f = 0; f < 240 && tileAt(46, 74) !== T.CART_PLATE_DOWN; f++) evs.push(...idle(1));
+  idle(30);
+  check(tileAt(46, 74) === T.CART_PLATE_DOWN && tileAt(49, 72) === T.AIR, 'R-28: the flipped walkway carries the cart onto the plate and the shutter goes up');
+  setEsc(false);
+  // The Marble Bust: a stomp does nothing; flipped into the fountain three times it falls
+  Engine.pe_debug(s.handle, 3, 0);
+  put(340, 74);
+  idle(10);
+  check(w.guardian!.active && w.guardian!.state === 0, 'R-28: the Marble Bust rolls on its deck');
+  const HOLE = 324 * REALM_TILE;
+  const knockIn = (): boolean => {
+    const hp = w.guardian!.hp;
+    for (let f = 0; f < 4000; f++) {
+      const g = w.guardian!;
+      if (g.hp < hp || g.defeated) return true;
+      const near = HOLE - (g.x + g.w) <= 5 * REALM_TILE - 20;
+      if (w.flipCool === 0 && g.state === 0 && !w.escalatorsFlipped && (g.vx ?? 0) > 0 && near && g.x + g.w / 2 < HOLE) press({ fire: true });
+      else if (w.flipCool === 0 && g.state === 0 && w.escalatorsFlipped && g.polarity === 1) press({ fire: true });
+      else idle(1);
+    }
+    return false;
+  };
+  const hp0 = w.guardian!.hp;
+  check(knockIn() && w.guardian!.hp === hp0 - 1 && w.bustSplashes === 1, `R-28: flipped at the right moment, the decks carry it into the fountain (${w.guardian!.hp}/${hp0})`);
+  for (let round = 0; round < 6 && !w.guardian!.defeated; round++) knockIn();
+  check(w.guardian!.defeated && w.bustSplashes >= 3 && w.portal.open, `R-28: three splashes beat the Marble Bust (${w.bustSplashes})`);
+  destroyRealmSession(s);
+}
+
 // Pesca en todos los reinos
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
@@ -3599,4 +3723,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.36: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.37: TODAS LAS PRUEBAS PASARON 🦀🌍');

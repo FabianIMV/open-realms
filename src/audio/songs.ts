@@ -1232,6 +1232,44 @@ function cartridgeSong(): Song {
   };
 }
 
+/**
+ * R-28 Dusk Plaza: "Plaza at Dusk", F major at 84 bpm. Slow lo-fi elevator
+ * music for an empty mall at sunset: lazy seventh chords that drift down a
+ * step at a time, a soft, sliding lead with a long echo like a pager chime
+ * in a big atrium, a lazy walking bass and brushed drums that never hurry.
+ */
+function plazaSong(): Song {
+  const W = 16;
+  const ch = ['Fmaj7', 'Em7', 'Dm7', 'Cmaj7', 'A#maj7', 'Am7', 'Gm7', 'C7', 'Fmaj7', 'Em7', 'Dm7', 'Cmaj7', 'A#maj7', 'Am7', 'Gm7', 'C7'];
+  const lead = barsOf(
+    W,
+    'A5 . . . . . G5 . E5 . . . . . . .',
+    'G5 . . . . . E5 . D5 . . . . . . .',
+    'F5 . . . A5 . . . C6 . . . . . A5 .',
+    'G5 . . . . . . . . . . . - . . .',
+    'D5 . . . F5 . . . A5 . . . . . C6 .',
+    'C6 . . . . . A5 . G5 . . . . . . .',
+    'A#5 . . . A5 . . . G5 . . . F5 . . .',
+    'E5 . . . . . . . . . . . - . . .',
+    'C6 . . . . . A5 . . . C6 . E6 . . .',
+    'D6 . . . . . B5 . G5 . . . . . . .',
+    'C6 . . . A5 . . . F5 . . . . . A5 .',
+    'G5 . . . E5 . . . . . . . - . . .',
+    'F5 . . . . . D5 . A#5 . . . . . A5 .',
+    'G5 . . . . . E5 . C6 . . . . . . .',
+    'A#5 . A5 . G5 . . . D5 . . . E5 . . .',
+    'F5 . . . . . . . . . . . - . . .'
+  );
+  return {
+    bpm: 84,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_SOFT, gain: 0.13, vibrato: 0.4, vibratoRate: 3.2, slide: 0.35, echo: 0.5 }, steps: lead },
+    harmony: { inst: { ...PAD, gain: 0.05 }, steps: arp(ch, '0 . . . 1 . . . 2 . . . 3 . . .', 4, W) },
+    bass: { inst: { ...BASS_LONG, gain: 0.24 }, steps: bassLine(ch, 'R . . . . . . . 5 . . . 3 . . .', 2, W) },
+    drums: { steps: drumLoop('K . . . H . . . S . . H . . H .', 16, 'K . . K H . . . S . S . S S . .'), gain: 0.035 },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // ESTRELLA PRISMA — "Carrera Prisma" (la menor, 168 bpm: diez segundos a toda
 // velocidad; el arpegio sube como un arcoíris y el bajo salta de octava)
@@ -1291,6 +1329,7 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   reverie: reverieSong,
   halls: hallsSong,
   cartridge: cartridgeSong,
+  plaza: plazaSong,
   power: powerSong,
   boss: bossSong,
 };

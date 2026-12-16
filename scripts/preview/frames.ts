@@ -103,6 +103,8 @@ const plan: Array<{
   lights?: number;
   /** 3.36 (R-27): what to put on the clipboard (pe_debug 22: 1 brick, 2 bounce, 3 heavy), after placing the player */
   clip?: number;
+  /** 3.37 (R-28): the escalators and walkways (pe_debug 23: 0 their own way, 1 flipped), after placing the player */
+  esc?: number;
   /** 3.32: furniture to place (pe_debug 19: [slot, id]; slot 7 wallpaper, 8 floor), then walk into `house` and stand at spot `at` (cells from the left wall) */
   home?: { house: number; place: Array<[number, number]>; at: number; night?: boolean };
   /** 3.18: entrada para cada fotograma de `until` */
@@ -359,6 +361,13 @@ const plan: Array<{
   { realm: 26, name: 'frame_cartridge_debug', frames: 40, pos: [47, 67] },
   { realm: 26, name: 'frame_cartridge_cave', frames: 40, pos: [262, 74], clip: 3 },
   { realm: 26, name: 'frame_cartridge_boss', frames: 100, boss: true, pos: [316, 74] },
+  { realm: 27, name: 'frame_plaza_village', frames: 60, input: { right: true } },
+  { realm: 27, name: 'frame_plaza_atrium', frames: 50, pos: [66, 72] },
+  { realm: 27, name: 'frame_plaza_flipped', frames: 30, pos: [92, 64], esc: 1 },
+  { realm: 27, name: 'frame_plaza_cart', frames: 1, pos: [37, 74], esc: 1, actions: [[{ right: true }, 1], [{}, 10], [{ spin: true }, 1], [{}, 60]] },
+  { realm: 27, name: 'frame_plaza_roof', frames: 40, pos: [160, 41] },
+  { realm: 27, name: 'frame_plaza_corridors', frames: 40, pos: [262, 74] },
+  { realm: 27, name: 'frame_plaza_boss', frames: 100, boss: true, pos: [340, 74] },
   { realm: 22, name: 'frame_manor_spook', frames: 30, boss: true, pos: [245, 72], form: 1, chaseDuke: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 19, name: 'frame_seasons_slip', frames: 12, boss: true, season: 3, pos: [270, 70], until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 17, name: 'frame_railway_village', frames: 60, input: { right: true } },
@@ -469,6 +478,7 @@ for (const p of plan) {
   }
   if (p.lights != null) Engine.pe_debug(s.handle, 21, p.lights);
   if (p.clip != null) Engine.pe_debug(s.handle, 22, p.clip);
+  if (p.esc != null) Engine.pe_debug(s.handle, 23, p.esc);
   if (p.possess) {
     if (p.pos) Engine.pe_debug(s.handle, 5, (p.pos[0] << 16) | p.pos[1]);
     Engine.pe_debug(s.handle, 17, 2);

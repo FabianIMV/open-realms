@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -53,6 +53,7 @@ export type BgmTrackId =
   | 'reverie'
   | 'halls'
   | 'cartridge'
+  | 'plaza'
   | 'power'
   | 'boss';
 
@@ -89,6 +90,7 @@ export const ALL_BGM: BgmTrackId[] = [
   'reverie',
   'halls',
   'cartridge',
+  'plaza',
   'power',
   'boss',
 ];
@@ -290,6 +292,17 @@ export const ALL_SFX = [
   'sprite_blink',
   'glitch_shot',
   'slime_split',
+  'esc_flip',
+  'cart_drop',
+  'cart_roll',
+  'cart_rattle',
+  'cart_plate',
+  'shutter_open',
+  'cart_knock',
+  'gull_steal',
+  'bust_roll',
+  'bust_tumble',
+  'bust_splash',
   'grow',
   'gargoyle',
   'gate_close',
@@ -629,8 +642,27 @@ export const T = {
   GLITCH_GATE: 146,
   /** The Checksum Altar (R-27): paste a shard of the Fragmented Sprite here */
   ALTAR: 147,
+  /** Checkered marble floor (R-28) */
+  PLAZA_FLOOR: 148,
+  /** Pastel mall wall (R-28) */
+  PLAZA_WALL: 149,
+  /** Escalator steps (R-28): diagonal conveyors named by the way they run
+   * before a flip (up-right, up-left, down-right, down-left); X reverses
+   * them all */
+  ESC_UR: 150,
+  ESC_UL: 151,
+  ESC_DR: 152,
+  ESC_DL: 153,
+  /** Moving walkways (R-28): they carry you sideways; X reverses them */
+  WALK_R: 154,
+  WALK_L: 155,
+  /** A rolled-down shop shutter (R-28): a cart on its plate raises it */
+  SHUTTER: 156,
+  /** Cart plate (R-28): only your rolling shopping cart presses it */
+  CART_PLATE: 157,
+  CART_PLATE_DOWN: 158,
 } as const;
-export const TILE_COUNT = 148;
+export const TILE_COUNT = 159;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -803,9 +835,13 @@ export type EnemyKind =
   | 'lag_ghost'
   | 'checker_slime'
   | 'scanline_bat'
+  | 'runaway_cart'
+  | 'floor_sweeper'
+  | 'mannequin'
+  | 'court_gull'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust';
 
 export type PickupKind =
   | 'orb'
@@ -908,7 +944,12 @@ export type DecorKind =
   | 'tile_fragment'
   | 'debug_terminal'
   | 'color_bars'
-  | 'big_cursor';
+  | 'big_cursor'
+  | 'potted_palm'
+  | 'plinth_bust'
+  | 'neon_sign'
+  | 'mall_bench'
+  | 'dry_fountain';
 
 export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel';
 
@@ -1590,6 +1631,24 @@ export interface RealmView {
   spriteFlawless: number;
   byteBounces: number;
   debugMenuFound: boolean;
+  /** R-28: whether the escalators and walkways run reversed (X flips them;
+   * realm state, never saved), the cooldowns of the flip (X) and the cart
+   * (Y), whether you ride your cart and the cart itself ([x, y, vx] in
+   * pixels, null when it isn't out) */
+  escalatorsFlipped: boolean;
+  flipCool: number;
+  cartCool: number;
+  ridingCart: boolean;
+  cart: [number, number, number] | null;
+  /** R-28: flips, critters bowled over by the cart, carts dropped, splashes
+   * of the Marble Bust, wins over it without touching the court floor and
+   * whether the hidden store was found */
+  plazaFlips: number;
+  cartKnocks: number;
+  cartDrops: number;
+  bustSplashes: number;
+  bustSkyhigh: number;
+  hiddenStoreFound: boolean;
   /** 3.11: vetas y vetas de gemas rotas en este reino */
   veinsBroken: number;
   gemsBroken: number;
@@ -1894,6 +1953,16 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'COPY',
     accent: '#e879f9',
   },
+  {
+    id: 'plaza',
+    code: 'R-28',
+    name: 'DUSK PLAZA',
+    tagline: 'An empty mall at sunset: flip every escalator and walkway at once and push your shopping cart onto the plates that raise the shutters',
+    guardianName: 'THE MARBLE BUST',
+    toolX: 'FLIP',
+    toolY: 'CART',
+    accent: '#f472b6',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -1991,6 +2060,9 @@ export interface PlayerStats {
   /** 3.36: blocks pasted and critters crushed by heavy bytes in R-27 */
   pastes: number;
   byteCrushes: number;
+  /** 3.37: escalator flips and critters bowled over by your cart in R-28 */
+  escFlips: number;
+  cartKnocks: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

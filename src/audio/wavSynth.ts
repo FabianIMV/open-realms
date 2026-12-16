@@ -2127,6 +2127,109 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.2
       );
+    case 'esc_flip':
+      // R-28: every escalator in the mall reverses: a soft two-tone mall chime
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: midiFreq(81), gain: 0.14, decay: true },
+          { wave: 'triangle', startSec: 0.14, durSec: 0.42, freqStart: midiFreq(77), gain: 0.13, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 700, freqEnd: 300, gain: 0.03, decay: true },
+        ],
+        0.6
+      );
+    case 'cart_drop':
+      // R-28: your shopping cart lands: a wire-basket clatter on four wheels
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.1, freqStart: 5200, freqEnd: 2600, gain: 0.06, decay: true },
+          { wave: 'pulse12', startSec: 0, durSec: 0.05, freqStart: midiFreq(86), gain: 0.03, decay: true },
+          { wave: 'triangle', startSec: 0.02, durSec: 0.08, freqStart: midiFreq(45), freqEnd: midiFreq(40), gain: 0.16, decay: true },
+        ],
+        0.14
+      );
+    case 'cart_roll':
+      // R-28: a rolling cart: a soft, quick rumble of little wheels
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.16, freqStart: 500, freqEnd: 420, gain: 0.04, decay: true },
+          ...[0, 1, 2].map((i) => ({ wave: 'triangle' as WaveKind, startSec: i * 0.05, durSec: 0.03, freqStart: midiFreq(40), gain: 0.06, decay: true })),
+        ],
+        0.18
+      );
+    case 'cart_rattle':
+      // R-28: a runaway cart rattles: tinny wire clinks
+      return renderToneEvents(
+        [
+          ...[0, 1, 2].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.045, durSec: 0.03, freqStart: midiFreq([88, 84, 91][i]), gain: 0.035, decay: true })),
+          { wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 6000, freqEnd: 3500, gain: 0.025, decay: true },
+        ],
+        0.16
+      );
+    case 'cart_plate':
+      // R-28: the cart presses a plate: a heavy clunk and a relay click
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.16, freqStart: midiFreq(38), freqEnd: midiFreq(31), gain: 0.24, decay: true },
+          { wave: 'pulse25', startSec: 0.1, durSec: 0.03, freqStart: midiFreq(79), gain: 0.05, decay: true },
+        ],
+        0.2
+      );
+    case 'shutter_open':
+      // R-28: a shop shutter rolls up: a long metallic rattle that rises
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.7, freqStart: 900, freqEnd: 2400, gain: 0.05, decay: false },
+          ...[0, 1, 2, 3, 4, 5].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.11, durSec: 0.04, freqStart: midiFreq(55 + i * 2), gain: 0.03, decay: true })),
+          { wave: 'triangle', startSec: 0.7, durSec: 0.16, freqStart: midiFreq(43), gain: 0.16, decay: true },
+        ],
+        0.9
+      );
+    case 'cart_knock':
+      // R-28: a rolling cart bowls a critter over: a bonk and a scatter of clinks
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.1, freqStart: midiFreq(55), freqEnd: midiFreq(40), gain: 0.2, decay: true },
+          ...[0, 1, 2].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: 0.05 + i * 0.04, durSec: 0.03, freqStart: midiFreq([93, 89, 96][i]), gain: 0.035, decay: true })),
+        ],
+        0.22
+      );
+    case 'gull_steal':
+      // R-28: a food court gull snatches some orbs: a squawk
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.09, freqStart: midiFreq(84), freqEnd: midiFreq(90), gain: 0.06, decay: true },
+          { wave: 'pulse25', startSec: 0.1, durSec: 0.12, freqStart: midiFreq(88), freqEnd: midiFreq(78), gain: 0.06, decay: true },
+        ],
+        0.24
+      );
+    case 'bust_roll':
+      // R-28: the Marble Bust starts to roll: a low stone grind
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.36, freqStart: 260, freqEnd: 180, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.32, freqStart: midiFreq(31), freqEnd: midiFreq(29), gain: 0.18, decay: true },
+        ],
+        0.38
+      );
+    case 'bust_tumble':
+      // R-28: the bust tips off the deck: a falling stone whoosh
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.34, freqStart: midiFreq(60), freqEnd: midiFreq(36), gain: 0.14, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.3, freqStart: 1800, freqEnd: 500, gain: 0.04, decay: true },
+        ],
+        0.36
+      );
+    case 'bust_splash':
+      // R-28: the bust lands in the fountain: a big splash and a coin-bright chime
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.5, freqStart: 3200, freqEnd: 600, gain: 0.09, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.2, freqStart: midiFreq(36), freqEnd: midiFreq(28), gain: 0.24, decay: true },
+          { wave: 'triangle', startSec: 0.18, durSec: 0.3, freqStart: midiFreq(84), gain: 0.07, decay: true },
+        ],
+        0.56
+      );
     case 'bamboo_water':
       // R-22: the watering can: a gurgle of water and a little splash
       return renderToneEvents(

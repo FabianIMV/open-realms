@@ -211,6 +211,15 @@ class Batch {
 // ---------------------------------------------------------------------------
 // Tiles
 // ---------------------------------------------------------------------------
+/** R-28: whether an escalator step runs up right now (the same rule as the
+ * engine: it carries you the way it rises) */
+function escalatorRunsUp(t: number, flipped: boolean): boolean {
+  const rise = t === T.ESC_UR || t === T.ESC_DR ? 1 : -1;
+  let carry = t === T.ESC_UR || t === T.ESC_DL ? 1 : -1;
+  if (flipped) carry = -carry;
+  return carry * rise > 0;
+}
+
 function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: number): string | null {
   const v = (c * 7 + r * 13) % 3;
   const above = r > 0 ? w.tiles[(r - 1) * w.cols + c] : T.AIR;
@@ -228,6 +237,7 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
     case T.STONE:
       if (w.realm === 'halls') return `t_concrete_${(c >> 1) % 2}`;
       if (w.realm === 'cartridge') return `t_pcb_${v % 2}`;
+      if (w.realm === 'plaza') return `t_concrete_${(c >> 1) % 2}`;
       return w.realm === 'volcano' ? `t_basalt_${v % 2}` : `t_stone_${v % 2}`;
     case T.BEDROCK:
       return 't_bedrock';
@@ -575,6 +585,32 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       return `t_glitch_gate_${(Math.floor(frame / 6) + r) % 2}`;
     case T.ALTAR:
       return 't_altar';
+    case T.PLAZA_FLOOR:
+      // R-28: checkered marble, with a teal edge where you walk
+      return !isSolidTile(above) ? `t_plaza_floor_top_${v % 2}` : `t_plaza_floor_${v % 2}`;
+    case T.PLAZA_WALL:
+      return `t_plaza_wall_${(c + r) % 2}`;
+    case T.ESC_UR:
+    case T.ESC_UL:
+    case T.ESC_DR:
+    case T.ESC_DL: {
+      // R-28: the arrow shows the way the step runs now (X flips them all)
+      const rise = t === T.ESC_UR || t === T.ESC_DR ? 'r' : 'l';
+      const up = escalatorRunsUp(t, w.escalatorsFlipped);
+      return `t_esc_${rise}_${up ? 'up' : 'dn'}_${Math.floor(frame / 10) % 2}`;
+    }
+    case T.WALK_R:
+    case T.WALK_L: {
+      const right = (t === T.WALK_R) !== w.escalatorsFlipped;
+      const f = Math.floor(frame / 6) % 4;
+      return `t_walk_${right ? 'r' : 'l'}_${f}`;
+    }
+    case T.SHUTTER:
+      return 't_shutter';
+    case T.CART_PLATE:
+      return 't_cart_plate';
+    case T.CART_PLATE_DOWN:
+      return 't_cart_plate_down';
     case T.SOAP:
       return `t_soap_${v % 2}`;
     case T.VENT:
@@ -1034,6 +1070,75 @@ function drawCartridgeSky(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   fill.setAlphaf(1);
 }
 
+/**
+ * R-28: the sky over the plaza is a sunset that never ends: violet at the
+ * top fading through pink to orange, a huge striped sun sinking behind a
+ * glowing perspective grid that runs to the horizon, and a few slow pastel
+ * clouds. Under the floor there is only grey concrete.
+ */
+function drawPlazaSky(c: SkCanvas, w: RealmView, viewW: number, viewH: number): void {
+  const t = w.frame;
+  const camRow = (w.cameraY + viewH * 0.5) / TS;
+  if (camRow > 80) {
+    skyBands(c, viewW, viewH, ['#3f3a4f', '#37334a', '#302c42']);
+    return;
+  }
+  skyBands(c, viewW, viewH, ['#2e1065', '#4c1d95', '#7e22ce', '#be185d', '#db2777', '#f472b6', '#fb923c']);
+  const parY = Math.max(-160, Math.min(80, -(w.cameraY - 56 * TS) * 0.15));
+  const horizon = viewH * 0.68 + parY;
+  // The sun: a big disc cut by dark stripes that thicken toward the bottom
+  const sx = viewW * 0.62 - ((w.cameraX * 0.02) % 60);
+  const sy = horizon - 30;
+  fill.setAntiAlias(true);
+  fill.setColor(col('#fde047'));
+  fill.setAlphaf(0.25);
+  c.drawCircle(sx, sy, 92, fill);
+  fill.setAlphaf(1);
+  fill.setColor(col('#fbbf24'));
+  c.drawCircle(sx, sy, 70, fill);
+  fill.setColor(col('#fb7185'));
+  fill.setAlphaf(0.5);
+  c.drawCircle(sx, sy + 26, 44, fill);
+  fill.setAlphaf(1);
+  // Stripes across its lower half, each a chord of the disc
+  for (let k = 0; k < 6; k++) {
+    const dy = 6 + k * 11;
+    const half = Math.sqrt(Math.max(0, 70 * 70 - dy * dy));
+    rect(c, sx - half, sy + dy, half * 2, 2 + k, '#db2777');
+  }
+  // Pastel clouds drifting slowly
+  for (let i = 0; i < 5; i++) {
+    const cx = ((((i * 211 - w.cameraX * 0.05 + t * 0.05) % (viewW + 200)) + viewW + 200) % (viewW + 200)) - 100;
+    const cy = 40 + ((i * 53) % 90) + parY * 0.5;
+    fill.setColor(col(i % 2 ? '#fbcfe8' : '#c4b5fd'));
+    fill.setAlphaf(0.35);
+    c.drawRect(Skia.XYWHRect(cx, cy, 90 + (i % 3) * 30, 6), fill);
+    c.drawRect(Skia.XYWHRect(cx + 16, cy - 5, 50, 5), fill);
+  }
+  fill.setAlphaf(1);
+  // The grid floor to the horizon
+  if (horizon < viewH) {
+    rect(c, 0, horizon, viewW, viewH - horizon, '#1e1b4b');
+    fill.setColor(col('#2dd4bf'));
+    fill.setAlphaf(0.7);
+    const depth = viewH - horizon;
+    for (let k = 0; k < 9; k++) {
+      const f = ((k + (t * 0.02) % 1) / 9) ** 2;
+      const y = horizon + f * depth;
+      c.drawRect(Skia.XYWHRect(0, y, viewW, 1), fill);
+    }
+    const vx = viewW * 0.5;
+    const off = (w.cameraX * 0.3) % 40;
+    for (let k = -20; k <= 20; k++) {
+      const bx = vx + k * 40 - off;
+      const tx = vx + (k * 40 - off) * 0.08;
+      c.drawLine(tx, horizon, bx + (bx - vx) * 1.5, viewH, fill);
+    }
+    fill.setAlphaf(1);
+    rect(c, 0, horizon - 1, viewW, 2, '#f9a8d4');
+  }
+}
+
 function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, viewH: number): void {
   const camRow = (w.cameraY + viewH * 0.5) / TS;
   const surfaceGuess = w.realm === 'roots' ? 40 : w.realm === 'magnet' ? w.waterRow : 999;
@@ -1341,6 +1446,10 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
   }
   if (w.realm === 'cartridge') {
     drawCartridgeSky(c, w, viewW, viewH);
+    return;
+  }
+  if (w.realm === 'plaza') {
+    drawPlazaSky(c, w, viewW, viewH);
     return;
   }
   if (w.realm === 'halls') {
@@ -2176,6 +2285,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fConcrete = a.frames.get('bg_concrete');
   const fCartGrid = a.frames.get('bg_cartgrid');
   const fCartVault = a.frames.get('bg_cartvault');
+  const fMall = a.frames.get('bg_mall');
+  const fMallDim = a.frames.get('bg_mall_dim');
   // Pared de fondo de huecos cerrados, tapones abiertos y pozos (3.11.1)
   const wallMask = backdropMask(w);
   const fWall =
@@ -2233,6 +2344,16 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           const floor = r + 1 < w.rows && isSolidTile(w.tiles[(r + 1) * w.cols + cc]);
           batch.add(floor ? fHallSkirt : fHallPaper, cc * TS, r * TS);
         }
+        continue;
+      }
+      if (w.realm === 'plaza') {
+        // R-28: pastel mall walls under the roof and in the Fountain Court
+        // (but not under the skylights, where you see the sunset), dim ones
+        // in the Closed Wing and the Service Corridors, concrete below
+        const skylight = r < 74 && ((cc >= 124 && cc <= 129) || (cc >= 172 && cc <= 177) || (cc >= 206 && cc <= 211));
+        if (r > 74) batch.add(fStone, cc * TS, r * TS);
+        else if ((cc >= 202 && cc <= 227 && r >= 66) || (cc >= 244 && cc <= 297 && r >= 43)) batch.add(fMallDim, cc * TS, r * TS);
+        else if (wallMask[r * w.cols + cc] || (cc >= 298 && cc <= 357 && r >= 51) || (!skylight && cc >= 60 && cc <= 231 && r >= 42)) batch.add(fMall, cc * TS, r * TS);
         continue;
       }
       if (w.realm === 'cartridge') {
@@ -2426,6 +2547,19 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       c.drawCircle(ax, ay - 4, 30, fill);
       fill.setAlphaf(1);
       ring(c, ax, ay - 4, 14 + (t % 20) * 0.8, '#a5f3fc', 1.5);
+    }
+  }
+  // R-28: the neon signs glow and flicker now and then
+  if (w.realm === 'plaza') {
+    batch.flush(c);
+    for (const d of w.decor) {
+      if (d.kind !== 'neon_sign' || !inView(d.x, d.y - 20, 80)) continue;
+      const on = noise1(Math.floor(t / 5) + d.x) > 0.06;
+      if (!on) continue;
+      fill.setColor(col(Math.floor(d.x / TS) % 2 ? '#f472b6' : '#2dd4bf'));
+      fill.setAlphaf(0.16 + Math.sin(t * 0.08 + d.x) * 0.04);
+      c.drawCircle(d.x, d.y - 14, 34, fill);
+      fill.setAlphaf(1);
     }
   }
   // R-26: the exit signs that tell the truth glow in the dark; the ones
@@ -2778,7 +2912,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         break;
       case 'quest_item':
         batch.center(
-          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : 'o_quest_gear',
+          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : 'o_quest_gear',
           pk.x,
           pk.y + bob
         );
@@ -3142,6 +3276,21 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         // Flaps while its line is lit; only a dim picture while it's off
         fr = e.state === 1 ? flap(5) : 2;
         break;
+      case 'runaway_cart':
+        // Wheels turning, or tipped over on its side
+        fr = e.state === 1 ? 2 : flap(4);
+        break;
+      case 'floor_sweeper':
+        fr = flap(3);
+        break;
+      case 'mannequin':
+        // Frozen in its pose while you look at it, shuffling otherwise
+        fr = e.state === 1 ? 0 : 1 + flap(9);
+        break;
+      case 'court_gull':
+        // Circling, swooping, or off home with your orbs in its beak
+        fr = e.state === 1 ? 2 : e.state === 2 ? 3 : flap(7);
+        break;
       case 'doorling':
         // Toddles, creaks open, charges with the door ajar
         fr = e.state === 1 ? 2 : e.state === 2 ? 3 : flap(10);
@@ -3214,6 +3363,9 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       e.kind === 'caution_hopper' ||
       e.kind === 'pixel_mite' ||
       e.kind === 'checker_slime' ||
+      e.kind === 'runaway_cart' ||
+      e.kind === 'floor_sweeper' ||
+      e.kind === 'mannequin' ||
       (e.kind === 'flicker_tube' && e.state === 1) ||
       (e.kind === 'glyph_hawk' && e.state >= 8) ||
       (e.kind === 'bumblebee' && e.state === 2)
@@ -3221,6 +3373,19 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       batch.foot(name, cx, e.y + e.h + 2);
     } else {
       batch.center(name, cx, e.y + e.h / 2);
+    }
+  }
+  // R-28: your shopping cart (its wheels turn while it rolls), with a pink
+  // ring while you ride it
+  if (w.realm === 'plaza' && w.cart) {
+    const [kx, ky, kvx] = w.cart;
+    if (inView(kx + 14, ky + 12, 40)) {
+      const f = Math.abs(kvx) > 0.3 ? Math.floor(t / 4) % 2 : 0;
+      batch.foot(`o_trolley${f}${kvx < -0.3 ? '_l' : ''}`, kx + 14, ky + 24 + 2);
+      if (w.ridingCart) {
+        batch.flush(c);
+        ring(c, kx + 14, ky + 12, 20 + Math.sin(t * 0.2) * 2, '#f472b6', 1.5);
+      }
     }
   }
   batch.flush(c);
@@ -3975,6 +4140,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     ? `b_old_flicker${g.hurtTimer > 0 ? 4 : g.state === 3 || g.state === 4 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(t / 7) % 9 === 0 ? 1 : 0}${w.flickerDir < 0 ? '_l' : ''}`
                                     : g.kind === 'fragmented_sprite'
                                     ? `b_fragmented_sprite${g.hurtTimer > 0 ? 3 : w.clipboard === 4 ? 2 : Math.floor(t / 9) % 3 === 0 ? 1 : 0}${(g.vx ?? 1) < 0 ? '_l' : ''}`
+                                    : g.kind === 'marble_bust'
+                                    ? `b_marble_bust${g.hurtTimer > 0 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(Math.abs(g.x) / 9) % 2}${(g.vx ?? 1) < 0 ? '_l' : ''}`
                                     : 'b_leviathan0';
       if (g.kind === 'magnet_leviathan') {
         c.save();
@@ -5367,6 +5534,24 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
     }
     return;
   }
+  if (w.realm === 'plaza') {
+    // R-28: a warm sunset haze, deeper in the dim halls, and specks of dust
+    // drifting slowly through the light of the skylights
+    if (prow > 76) return;
+    const dim = (pcol >= 202 && pcol <= 227 && prow >= 66) || (pcol >= 244 && pcol <= 297 && prow >= 66);
+    fill.setColor(col(dim ? '#1e1b4b' : '#f472b6'));
+    fill.setAlphaf(dim ? 0.22 : 0.07);
+    c.drawRect(Skia.XYWHRect(0, 0, viewW, viewH), fill);
+    fill.setColor(col('#fde68a'));
+    for (let i = 0; i < 26; i++) {
+      const x = ((((i * 97 + t * 0.15 - w.cameraX * 0.3) % viewW) + viewW) % viewW);
+      const y = ((((i * 53 + t * (0.1 + (i % 3) * 0.05)) % viewH) + viewH) % viewH);
+      fill.setAlphaf(0.18 + Math.sin(t * 0.05 + i) * 0.1);
+      c.drawRect(Skia.XYWHRect(x, y, 2, 2), fill);
+    }
+    fill.setAlphaf(1);
+    return;
+  }
   if (w.realm === 'cartridge') {
     // R-27: scanlines over everything, a brighter band that rolls down the
     // screen, and now and then a strip of the picture tears sideways
@@ -6087,6 +6272,30 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
       if (on) rect(c, tx + 28 + k * 9, 23, 7, 2, '#a5f3fc');
     }
     if (w.bytePasteCool > 0) arc(c, tx + 40, 26, 9, '#94a3b8', 2, (1 - w.bytePasteCool / 14) * 360);
+  } else if (w.realm === 'plaza') {
+    // An escalator sign with the way they run now (X flips them) and your
+    // shopping cart (Y), lit while it is out
+    const ex = tx + 14;
+    rect(c, ex - 9, 8, 18, 18, '#1e1b4b');
+    rect(c, ex - 9, 8, 18, 2, '#2dd4bf');
+    const up = !w.escalatorsFlipped;
+    // Stairs with an arrow
+    for (let k = 0; k < 3; k++) rect(c, ex - 6 + k * 4, 21 - k * 4, 4, 2 + k * 4, '#94a3b8');
+    const ay = up ? 13 : 21;
+    const dy = up ? -1 : 1;
+    for (let k = 0; k < 4; k++) rect(c, ex - 2 + k, ay + dy * k, 2, 2, '#facc15');
+    if (w.flipCool > 0) arc(c, ex, 17, 14, '#94a3b8', 2, (1 - w.flipCool / 36) * 360);
+    text(c, font, up ? 'UP' : 'DOWN', tx + 28, 18, up ? '#99f6e4' : '#f9a8d4', 0.32);
+    // The cart
+    const kx = tx + 30;
+    const out = !!w.cart;
+    const kc = out ? '#f472b6' : '#64748b';
+    rect(c, kx, 22, 10, 5, kc);
+    rect(c, kx - 2, 21, 3, 1, kc);
+    circle(c, kx + 2, 29, 1.5, kc);
+    circle(c, kx + 8, 29, 1.5, kc);
+    text(c, font, w.ridingCart ? 'RIDING' : out ? 'CART OUT' : 'CART', tx + 44, 28, out ? '#fbcfe8' : '#94a3b8', 0.3);
+    if (w.cartCool > 0) arc(c, kx + 5, 25, 9, '#94a3b8', 2, (1 - w.cartCool / 16) * 360);
   } else if (w.realm === 'halls') {
     // A light switch (X: up when the lights are on) and a stick of chalk (Y)
     const sx = tx + 14;
