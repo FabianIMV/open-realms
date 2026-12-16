@@ -1192,6 +1192,46 @@ function hallsSong(): Song {
   };
 }
 
+/**
+ * R-27 Corrupted Cartridge: "Bitrot Waltz", E minor in 3/4 at 144 bpm. A
+ * thin chiptune waltz played off a dusty cartridge: the lead wobbles out of
+ * tune and bends into its notes, it skips (a note stutters, a bar gets stuck
+ * on one pitch and drops out) and the drums glitch on every eighth bar,
+ * while the arpeggio and the bass keep the waltz going as if nothing
+ * happened.
+ */
+function cartridgeSong(): Song {
+  const W = 12;
+  const ch = ['Em', 'Em', 'C', 'D', 'Em', 'Am', 'B7', 'B7', 'Em', 'Em', 'C', 'D', 'G', 'Am', 'B7', 'Em'];
+  const lead = barsOf(
+    W,
+    'E5 . . . G5 . . . B5 . . .',
+    'B5 . A5 . G5 . . . F#5 . . .',
+    'E5 . . . G5 . . . C6 . . .',
+    'B5 . . . A5 . . . F#5 . . .',
+    'E5 . . . G5 . . . B5 . . .',
+    'C6 . B5 . A5 . . . E5 . . .',
+    'D#5 . . . F#5 . . . A5 . . .',
+    'B5 . B5 B5 B5 . - . . . . .',
+    'E5 . . . G5 . . . B5 . . .',
+    'B5 . B5 . B5 . B5 . - . . .',
+    'C6 . . . E6 . . . G5 . . .',
+    'F#5 . . . A5 . . . D6 . . .',
+    'B5 . . . D6 . . . G5 . . .',
+    'A5 . . . C6 . . . E5 . E5 .',
+    'D#5 . F#5 . A5 . . . B5 . . .',
+    'E5 . . . . . . . - . . .'
+  );
+  return {
+    bpm: 144,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_BRIGHT, gain: 0.14, vibrato: 0.45, vibratoRate: 2.3, slide: 0.5, echo: 0.25 }, steps: lead },
+    harmony: { inst: { ...ARP, duty: 0.25, gain: 0.065 }, steps: arp(ch, '. . . . 0 1 2 . 0 1 2 .', 4, W) },
+    bass: { inst: { ...BASS, duty: 0.25, gain: 0.16 }, steps: bassLine(ch, 'R . . . . . . . 5 . . .', 2, W) },
+    drums: { steps: drumLoop('K . . . H . . . H . . .', 16, 'K . K K S . . . S S . S'), gain: 0.04 },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // ESTRELLA PRISMA — "Carrera Prisma" (la menor, 168 bpm: diez segundos a toda
 // velocidad; el arpegio sube como un arcoíris y el bajo salta de octava)
@@ -1250,6 +1290,7 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   temple: templeSong,
   reverie: reverieSong,
   halls: hallsSong,
+  cartridge: cartridgeSong,
   power: powerSong,
   boss: bossSong,
 };

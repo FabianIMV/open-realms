@@ -227,6 +227,7 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       return `t_grass_${v % 2}`;
     case T.STONE:
       if (w.realm === 'halls') return `t_concrete_${(c >> 1) % 2}`;
+      if (w.realm === 'cartridge') return `t_pcb_${v % 2}`;
       return w.realm === 'volcano' ? `t_basalt_${v % 2}` : `t_stone_${v % 2}`;
     case T.BEDROCK:
       return 't_bedrock';
@@ -543,6 +544,37 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       return !isSolidTile(above) ? 't_cabinet_top' : 't_cabinet';
     case T.POOL_TILE:
       return !isSolidTile(above) ? 't_pooltile_top' : 't_pooltile';
+    case T.GLITCH_GROUND:
+      // R-27: slipped palette stripes, with a bright edge where you walk
+      return !isSolidTile(above) ? `t_glitch_top_${v % 2}` : `t_glitch_${v % 2}`;
+    case T.MISSING:
+      return 't_missing';
+    case T.DATA_BRICK:
+      return 't_data_brick';
+    case T.BOUNCE_BYTE:
+      return 't_bounce_byte';
+    case T.HEAVY_BYTE:
+      return 't_heavy_byte';
+    case T.PASTE_BRICK:
+    case T.PASTE_BOUNCE:
+    case T.PASTE_HEAVY: {
+      // Your pasted copies, with a marching outline
+      const kind = t === T.PASTE_BRICK ? 'brick' : t === T.PASTE_BOUNCE ? 'bounce' : 'heavy';
+      return `t_paste_${kind}_${Math.floor(frame / 8) % 2}`;
+    }
+    case T.STATIC: {
+      // Snow that never sits still
+      const f = (Math.floor(frame / 3) + c * 3 + r) % 4;
+      return above !== T.STATIC && !isSolidTile(above) ? `t_static_top_${f}` : `t_static_${f}`;
+    }
+    case T.BYTE_PLATE:
+      return 't_byte_plate';
+    case T.PLATE_DOWN:
+      return 't_plate_down';
+    case T.GLITCH_GATE:
+      return `t_glitch_gate_${(Math.floor(frame / 6) + r) % 2}`;
+    case T.ALTAR:
+      return 't_altar';
     case T.SOAP:
       return `t_soap_${v % 2}`;
     case T.VENT:
@@ -946,6 +978,62 @@ function layer(c: SkCanvas, a: RenderAssets, name: string, camX: number, paralla
   shaderPaint.setAlphaf(1);
 }
 
+/** A cheap, repeatable noise for the static (0..1) */
+function noise1(n: number): number {
+  const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/**
+ * R-27: the sky inside the cartridge is static: deep violet bands, a snow of
+ * grey pixels that changes every few frames, palette stripes that keep
+ * slipping out of line and big loose pixels drifting far away. Under the
+ * ground there is only the dark of the circuit board.
+ */
+function drawCartridgeSky(c: SkCanvas, w: RealmView, viewW: number, viewH: number): void {
+  const t = w.frame;
+  const camRow = (w.cameraY + viewH * 0.5) / TS;
+  if (camRow > 80) {
+    skyBands(c, viewW, viewH, ['#08140c', '#0a180e', '#0c1c10']);
+    return;
+  }
+  skyBands(c, viewW, viewH, ['#12061f', '#170829', '#1c0a33', '#220c3d', '#280e47']);
+  const parY = Math.max(-200, Math.min(60, -(w.cameraY - 60 * TS) * 0.2));
+  // Palette stripes, each split in segments that slip sideways now and then
+  const STRIPES = ['#e040fb', '#22d3ee', '#facc15', '#4ade80', '#3b82f6', '#f97316'];
+  for (let i = 0; i < STRIPES.length; i++) {
+    const y = 40 + i * 22 + parY;
+    if (y < -10 || y > viewH) continue;
+    const seg = 96;
+    const scroll = (w.cameraX * (0.05 + i * 0.015)) % seg;
+    fill.setColor(col(STRIPES[i]));
+    fill.setAlphaf(0.16);
+    for (let x = -seg - scroll; x < viewW + seg; x += seg) {
+      const k = Math.floor((x + w.cameraX * (0.05 + i * 0.015)) / seg);
+      const slip = noise1(k * 7 + i * 31 + Math.floor(t / 47)) > 0.82 ? (noise1(k + i) - 0.5) * 30 : 0;
+      c.drawRect(Skia.XYWHRect(x + slip, y + (slip ? 3 : 0), seg - 6, 7), fill);
+    }
+  }
+  // Big loose pixels drifting far away
+  for (let i = 0; i < 9; i++) {
+    const x = ((((i * 173 - w.cameraX * 0.08 + Math.sin(t * 0.01 + i) * 12) % (viewW + 60)) + viewW + 60) % (viewW + 60)) - 30;
+    const y = 30 + ((i * 97) % 180) + parY * 0.6 + Math.sin(t * 0.02 + i * 2) * 6;
+    fill.setColor(col(i % 3 === 0 ? '#e040fb' : i % 3 === 1 ? '#22d3ee' : '#c4b5fd'));
+    fill.setAlphaf(0.22);
+    c.drawRect(Skia.XYWHRect(x, y, 10 + (i % 3) * 4, 10 + (i % 3) * 4), fill);
+  }
+  // The static snow
+  const seed = Math.floor(t / 3);
+  fill.setColor(col('#d4d4dc'));
+  for (let i = 0; i < 140; i++) {
+    const x = noise1(i * 3.1 + seed * 17.7) * viewW;
+    const y = noise1(i * 5.3 + seed * 9.1) * viewH;
+    fill.setAlphaf(0.08 + noise1(i + seed) * 0.12);
+    c.drawRect(Skia.XYWHRect(x, y, 2, 2), fill);
+  }
+  fill.setAlphaf(1);
+}
+
 function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, viewH: number): void {
   const camRow = (w.cameraY + viewH * 0.5) / TS;
   const surfaceGuess = w.realm === 'roots' ? 40 : w.realm === 'magnet' ? w.waterRow : 999;
@@ -1249,6 +1337,10 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
       }
     }
     rect(c, 0, farY + 238, viewW, viewH, '#1e3a5f');
+    return;
+  }
+  if (w.realm === 'cartridge') {
+    drawCartridgeSky(c, w, viewW, viewH);
     return;
   }
   if (w.realm === 'halls') {
@@ -2082,6 +2174,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fHallSkirt = a.frames.get('bg_hallpaper_skirt');
   const fPoolWall = a.frames.get('bg_pooltile');
   const fConcrete = a.frames.get('bg_concrete');
+  const fCartGrid = a.frames.get('bg_cartgrid');
+  const fCartVault = a.frames.get('bg_cartvault');
   // Pared de fondo de huecos cerrados, tapones abiertos y pozos (3.11.1)
   const wallMask = backdropMask(w);
   const fWall =
@@ -2139,6 +2233,15 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           const floor = r + 1 < w.rows && isSolidTile(w.tiles[(r + 1) * w.cols + cc]);
           batch.add(floor ? fHallSkirt : fHallPaper, cc * TS, r * TS);
         }
+        continue;
+      }
+      if (w.realm === 'cartridge') {
+        // R-27: a dark grid inside the Dead Pixel Cave, the hidden debug
+        // menu and the alcoves; a magenta one in the Checksum Vault; the
+        // circuit board under the ground
+        if (cc >= 301 && cc <= 356 && r >= 44 && r < 74) batch.add(fCartVault, cc * TS, r * TS);
+        else if (r > 74) batch.add(fStone, cc * TS, r * TS);
+        else if (wallMask[r * w.cols + cc] || (cc >= 241 && cc <= 300 && r >= 44 && r < 74) || (cc >= 44 && cc <= 51 && r >= 62 && r <= 67)) batch.add(fCartGrid, cc * TS, r * TS);
         continue;
       }
       if (w.realm === 'reverie') {
@@ -2300,6 +2403,30 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     const name = 'd_' + d.kind;
     const skin = d.kind === 'house_a' || d.kind === 'house_b' ? `${name}@${w.realm}` : '';
     batch.foot(skin && a.frames.has(skin) ? skin : name, d.x, d.y + 2);
+  }
+  // R-27: the colour bars hum, the debug terminals blink their cursor, and
+  // the Checksum Altar glows while you carry a shard
+  if (w.realm === 'cartridge') {
+    batch.flush(c);
+    for (const d of w.decor) {
+      if (!inView(d.x, d.y - 20, 80)) continue;
+      if (d.kind === 'debug_terminal' && Math.floor(t / 20) % 2 === 0) rect(c, d.x - 2, d.y - 32, 4, 2, '#4ade80');
+      if (d.kind === 'color_bars') {
+        fill.setColor(col('#ffffff'));
+        fill.setAlphaf(0.08 + noise1(Math.floor(t / 4) + d.x) * 0.08);
+        c.drawRect(Skia.XYWHRect(d.x - 18, d.y - 42 + ((t * 2) % 28), 36, 2), fill);
+        fill.setAlphaf(1);
+      }
+    }
+    const ax = 306 * TS + TS / 2;
+    const ay = 73 * TS;
+    if (w.clipboard === 4 && inView(ax, ay, 100)) {
+      fill.setColor(col('#22d3ee'));
+      fill.setAlphaf(0.22 + Math.sin(t * 0.2) * 0.08);
+      c.drawCircle(ax, ay - 4, 30, fill);
+      fill.setAlphaf(1);
+      ring(c, ax, ay - 4, 14 + (t % 20) * 0.8, '#a5f3fc', 1.5);
+    }
   }
   // R-26: the exit signs that tell the truth glow in the dark; the ones
   // that lie glow while the lights are on. Chalk marks on the walls
@@ -2651,7 +2778,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         break;
       case 'quest_item':
         batch.center(
-          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : 'o_quest_gear',
+          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : 'o_quest_gear',
           pk.x,
           pk.y + bob
         );
@@ -2999,6 +3126,22 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       case 'buzzfly':
         fr = flap(4);
         break;
+      case 'pixel_mite':
+        // Stops dead, scuttles or dashes; tucks its legs in mid-hop
+        fr = e.state === 0 ? 0 : flap(e.state === 2 ? 3 : 6);
+        break;
+      case 'lag_ghost':
+        // Splits wide apart for a moment when it snaps back
+        fr = e.state === 1 ? 1 : 0;
+        break;
+      case 'checker_slime':
+        // Whole (squash and stretch) or one of the two small blobs
+        fr = (e.state === 1 ? 2 : 0) + flap(e.state === 1 ? 7 : 12);
+        break;
+      case 'scanline_bat':
+        // Flaps while its line is lit; only a dim picture while it's off
+        fr = e.state === 1 ? flap(5) : 2;
+        break;
       case 'doorling':
         // Toddles, creaks open, charges with the door ajar
         fr = e.state === 1 ? 2 : e.state === 2 ? 3 : flap(10);
@@ -3069,6 +3212,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       e.kind === 'doorling' ||
       e.kind === 'swivel_chair' ||
       e.kind === 'caution_hopper' ||
+      e.kind === 'pixel_mite' ||
+      e.kind === 'checker_slime' ||
       (e.kind === 'flicker_tube' && e.state === 1) ||
       (e.kind === 'glyph_hawk' && e.state >= 8) ||
       (e.kind === 'bumblebee' && e.state === 2)
@@ -3828,6 +3973,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     ? `b_dreaming_set${g.hurtTimer > 0 ? 3 : g.state === 1 ? 2 : Math.floor(t / 10) % 2}${w.setDir < 0 ? '_l' : ''}`
                                     : g.kind === 'old_flicker'
                                     ? `b_old_flicker${g.hurtTimer > 0 ? 4 : g.state === 3 || g.state === 4 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(t / 7) % 9 === 0 ? 1 : 0}${w.flickerDir < 0 ? '_l' : ''}`
+                                    : g.kind === 'fragmented_sprite'
+                                    ? `b_fragmented_sprite${g.hurtTimer > 0 ? 3 : w.clipboard === 4 ? 2 : Math.floor(t / 9) % 3 === 0 ? 1 : 0}${(g.vx ?? 1) < 0 ? '_l' : ''}`
                                     : 'b_leviathan0';
       if (g.kind === 'magnet_leviathan') {
         c.save();
@@ -3873,6 +4020,22 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       }
     }
     batch.flush(c);
+    if (g.kind === 'fragmented_sprite') {
+      // R-27: its three shards: orbiting it, scattered after a blink,
+      // riding over your head (copied) or sitting in the altar (restored)
+      fill.setAntiAlias(true);
+      w.shards.forEach(([sx, sy, st], i) => {
+        if (!inView(sx, sy, 40)) return;
+        const bob = st === 0 ? Math.sin(t * 0.15 + i * 2) * 2 : 0;
+        fill.setColor(col(st === 2 ? '#22d3ee' : '#e040fb'));
+        fill.setAlphaf(0.18 + Math.sin(t * 0.25 + i) * 0.06);
+        c.drawCircle(sx, sy + bob, 16, fill);
+        fill.setAlphaf(1);
+        batch.center('o_glitch_shard', sx, sy + bob);
+        if (st === 0 && Math.floor(t / 3 + i) % 5 === 0) rect(c, sx + 9, sy - 6 + bob, 3, 2, '#22d3ee');
+      });
+      batch.flush(c);
+    }
     if (g.kind === 'foam_whale' && (g.state === 2 || g.state === 3)) {
       // En la picada y al volver a subir su lomo queda a tu alcance: la corona
       // de espuma brilla y una flecha te indica dónde pisar (sobre el sprite,
@@ -4276,6 +4439,16 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       circle(c, pr.x, pr.y, 6, '#ff7a12');
       circle(c, pr.x - 1, pr.y - 1, 3.2, '#ffd34d');
       circle(c, pr.x - 2, pr.y - 2, 1.2, '#ffffff');
+    } else if (pr.kind === 'glitch_pixel') {
+      // R-27: a glitch pixel: a square that can't decide on its colour
+      const k = Math.floor(t / 3 + pr.id) % 3;
+      fill.setColor(col(k === 0 ? '#e040fb' : k === 1 ? '#22d3ee' : '#ffffff'));
+      fill.setAlphaf(0.3);
+      c.drawRect(Skia.XYWHRect(pr.x - 8, pr.y - 8, 16, 16), fill);
+      fill.setAlphaf(1);
+      rect(c, pr.x - 5, pr.y - 5, 10, 10, k === 0 ? '#e040fb' : k === 1 ? '#22d3ee' : '#f5b8ff');
+      rect(c, pr.x - 5, pr.y - 5, 5, 5, '#0b0814');
+      rect(c, pr.x - 11 + k * 2, pr.y + 3, 3, 2, '#e040fb');
     } else if (pr.kind === 'buzz_spark') {
       // R-26: a falling spark of fluorescent light, crackling
       fill.setColor(col('#fef08a'));
@@ -5194,6 +5367,30 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
     }
     return;
   }
+  if (w.realm === 'cartridge') {
+    // R-27: scanlines over everything, a brighter band that rolls down the
+    // screen, and now and then a strip of the picture tears sideways
+    fill.setColor(col('#000000'));
+    fill.setAlphaf(0.1);
+    for (let y = (t >> 1) % 4; y < viewH; y += 4) c.drawRect(Skia.XYWHRect(0, y, viewW, 1), fill);
+    const band = ((t * 1.6) % (viewH + 120)) - 60;
+    fill.setColor(col('#ffffff'));
+    fill.setAlphaf(0.035);
+    c.drawRect(Skia.XYWHRect(0, band, viewW, 40), fill);
+    const tear = Math.floor(t / 6);
+    if (noise1(tear) > 0.93) {
+      const ty = noise1(tear * 3 + 1) * viewH;
+      const th = 4 + noise1(tear * 5 + 2) * 10;
+      fill.setColor(col(noise1(tear + 9) > 0.5 ? '#e040fb' : '#22d3ee'));
+      fill.setAlphaf(0.18);
+      c.drawRect(Skia.XYWHRect(0, ty, viewW, th), fill);
+      fill.setColor(col('#000000'));
+      fill.setAlphaf(0.25);
+      c.drawRect(Skia.XYWHRect(noise1(tear * 7) * viewW, ty, 40 + noise1(tear * 11) * 80, th), fill);
+    }
+    fill.setAlphaf(1);
+    return;
+  }
   if (w.realm === 'halls') {
     if (prow > 75) return;
     if (w.lightsOff) {
@@ -5857,6 +6054,39 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
       circle(c, kx, 18, 1.8, on ? '#c4b5fd' : '#64748b');
     }
     text(c, font, w.possess === 1 ? 'ARMOR' : w.possess === 2 ? 'BAT' : on ? 'GHOST' : '', tx + 52, 24, w.possess > 0 ? '#6ee7b7' : '#c4b5fd', 0.36);
+  } else if (w.realm === 'cartridge') {
+    // The clipboard (Y copies onto it), with what is on it, and three slots
+    // for your pasted copies (X: the fourth dissolves the oldest)
+    const bx = tx + 14;
+    rect(c, bx - 8, 8, 16, 21, '#a16207');
+    rect(c, bx - 7, 10, 14, 18, '#fef3c7');
+    rect(c, bx - 4, 6, 8, 4, '#94a3b8');
+    rect(c, bx - 2, 5, 4, 2, '#cbd5e1');
+    const CLIP = ['', '#2563eb', '#16a34a', '#64748b', '#e040fb'];
+    if (w.clipboard > 0 && w.clipboard < CLIP.length) {
+      if (w.clipboard === 4) {
+        const k = Math.floor(w.frame / 6) % 2;
+        rect(c, bx - 4, 13, 8, 8, k ? '#e040fb' : '#22d3ee');
+        rect(c, bx - 2, 15, 4, 4, '#ffffff');
+      } else {
+        rect(c, bx - 5, 12, 10, 10, CLIP[w.clipboard]);
+        rect(c, bx - 5, 12, 10, 2, '#ffffff');
+      }
+    } else {
+      for (let k = 0; k < 3; k++) rect(c, bx - 4, 13 + k * 4, 8, 1, '#d6d3d1');
+    }
+    if (w.byteCopyCool > 0) arc(c, bx, 18, 15, '#94a3b8', 2, (1 - w.byteCopyCool / 14) * 360);
+    const labels = ['EMPTY', 'BRICK', 'BOUNCE', 'HEAVY', 'SHARD'];
+    const label = labels[Math.max(0, Math.min(labels.length - 1, w.clipboard))];
+    text(c, font, label, tx + 28, 18, w.clipboard === 4 ? '#f0abfc' : w.clipboard > 0 ? '#a5f3fc' : '#94a3b8', 0.32);
+    // One pip per pasted copy (the oldest dims when a fourth is coming)
+    const n = Math.min(3, w.pasted.length);
+    for (let k = 0; k < 3; k++) {
+      const on = k < n;
+      rect(c, tx + 28 + k * 9, 23, 7, 7, on ? '#22d3ee' : '#1e1b4b');
+      if (on) rect(c, tx + 28 + k * 9, 23, 7, 2, '#a5f3fc');
+    }
+    if (w.bytePasteCool > 0) arc(c, tx + 40, 26, 9, '#94a3b8', 2, (1 - w.bytePasteCool / 14) * 360);
   } else if (w.realm === 'halls') {
     // A light switch (X: up when the lights are on) and a stick of chalk (Y)
     const sx = tx + 14;

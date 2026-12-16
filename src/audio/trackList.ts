@@ -44,6 +44,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   { id: 'temple', name: 'Sands of the Ages', desc: 'R-24: a reedy lead winds over an old desert scale, with a plucked lute and a hand drum', icon: '⏳' },
   { id: 'reverie', name: 'Afternoon Nap', desc: 'R-25: a soft, wobbly lead drifts over a music box in a dreamy Lydian key', icon: '☁️' },
   { id: 'halls', name: 'Fluorescent Hum', desc: 'R-26: a low, buzzing drone under a lonely square-wave tune that keeps losing its place, like a hallway you have walked before', icon: '💡' },
+  { id: 'cartridge', name: 'Bitrot Waltz', desc: 'R-27: a chiptune waltz in three that skips, detunes and loses bars, as if the cartridge were dusty', icon: '👾' },
   { id: 'power', name: 'Prism Rush', desc: 'Invincible with the Prism Star!', icon: '🌈' },
   { id: 'boss', name: 'Guardian', desc: 'The battle against the bosses', icon: '🔥' },
 ];

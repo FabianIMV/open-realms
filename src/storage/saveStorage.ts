@@ -43,7 +43,7 @@ function emptyRecord(): RealmRecord {
 
 export const DEFAULT_PROGRESS: SaveProgress = {
   achievements: [],
-  stats: { chests: 0, blocks: 0, buys: 0, quests: 0, bosses: 0, rings: 0, fish: 0, goldenFish: 0, stars: 0, hooks: 0, freezes: 0, echoOpens: 0, pianoNotes: 0, frozen: 0, eruptions: 0, starKills: 0, goldenKills: 0, brawls: 0, drills: 0, veins: 0, gems: 0, warps: 0, reflects: 0, traps: 0, rides: 0, faroles: 0, shades: 0, cookies: 0, crushes: 0, flipped: 0, meteors: 0, papers: 0, origami: 0, sandDug: 0, buried: 0, sleeps: 0, launches: 0, powder: 0, cannonLaunches: 0, coal: 0, switches: 0, tides: 0, rafts: 0, seasons: 0, leaves: 0, tilts: 0, gifts: 0, waters: 0, cuts: 0, ghosts: 0, possessions: 0, rewinds: 0, ages: 0, blinks: 0, doorTrips: 0, lightFlips: 0, chalkStrokes: 0 },
+  stats: { chests: 0, blocks: 0, buys: 0, quests: 0, bosses: 0, rings: 0, fish: 0, goldenFish: 0, stars: 0, hooks: 0, freezes: 0, echoOpens: 0, pianoNotes: 0, frozen: 0, eruptions: 0, starKills: 0, goldenKills: 0, brawls: 0, drills: 0, veins: 0, gems: 0, warps: 0, reflects: 0, traps: 0, rides: 0, faroles: 0, shades: 0, cookies: 0, crushes: 0, flipped: 0, meteors: 0, papers: 0, origami: 0, sandDug: 0, buried: 0, sleeps: 0, launches: 0, powder: 0, cannonLaunches: 0, coal: 0, switches: 0, tides: 0, rafts: 0, seasons: 0, leaves: 0, tilts: 0, gifts: 0, waters: 0, cuts: 0, ghosts: 0, possessions: 0, rewinds: 0, ages: 0, blinks: 0, doorTrips: 0, lightFlips: 0, chalkStrokes: 0, pastes: 0, byteCrushes: 0 },
   highScore: 0,
   totalOrbs: 0,
   lastRealmIndex: 0,

@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.35 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.36 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 26, '26 reinos');
+check(REALM_COUNT === 27, '27 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -2448,6 +2448,153 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-27 Corrupted Cartridge (3.36): Y copies the data block next to you onto
+// the clipboard (it stays where it is) and X pastes a copy in front of you;
+// only three copies exist at once. Pasted bricks bridge the static pits,
+// bounce bytes spring you up the Overflow Stairs and into the hidden debug
+// menu, and heavy bytes press the byte plates that open the corrupted gates.
+// The Fragmented Sprite can't be stomped: copy one of its shards and paste
+// it into the Checksum Altar.
+{
+  const CART = 26;
+  const s = createRealmSession(CART, jsEngine);
+  const w = s.world;
+  check(w.realm === 'cartridge' && w.name === 'CORRUPTED CARTRIDGE' && w.code === 'R-27', 'R-27: Corrupted Cartridge');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.GLITCH_GROUND) > 250 && count(T.STATIC) >= 120 && count(T.MISSING) > 200, `R-27: glitched ground, static pits and missing textures (${count(T.GLITCH_GROUND)}, ${count(T.STATIC)}, ${count(T.MISSING)})`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  check(tileAt(29, 73) === T.DATA_BRICK && tileAt(31, 73) === T.BOUNCE_BYTE && tileAt(33, 73) === T.HEAVY_BYTE, 'R-27: the sample shelf of data blocks in the Debug Room');
+  check(count(T.BYTE_PLATE) === 2 && count(T.GLITCH_GATE) === 20 && count(T.ALTAR) === 1 && w.clipboard === 0 && w.pasted.length === 0, 'R-27: two byte plates, two corrupted gates, the altar and an empty clipboard');
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'fragmented_sprite' && w.guardian.name === 'THE FRAGMENTED SPRITE', 'R-27: guardian the Fragmented Sprite');
+  for (const k of ['pixel_mite', 'lag_ghost', 'checker_slime', 'scanline_bat'] as const) {
+    check(w.enemies.filter((e) => e.kind === k).length >= 4, `R-27: ${k}`);
+  }
+  check(w.music === 'cartridge' && BGM.has('cartridge'), `R-27: Bitrot Waltz plays (${w.music})`);
+  check(['garbled_sign', 'tile_fragment', 'debug_terminal', 'color_bars', 'big_cursor'].every((k) => w.decor.some((d) => d.kind === k)), 'R-27: garbled signs, tile fragments, terminals, colour bars and a giant cursor');
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  const stand = (c: number, r: number, n = 20) => {
+    put(c, r);
+    idle(n);
+  };
+  /** Puts a block on the clipboard and clears both cooldowns (debug 22) */
+  const clip = (k: number) => Engine.pe_debug(s.handle, 22, k);
+  const pcx = () => (w.player.x + w.player.w / 2) / REALM_TILE;
+  const foot = () => (w.player.y + w.player.h) / REALM_TILE;
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  /** Hops onto the block in column `bc` (just ahead), lets it spring you and holds right */
+  const hopUp = (bc: number) => {
+    let sprung = false;
+    for (let i = 0; i < 260; i++) {
+      const over = pcx() >= bc + 0.5 - 3 / REALM_TILE;
+      stepRealmSession(s, input({ right: sprung || !over, jump: i < 12 }), 700, 360);
+      sprung = sprung || w.player.vy < -13;
+      if (sprung && w.player.onGround && w.player.vy === 0) break;
+    }
+    return sprung;
+  };
+  // Y copies the bounce byte of the shelf; the block stays where it is
+  stand(30, 74);
+  let evs = press({ spin: true });
+  check(sfx(evs, 'copy') && w.clipboard === 2 && tileAt(31, 73) === T.BOUNCE_BYTE && w.blocksCopied === 1, `R-27: Y copies a bounce byte and the block stays (${w.clipboard})`);
+  // X pastes a copy in front of you: a bounce byte up to the hidden debug menu
+  stand(41, 74);
+  evs = press({ fire: true });
+  check(sfx(evs, 'paste') && tileAt(42, 73) === T.PASTE_BOUNCE && w.pasted.length === 1 && w.blocksPasted === 1, 'R-27: X pastes a copy of it in front of you');
+  check(hopUp(42) && w.byteBounces >= 1, 'R-27: the pasted bounce byte springs you up high');
+  idle(2);
+  check(w.debugMenuFound && Math.round(foot()) === 67, `R-27: ...right into the hidden debug menu (foot ${foot().toFixed(2)})`);
+  // A rolling bridge of pasted bricks over the first static pit (stopping
+  // short of the far side, where the pixel mites wait)
+  clip(1);
+  stand(61, 74);
+  for (let i = 0; i < 20 && pcx() < 69.6; i++) {
+    clip(1);
+    press({ fire: true });
+    const last = w.pasted[w.pasted.length - 1];
+    if (!last) break;
+    for (let f = 0; f < 40 && pcx() < last[0] + 0.6; f++) stepRealmSession(s, input({ right: true }), 700, 360);
+    idle(4);
+  }
+  idle(10);
+  check(pcx() > 69 && Math.abs(foot() - 74) < 0.05 && w.pasted.length === 3 && tileAt(62, 74) === T.STATIC && w.blocksPasted >= 9, `R-27: pasted bricks bridge the static (col ${pcx().toFixed(1)}, ${w.blocksPasted} pasted, the oldest dissolve)`);
+  // Bounce bytes up the Overflow Stairs
+  clip(2);
+  stand(210, 68, 4);
+  press({ fire: true });
+  check(tileAt(211, 67) === T.PASTE_BOUNCE && hopUp(211) && Math.abs(foot() - 62) < 0.05, `R-27: a bounce byte climbs the first ledge (foot ${foot().toFixed(2)})`);
+  clip(2);
+  stand(220, 62, 4);
+  press({ fire: true });
+  check(hopUp(221) && Math.abs(foot() - 56) < 0.05, `R-27: ...and the second, up to the plateau (foot ${foot().toFixed(2)})`);
+  // The heavy byte at the top, pasted on the byte plates, opens the gates
+  stand(235, 56);
+  clip(0);
+  press({ spin: true });
+  check(w.clipboard === 3, 'R-27: Y copies the heavy byte on the plateau');
+  stand(263, 74, 4);
+  evs = press({ fire: true });
+  let open = true;
+  for (let r = 64; r < 74; r++) open = open && tileAt(268, r) === T.AIR;
+  check(sfx(evs, 'glitch_gate') && tileAt(264, 73) === T.PASTE_HEAVY && tileAt(264, 74) === T.PLATE_DOWN && open, 'R-27: a heavy byte on the plate opens its corrupted gate');
+  clip(3);
+  stand(296, 74, 4);
+  press({ fire: true });
+  check(tileAt(297, 74) === T.PLATE_DOWN && tileAt(301, 70) === T.AIR, 'R-27: ...and the second plate opens the vault');
+  // The Fragmented Sprite: a stomp does nothing; a shard pasted in the altar hurts it
+  Engine.pe_debug(s.handle, 3, 0);
+  stand(316, 74, 10);
+  check(w.guardian!.active && w.shards.length === 3, 'R-27: the Fragmented Sprite wakes with three shards');
+  const hp0 = w.guardian!.hp;
+  /** Copies a loose shard, standing right under it */
+  const grab = () => {
+    for (let f = 0; f < 400; f++) {
+      const sh = w.shards.find((x) => x[2] === 0);
+      if (!sh) {
+        idle(1);
+        continue;
+      }
+      clip(0);
+      put(Math.floor(sh[0] / REALM_TILE), Math.round((sh[1] + 14) / REALM_TILE));
+      press({ spin: true });
+      if (w.clipboard === 4) return true;
+    }
+    return false;
+  };
+  const restore = () => {
+    if (!grab()) return [] as GameEvent[];
+    put(305, 74);
+    return press({ fire: true });
+  };
+  check(grab() && w.clipboard === 4, 'R-27: Y copies one of its shards');
+  put(305, 74);
+  evs = press({ fire: true });
+  check(sfx(evs, 'shard_restore') && w.guardian!.hp < hp0 && w.shardsRestored === 1 && w.clipboard === 0, `R-27: pasted in the Checksum Altar it hurts the sprite (${w.guardian!.hp}/${hp0})`);
+  for (let round = 0; round < 8 && !w.guardian!.defeated; round++) restore();
+  check(w.guardian!.defeated && w.shardsRestored >= 3, `R-27: the Fragmented Sprite is beaten (${w.shardsRestored} shards restored)`);
+  // The rematch: its fury is beaten the same way
+  const gc = Math.floor(w.gongX / REALM_TILE);
+  const gr = Math.round(w.gongY / REALM_TILE);
+  put(gc, gr);
+  idle(6);
+  stepRealmSession(s, input({ up: true }), 700, 360);
+  idle(2);
+  check(w.fury && w.shards.length === 3, 'R-27: the gong wakes the Fragmented Sprite\'s fury');
+  for (let round = 0; round < 14 && w.fury; round++) restore();
+  check(!w.fury && w.furyWins === 1, `R-27: its fury is tamed (${w.furyWins})`);
+  destroyRealmSession(s);
+}
+
 // Pesca en todos los reinos
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
@@ -3452,4 +3599,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.35: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.36: TODAS LAS PRUEBAS PASARON 🦀🌍');

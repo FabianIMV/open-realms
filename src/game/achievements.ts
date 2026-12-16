@@ -123,6 +123,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'tiza', title: 'Chalk It Up', desc: 'Draw 40 chalk marks on the walls' },
   { id: 'costura', title: 'Hidden Seams', desc: 'Open the 3 seams of the Humming Halls' },
   { id: 'fluorescente', title: 'Burnt Out', desc: 'Defeat Old Flicker' },
+  { id: 'pegar', title: 'Ctrl+V', desc: 'Paste 50 data blocks' },
+  { id: 'byte_pesado', title: 'Heavy Data', desc: 'Crush a critter with a heavy byte' },
+  { id: 'checksum', title: 'Clean Checksum', desc: 'Restore every shard of the Fragmented Sprite without getting hit' },
+  { id: 'menu_debug', title: 'Developer Mode', desc: 'Find the hidden debug menu in the Corrupted Cartridge' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -210,6 +214,8 @@ interface Snapshot {
   doorTrips: number;
   lightFlips: number;
   chalkStrokes: number;
+  pastes: number;
+  byteCrushes: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -300,6 +306,8 @@ function snap(w: RealmView): Snapshot {
     doorTrips: w.doorTrips ?? 0,
     lightFlips: w.switchesFlipped ?? 0,
     chalkStrokes: w.chalkDrawn ?? 0,
+    pastes: w.blocksPasted ?? 0,
+    byteCrushes: w.heavyCrushes ?? 0,
   };
 }
 
@@ -401,6 +409,8 @@ export class AchievementTracker {
     add('doorTrips', now.doorTrips - b.doorTrips);
     add('lightFlips', now.lightFlips - b.lightFlips);
     add('chalkStrokes', now.chalkStrokes - b.chalkStrokes);
+    add('pastes', now.pastes - b.pastes);
+    add('byteCrushes', now.byteCrushes - b.byteCrushes);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -541,6 +551,10 @@ export class AchievementTracker {
       tiza: stats.chalkStrokes >= 40,
       costura: w.realm === 'halls' && w.seamsOpened >= 3,
       fluorescente: w.realm === 'halls' && w.guardian?.defeated === true,
+      pegar: stats.pastes >= 50,
+      byte_pesado: stats.byteCrushes >= 1,
+      checksum: w.realm === 'cartridge' && w.spriteFlawless >= 1,
+      menu_debug: w.realm === 'cartridge' && w.debugMenuFound,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

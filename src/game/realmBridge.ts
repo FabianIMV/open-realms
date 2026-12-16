@@ -303,6 +303,18 @@ interface StepDelta {
   chalkDrawn?: number;
   seamsOpened?: number;
   flickerFalls?: number;
+  clipboard?: number;
+  byteCopyCool?: number;
+  bytePasteCool?: number;
+  pasted?: [number, number, number][];
+  shards?: [number, number, number][];
+  blocksCopied?: number;
+  blocksPasted?: number;
+  heavyCrushes?: number;
+  shardsRestored?: number;
+  spriteFlawless?: number;
+  byteBounces?: number;
+  debugMenuFound?: boolean;
   veinsBroken?: number;
   gemsBroken?: number;
   cold?: number;
@@ -665,6 +677,18 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     chalkDrawn: 0,
     seamsOpened: 0,
     flickerFalls: 0,
+    clipboard: 0,
+    byteCopyCool: 0,
+    bytePasteCool: 0,
+    pasted: [],
+    shards: [],
+    blocksCopied: 0,
+    blocksPasted: 0,
+    heavyCrushes: 0,
+    shardsRestored: 0,
+    spriteFlawless: 0,
+    byteBounces: 0,
+    debugMenuFound: false,
     veinsBroken: 0,
     gemsBroken: 0,
     cold: 0,
@@ -948,6 +972,18 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.chalkDrawn = d.chalkDrawn ?? 0;
   w.seamsOpened = d.seamsOpened ?? 0;
   w.flickerFalls = d.flickerFalls ?? 0;
+  w.clipboard = d.clipboard ?? 0;
+  w.byteCopyCool = d.byteCopyCool ?? 0;
+  w.bytePasteCool = d.bytePasteCool ?? 0;
+  w.pasted = d.pasted ?? [];
+  w.shards = d.shards ?? [];
+  w.blocksCopied = d.blocksCopied ?? 0;
+  w.blocksPasted = d.blocksPasted ?? 0;
+  w.heavyCrushes = d.heavyCrushes ?? 0;
+  w.shardsRestored = d.shardsRestored ?? 0;
+  w.spriteFlawless = d.spriteFlawless ?? 0;
+  w.byteBounces = d.byteBounces ?? 0;
+  w.debugMenuFound = d.debugMenuFound ?? false;
   w.veinsBroken = d.veinsBroken ?? 0;
   w.gemsBroken = d.gemsBroken ?? 0;
   w.cold = d.cold ?? 0;

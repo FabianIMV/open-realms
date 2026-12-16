@@ -220,6 +220,13 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#facc15', R: '#a16207', w: '#e7dcb6', y: '#fef9c3', Y: '#fde047', b: '#8b7d5a', B: '#4a4130', u: '#3f3a2a' },
   },
   {
+    id: 'chaqueta_glitch',
+    name: 'Glitch Jacket',
+    realm: 26,
+    how: 'Beat the Fragmented Sprite (R-27)',
+    colors: { r: '#e879f9', R: '#a21caf', w: '#22d3ee', y: '#f0abfc', Y: '#67e8f9', b: '#1e1b4b', B: '#0f0a1f', u: '#4ade80' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,

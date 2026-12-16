@@ -2025,6 +2025,108 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.36
       );
+    case 'copy':
+      // R-27: a data block goes onto the clipboard: two quick rising blips
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.05, freqStart: midiFreq(76), gain: 0.07, decay: true },
+          { wave: 'pulse12', startSec: 0.05, durSec: 0.07, freqStart: midiFreq(83), gain: 0.07, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.02, freqStart: 8000, gain: 0.02, decay: true },
+        ],
+        0.14
+      );
+    case 'paste':
+      // R-27: a copy pops into place: a low thunk and a bright blip on top
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.08, freqStart: midiFreq(50), freqEnd: midiFreq(43), gain: 0.2, decay: true },
+          { wave: 'pulse25', startSec: 0.02, durSec: 0.07, freqStart: midiFreq(84), freqEnd: midiFreq(79), gain: 0.06, decay: true },
+        ],
+        0.12
+      );
+    case 'paste_dissolve':
+      // R-27: the oldest copy crumbles into pixels: a falling crackle
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.26, freqStart: 6000, freqEnd: 900, gain: 0.05, decay: true },
+          { wave: 'pulse12', startSec: 0, durSec: 0.22, freqStart: midiFreq(79), freqEnd: midiFreq(55), gain: 0.03, decay: true },
+        ],
+        0.3
+      );
+    case 'byte_bounce':
+      // R-27: a bounce byte flings you up: a springy square sweep
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.22, freqStart: midiFreq(55), freqEnd: midiFreq(84), gain: 0.08, decay: true },
+          { wave: 'pulse12', startSec: 0.06, durSec: 0.12, freqStart: midiFreq(91), gain: 0.025, decay: true },
+        ],
+        0.26
+      );
+    case 'heavy_thud':
+      // R-27: a heavy byte lands: a deep, crunchy thud
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.22, freqStart: midiFreq(36), freqEnd: midiFreq(26), gain: 0.28, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 900, freqEnd: 300, gain: 0.09, decay: true },
+        ],
+        0.26
+      );
+    case 'glitch_gate':
+      // R-27: a corrupted gate is repaired: scrambled blips settle into a chord
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3, 4].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.035, durSec: 0.03, freqStart: midiFreq([81, 70, 88, 64, 77][i]), gain: 0.04, decay: true })),
+          ...[0, 1, 2].map((i) => ({ wave: 'triangle' as WaveKind, startSec: 0.2 + i * 0.06, durSec: 0.22, freqStart: midiFreq([64, 68, 71][i]), gain: 0.13, decay: true })),
+        ],
+        0.52
+      );
+    case 'shard_copy':
+      // R-27: you copy a shard of the Fragmented Sprite: a glassy two-note chime
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.12, freqStart: midiFreq(79), gain: 0.14, decay: true },
+          { wave: 'triangle', startSec: 0.07, durSec: 0.16, freqStart: midiFreq(86), gain: 0.12, decay: true },
+          { wave: 'pulse12', startSec: 0, durSec: 0.04, freqStart: midiFreq(98), gain: 0.02, decay: true },
+        ],
+        0.26
+      );
+    case 'shard_restore':
+      // R-27: a shard goes back into the checksum: a bright rising arpeggio
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3].map((i) => ({ wave: 'pulse25' as WaveKind, startSec: i * 0.06, durSec: 0.12, freqStart: midiFreq([72, 76, 79, 84][i]), gain: 0.07, decay: true })),
+          { wave: 'noise', startSec: 0.2, durSec: 0.1, freqStart: 7000, freqEnd: 4000, gain: 0.03, decay: true },
+        ],
+        0.44
+      );
+    case 'sprite_blink':
+      // R-27: the Fragmented Sprite blinks away: a warbling zap
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.16, freqStart: midiFreq(88), freqEnd: midiFreq(60), gain: 0.05, decay: true },
+          { wave: 'pulse12', startSec: 0.1, durSec: 0.14, freqStart: midiFreq(60), freqEnd: midiFreq(90), gain: 0.04, decay: true },
+        ],
+        0.28
+      );
+    case 'glitch_shot':
+      // R-27: a glitch pixel spits out: a short burst of digital noise
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.06, freqStart: 9000, freqEnd: 5000, gain: 0.04, decay: true },
+          { wave: 'pulse12', startSec: 0, durSec: 0.08, freqStart: midiFreq(74), freqEnd: midiFreq(67), gain: 0.04, decay: true },
+        ],
+        0.1
+      );
+    case 'slime_split':
+      // R-27: a checker slime splits in two: a wet pop, then two little blips
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.1, freqStart: midiFreq(48), freqEnd: midiFreq(60), gain: 0.18, decay: true },
+          { wave: 'pulse25', startSec: 0.08, durSec: 0.05, freqStart: midiFreq(79), gain: 0.05, decay: true },
+          { wave: 'pulse25', startSec: 0.13, durSec: 0.05, freqStart: midiFreq(83), gain: 0.05, decay: true },
+        ],
+        0.2
+      );
     case 'bamboo_water':
       // R-22: the watering can: a gurgle of water and a little splash
       return renderToneEvents(

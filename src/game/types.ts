@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -52,6 +52,7 @@ export type BgmTrackId =
   | 'temple'
   | 'reverie'
   | 'halls'
+  | 'cartridge'
   | 'power'
   | 'boss';
 
@@ -87,6 +88,7 @@ export const ALL_BGM: BgmTrackId[] = [
   'temple',
   'reverie',
   'halls',
+  'cartridge',
   'power',
   'boss',
 ];
@@ -277,6 +279,17 @@ export const ALL_SFX = [
   'caution_hop',
   'flicker_fall',
   'flicker_buzz',
+  'copy',
+  'paste',
+  'paste_dissolve',
+  'byte_bounce',
+  'heavy_thud',
+  'glitch_gate',
+  'shard_copy',
+  'shard_restore',
+  'sprite_blink',
+  'glitch_shot',
+  'slime_split',
   'grow',
   'gargoyle',
   'gate_close',
@@ -593,8 +606,31 @@ export const T = {
   CABINET: 133,
   /** White pool tiles (R-26) */
   POOL_TILE: 134,
+  /** Corrupted ground (R-27): stripes of a palette that slipped */
+  GLITCH_GROUND: 135,
+  /** Missing texture (R-27): a magenta-and-black checker block */
+  MISSING: 136,
+  /** Data brick (R-27): a plain data block; Y next to it copies it */
+  DATA_BRICK: 137,
+  /** Bounce byte (R-27): a springy data block that launches you up high */
+  BOUNCE_BYTE: 138,
+  /** Heavy byte (R-27): pasted in the air it falls, presses plates and crushes critters */
+  HEAVY_BYTE: 139,
+  /** Your pasted copies (R-27): at most 3 at a time, never saved */
+  PASTE_BRICK: 140,
+  PASTE_BOUNCE: 141,
+  PASTE_HEAVY: 142,
+  /** A static pit (R-27): it stings and sends you back to safe ground */
+  STATIC: 143,
+  /** Byte plate (R-27): a heavy byte presses it and opens its gate */
+  BYTE_PLATE: 144,
+  PLATE_DOWN: 145,
+  /** Corrupted gate (R-27): a wall of scrambled pixels, opened by its plate */
+  GLITCH_GATE: 146,
+  /** The Checksum Altar (R-27): paste a shard of the Fragmented Sprite here */
+  ALTAR: 147,
 } as const;
-export const TILE_COUNT = 135;
+export const TILE_COUNT = 148;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -649,7 +685,8 @@ export function isSolidTile(t: number): boolean {
     t === T.CROWN ||
     t === T.DREAM_FAINT ||
     t === T.WAKE_FAINT ||
-    t === T.SEAM_OPEN
+    t === T.SEAM_OPEN ||
+    t === T.STATIC
   );
 }
 
@@ -762,9 +799,13 @@ export type EnemyKind =
   | 'swivel_chair'
   | 'caution_hopper'
   | 'buzzfly'
+  | 'pixel_mite'
+  | 'lag_ghost'
+  | 'checker_slime'
+  | 'scanline_bat'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite';
 
 export type PickupKind =
   | 'orb'
@@ -862,9 +903,14 @@ export type DecorKind =
   | 'false_exit'
   | 'wall_door'
   | 'water_cooler'
-  | 'office_plant';
+  | 'office_plant'
+  | 'garbled_sign'
+  | 'tile_fragment'
+  | 'debug_terminal'
+  | 'color_bars'
+  | 'big_cursor';
 
-export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark';
+export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel';
 
 export interface PlayerView {
   x: number;
@@ -1524,6 +1570,26 @@ export interface RealmView {
   chalkDrawn: number;
   seamsOpened: number;
   flickerFalls: number;
+  /** R-27: what is on the clipboard (0 empty, 1 data brick, 2 bounce byte,
+   * 3 heavy byte, 4 a shard of the Fragmented Sprite), the cooldowns of the
+   * copy (Y) and the paste (X), your pasted copies ([col, row, kind], the
+   * oldest first) and the sprite's shards ([x, y, state]: 0 loose, 1 carried,
+   * 2 restored in the altar) */
+  clipboard: number;
+  byteCopyCool: number;
+  bytePasteCool: number;
+  pasted: [number, number, number][];
+  shards: [number, number, number][];
+  /** R-27: blocks copied and pasted, critters crushed by heavy bytes, shards
+   * restored, flawless wins over the Fragmented Sprite, bounces on bounce
+   * bytes and whether the hidden debug menu was found */
+  blocksCopied: number;
+  blocksPasted: number;
+  heavyCrushes: number;
+  shardsRestored: number;
+  spriteFlawless: number;
+  byteBounces: number;
+  debugMenuFound: boolean;
   /** 3.11: vetas y vetas de gemas rotas en este reino */
   veinsBroken: number;
   gemsBroken: number;
@@ -1818,6 +1884,16 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'CHALK',
     accent: '#fde047',
   },
+  {
+    id: 'cartridge',
+    code: 'R-27',
+    name: 'CORRUPTED CARTRIDGE',
+    tagline: 'Copy the data blocks of a broken game cartridge and paste them anywhere: bridge the static, bounce up the stairs and drop heavy bytes',
+    guardianName: 'THE FRAGMENTED SPRITE',
+    toolX: 'PASTE',
+    toolY: 'COPY',
+    accent: '#e879f9',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -1912,6 +1988,9 @@ export interface PlayerStats {
   /** 3.35: light switches flipped and chalk strokes in R-26 */
   lightFlips: number;
   chalkStrokes: number;
+  /** 3.36: blocks pasted and critters crushed by heavy bytes in R-27 */
+  pastes: number;
+  byteCrushes: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

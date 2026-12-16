@@ -2571,6 +2571,246 @@ export function buildTileArt(): TileArt[] {
       add('bg_concrete', pc);
     }
   }
+  // R-27 Corrupted Cartridge: slipped palette stripes, missing textures, the
+  // three data blocks (and their pasted copies, with a marching outline),
+  // static, byte plates, corrupted gates, the Checksum Altar and a circuit
+  // board under everything
+  {
+    const BLACK = hex('#0b0814');
+    const WHITE = hex('#ffffff');
+    const MAGENTA = hex('#e040fb');
+    const MAGENTA_D = hex('#a21caf');
+    const CYAN = hex('#22d3ee');
+    const CYAN_L = hex('#a5f3fc');
+    const INDIGO = hex('#312e81');
+    const VIOLET = hex('#6d28d9');
+    const VIOLET_L = hex('#8b5cf6');
+    const PLUM = hex('#4c1d95');
+    // Corrupted ground: bands of a palette that slipped out of line (some
+    // rows are shifted sideways), with a bright cyan-green top edge
+    const BANDS = [VIOLET, VIOLET, PLUM, INDIGO, VIOLET_L, PLUM, INDIGO, INDIGO];
+    for (let v = 0; v < 2; v++) {
+      for (const top of [false, true]) {
+        const pc = canvas();
+        for (let y = 0; y < S; y++) {
+          const slip = (y * 5 + v * 3) % 7 === 0 ? 3 + v : 0;
+          for (let x = 0; x < S; x++) {
+            const band = BANDS[Math.floor(y / 2) % BANDS.length];
+            const n = hash2((x + slip) % S, y, 941 + v);
+            pc.set(x, y, n > 0.9 ? shade(band, 1.25) : n < 0.06 ? shade(band, 0.75) : band);
+          }
+          // A torn row: a strip of the wrong colour
+          if (slip) for (let x = 0; x < 5; x++) pc.set((x + v * 7 + slip) % S, y, x % 2 ? MAGENTA_D : CYAN);
+        }
+        if (top) {
+          pc.rect(0, 0, S, 2, hex('#4ade80'));
+          pc.rect(0, 0, S, 1, hex('#bbf7d0'));
+          pc.rect(0, 2, S, 1, hex('#15803d'));
+          // The top edge is off by a few pixels in one place
+          pc.rect(v ? 9 : 3, 0, 4, 2, CYAN);
+          pc.rect(v ? 9 : 3, 2, 4, 1, hex('#0e7490'));
+        }
+        add(`t_glitch${top ? '_top' : ''}_${v}`, pc);
+      }
+    }
+    // Missing texture: a magenta-and-black checker
+    {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) pc.set(x, y, (x >> 3) ^ (y >> 3) ? BLACK : MAGENTA);
+      pc.set(2, 2, hex('#f5b8ff'));
+      pc.set(10, 10, hex('#f5b8ff'));
+      add('t_missing', pc);
+    }
+    // The three data blocks: a bevelled block with its mark on the face
+    const block = (pc: ReturnType<typeof canvas>, base: string, light: string, dark: string) => {
+      pc.rect(0, 0, S, S, hex(base));
+      pc.rect(0, 0, S, 2, hex(light));
+      pc.rect(0, 0, 2, S, hex(light));
+      pc.rect(0, 14, S, 2, hex(dark));
+      pc.rect(14, 0, 2, S, hex(dark));
+      pc.set(0, 15, hex(dark));
+      pc.set(15, 0, hex(light));
+    };
+    const brickFace = (pc: ReturnType<typeof canvas>) => {
+      // Bits: 1011 / 0110 in light pixels
+      const bits = ['1011', '0110', '1101'];
+      bits.forEach((row, j) => {
+        for (let i = 0; i < 4; i++) {
+          const x = 3 + i * 3;
+          const y = 3 + j * 4;
+          if (row[i] === '1') pc.rect(x, y, 1, 3, hex('#bfdbfe'));
+          else {
+            pc.rect(x - 1, y, 3, 1, hex('#93c5fd'));
+            pc.rect(x - 1, y + 2, 3, 1, hex('#93c5fd'));
+            pc.set(x - 1, y + 1, hex('#93c5fd'));
+            pc.set(x + 1, y + 1, hex('#93c5fd'));
+          }
+        }
+      });
+    };
+    const bounceFace = (pc: ReturnType<typeof canvas>) => {
+      // Two chevrons pointing up, like a coiled spring
+      for (const y0 of [4, 9]) {
+        for (let i = 0; i < 5; i++) {
+          pc.set(8 - i, y0 + i, hex('#dcfce7'));
+          pc.set(7 + i, y0 + i, hex('#dcfce7'));
+          pc.set(8 - i, y0 + i + 1, hex('#166534'));
+          pc.set(7 + i, y0 + i + 1, hex('#166534'));
+        }
+      }
+    };
+    const heavyFace = (pc: ReturnType<typeof canvas>) => {
+      // Rivets in the corners and a weight's handle in the middle
+      for (const [x, y] of [[3, 3], [12, 3], [3, 12], [12, 12]]) {
+        pc.set(x, y, hex('#e2e8f0'));
+        pc.set(x + 1, y + 1, hex('#1e293b'));
+      }
+      pc.rect(5, 5, 6, 6, hex('#334155'));
+      pc.rect(6, 6, 4, 4, hex('#475569'));
+      pc.rect(7, 4, 2, 2, hex('#94a3b8'));
+      pc.rect(6, 7, 4, 1, hex('#94a3b8'));
+    };
+    const kinds: Array<[string, string, string, string, (pc: ReturnType<typeof canvas>) => void]> = [
+      ['brick', '#2563eb', '#60a5fa', '#1e3a8a', brickFace],
+      ['bounce', '#16a34a', '#4ade80', '#14532d', bounceFace],
+      ['heavy', '#64748b', '#94a3b8', '#1e293b', heavyFace],
+    ];
+    for (const [name, base, light, dark, face] of kinds) {
+      {
+        const pc = canvas();
+        block(pc, base, light, dark);
+        face(pc);
+        add(name === 'brick' ? 't_data_brick' : name === 'bounce' ? 't_bounce_byte' : 't_heavy_byte', pc);
+      }
+      // A pasted copy: paler, with a marching dashed outline (2 frames)
+      for (let f = 0; f < 2; f++) {
+        const pc = canvas();
+        block(pc, base, light, dark);
+        face(pc);
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+          const c = pc.get(x, y);
+          pc.set(x, y, mix(c, WHITE, 0.28));
+        }
+        for (let i = 0; i < S; i++) {
+          const on = ((i + f * 2) >> 1) % 2 === 0;
+          const cc = on ? WHITE : BLACK;
+          pc.set(i, 0, cc);
+          pc.set(S - 1 - i, S - 1, cc);
+          pc.set(0, S - 1 - i, cc);
+          pc.set(S - 1, i, cc);
+        }
+        add(`t_paste_${name}_${f}`, pc);
+      }
+    }
+    // Static: grey snow that never sits still (4 frames), with a crackling
+    // white edge on top
+    for (let f = 0; f < 4; f++) {
+      for (const top of [false, true]) {
+        const pc = canvas();
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            const n = hash2(x, y, 951 + f * 17);
+            const g = Math.round(40 + n * 170);
+            pc.set(x, y, n > 0.94 ? WHITE : [g, g, Math.min(255, g + 12), 255]);
+          }
+          // A rolling scanline
+          if ((y + f * 4) % 16 === 0) for (let x = 0; x < S; x++) pc.set(x, y, hex('#d4d4dc'));
+        }
+        if (top) {
+          for (let x = 0; x < S; x++) {
+            const h = Math.floor(hash2(x, f, 957) * 3);
+            for (let y = 0; y < h; y++) pc.clear(x, y);
+            pc.set(x, h, WHITE);
+          }
+        }
+        add(`t_static${top ? '_top' : ''}_${f}`, pc);
+      }
+    }
+    // Byte plate: a yellow pressure plate set in the corrupted ground (up:
+    // with a ▼ arrow; down: flush, with a green light)
+    for (const down of [false, true]) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) pc.set(x, y, BANDS[Math.floor(y / 2) % BANDS.length]);
+      const py = down ? 2 : 0;
+      pc.rect(1, py, 14, 4, down ? hex('#a16207') : hex('#facc15'));
+      pc.rect(1, py, 14, 1, down ? hex('#ca8a04') : hex('#fef08a'));
+      pc.rect(1, py + 3, 14, 1, hex('#713f12'));
+      if (!down) {
+        pc.rect(6, 5, 4, 1, hex('#facc15'));
+        pc.rect(7, 6, 2, 1, hex('#facc15'));
+      } else {
+        pc.rect(7, 7, 2, 2, hex('#4ade80'));
+        pc.set(7, 7, hex('#dcfce7'));
+      }
+      add(down ? 't_plate_down' : 't_byte_plate', pc);
+    }
+    // Corrupted gate: a wall of scrambled pixels in magenta and cyan (2 frames)
+    for (let f = 0; f < 2; f++) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        const shift = Math.floor(hash2(y, f, 961) * 6);
+        for (let x = 0; x < S; x++) {
+          const n = hash2((x + shift) % S, y >> 1, 963 + f);
+          pc.set(x, y, n < 0.35 ? BLACK : n < 0.6 ? MAGENTA_D : n < 0.8 ? MAGENTA : n < 0.93 ? CYAN : WHITE);
+        }
+      }
+      pc.rect(0, 0, 1, S, BLACK);
+      pc.rect(15, 0, 1, S, BLACK);
+      add(`t_glitch_gate_${f}`, pc);
+    }
+    // The Checksum Altar: a pedestal with a glowing socket on top
+    {
+      const pc = canvas();
+      pc.rect(2, 4, 12, 12, VIOLET);
+      pc.rect(2, 4, 2, 12, VIOLET_L);
+      pc.rect(12, 4, 2, 12, PLUM);
+      pc.rect(0, 13, S, 3, INDIGO);
+      pc.rect(0, 13, S, 1, VIOLET_L);
+      pc.rect(1, 1, 14, 3, PLUM);
+      pc.rect(1, 1, 14, 1, VIOLET_L);
+      pc.rect(5, 0, 6, 3, hex('#0e7490'));
+      pc.rect(6, 1, 4, 2, CYAN);
+      pc.set(7, 1, CYAN_L);
+      // A checksum on its face: a column of tiny hex digits
+      for (let k = 0; k < 3; k++) {
+        pc.rect(6, 6 + k * 2, 1, 1, CYAN);
+        pc.rect(8, 6 + k * 2, 2, 1, k % 2 ? MAGENTA : CYAN);
+      }
+      add('t_altar', pc);
+    }
+    // A circuit board (STONE in the cartridge): green, with copper traces
+    // and solder dots
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      speckle(pc, 967 + v, hex('#14532d'), hex('#0f3d22'), hex('#166534'), 0.12, 0.1);
+      const TRACE = hex('#b45309');
+      const TRACE_L = hex('#f59e0b');
+      if (v === 0) {
+        pc.rect(0, 5, 9, 1, TRACE);
+        pc.rect(8, 5, 1, 7, TRACE);
+        pc.rect(8, 11, 8, 1, TRACE);
+        pc.disc(8, 5, 1, TRACE_L);
+      } else {
+        pc.rect(4, 0, 1, 10, TRACE);
+        pc.rect(4, 9, 12, 1, TRACE);
+        pc.rect(11, 2, 1, 8, TRACE);
+        pc.disc(11, 2, 1, TRACE_L);
+      }
+      pc.set(2, 13, hex('#e5e7eb'));
+      pc.set(13, 3, hex('#e5e7eb'));
+      add(`t_pcb_${v}`, pc);
+    }
+    // Backdrops: a dark grid in the cave and the vault
+    for (const vault of [false, true]) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const line = x === 0 || y === 0;
+        pc.set(x, y, line ? (vault ? hex('#3b0f4a') : hex('#1e1b4b')) : vault ? hex('#160a20') : hex('#0f0c24'));
+      }
+      if (vault) pc.set(8, 8, hex('#5b1a70'));
+      add(vault ? 'bg_cartvault' : 'bg_cartgrid', pc);
+    }
+  }
   // CLOUD_SEA (2 cuadros) + superficie: mar de nubes espesas
   for (let f = 0; f < 2; f++) {
     const pc = canvas();
