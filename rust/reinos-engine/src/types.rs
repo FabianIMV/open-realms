@@ -38,10 +38,11 @@ pub enum RealmId {
     Cartridge = 26,
     Plaza = 27,
     Fair = 28,
+    Flipper = 29,
 }
 
-/// Number of realms (R-1 to R-29)
-pub const REALM_COUNT: usize = 29;
+/// Number of realms (R-1 to R-30)
+pub const REALM_COUNT: usize = 30;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -74,7 +75,8 @@ impl RealmId {
             25 => RealmId::Halls,
             26 => RealmId::Cartridge,
             27 => RealmId::Plaza,
-            _ => RealmId::Fair,
+            28 => RealmId::Fair,
+            _ => RealmId::Flipper,
         }
     }
 
@@ -109,6 +111,7 @@ impl RealmId {
             RealmId::Cartridge => "cartridge",
             RealmId::Plaza => "plaza",
             RealmId::Fair => "fair",
+            RealmId::Flipper => "flipper",
         }
     }
 }
@@ -463,7 +466,22 @@ pub mod tile {
     /// Foam balls (R-29): the Ball Pit Lagoon. You sink slowly through them
     /// and can swim back up, and you never run out of air
     pub const BALL_PIT: u8 = 170;
-    pub const COUNT: u8 = 171;
+    /// Neon playfield (R-30): the lit floors of Flipper Heights
+    pub const FLIP_FLOOR: u8 = 171;
+    /// Cabinet side (R-30): the chrome-trimmed walls of the pinball tower
+    pub const FLIP_WALL: u8 = 172;
+    /// Chrome rail (R-30): the ramps of Flipper Heights; Rail Rollers race
+    /// along them
+    pub const FLIP_RAIL: u8 = 173;
+    /// Drop targets (R-30): standing targets, solid until a steel ball or a
+    /// stomp knocks them down (then they lie flat and you pass). A full bank
+    /// down opens its gate. Saved (they stay down)
+    pub const DROP_TARGET: u8 = 174;
+    pub const DROP_DOWN: u8 = 175;
+    /// Lit gate (R-30): opens for good when its rollover lanes are all lit
+    /// or its bank of drop targets is all down
+    pub const FLIP_GATE: u8 = 176;
+    pub const COUNT: u8 = 177;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -476,6 +494,7 @@ pub fn is_solid(t: u8) -> bool {
             | tile::CLOUD
             | tile::PLANK
             | tile::NIGHT_PLAT
+            | tile::FLIP_RAIL
             | tile::SPIKES
             | tile::INK_SEA
             | tile::LAVA
@@ -526,6 +545,7 @@ pub fn is_solid(t: u8) -> bool {
             | tile::DOME_FLAT
             | tile::TUBE_FLAT
             | tile::BALL_PIT
+            | tile::DROP_DOWN
     )
 }
 
@@ -578,6 +598,9 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::PLAZA_WALL
             | tile::FAIR_FLOOR
             | tile::FAIR_WALL
+            | tile::FLIP_FLOOR
+            | tile::FLIP_WALL
+            | tile::FLIP_RAIL
     )
 }
 
@@ -607,6 +630,7 @@ pub fn is_one_way(t: u8, is_night: bool) -> bool {
         || t == tile::BRIDGE
         || t == tile::PLANKS
         || t == tile::CROWN
+        || t == tile::FLIP_RAIL
         || (t == tile::NIGHT_PLAT && is_night)
 }
 
@@ -949,6 +973,17 @@ pub enum EnemyKind {
     StreamerSnake,
     /// Bouncing ball (R-29): a big striped ball that ricochets around
     BouncyBall,
+    /// Tilt gremlin (R-30): a little wire-and-spring imp that scurries about
+    /// and twitches the flippers near it when you least expect it
+    TiltGremlin,
+    /// Pop bug (R-30): a beetle with a bumper for a shell. Bump into it and
+    /// it knocks you back; stomp it twice to pop it
+    PopBug,
+    /// Rail roller (R-30): a chrome bead with eyes that races along the rails
+    RailRoller,
+    /// Score sprite (R-30): a flying spark of light that flashes numbers,
+    /// swoops at you and snatches your orbs
+    ScoreSprite,
 }
 
 impl EnemyKind {
@@ -983,6 +1018,7 @@ impl EnemyKind {
                 | EnemyKind::LagGhost
                 | EnemyKind::ScanlineBat
                 | EnemyKind::CourtGull
+                | EnemyKind::ScoreSprite
         )
     }
 
@@ -1086,6 +1122,10 @@ impl EnemyKind {
             EnemyKind::JackCrate => "jack_crate",
             EnemyKind::StreamerSnake => "streamer_snake",
             EnemyKind::BouncyBall => "bouncy_ball",
+            EnemyKind::TiltGremlin => "tilt_gremlin",
+            EnemyKind::PopBug => "pop_bug",
+            EnemyKind::RailRoller => "rail_roller",
+            EnemyKind::ScoreSprite => "score_sprite",
         }
     }
 
@@ -1184,6 +1224,10 @@ impl EnemyKind {
             EnemyKind::JackCrate => (26.0, 26.0, 1),
             EnemyKind::StreamerSnake => (16.0, 28.0, 1),
             EnemyKind::BouncyBall => (28.0, 28.0, 1),
+            EnemyKind::TiltGremlin => (22.0, 24.0, 1),
+            EnemyKind::PopBug => (28.0, 22.0, 2),
+            EnemyKind::RailRoller => (24.0, 22.0, 1),
+            EnemyKind::ScoreSprite => (24.0, 20.0, 1),
         }
     }
 
@@ -1367,6 +1411,12 @@ pub enum GuardianKind {
     /// faster each time. In its fury it bounces twice as often and puffs
     /// out bursts of confetti
     GrandPuff,
+    /// The Jackpot Warden (R-30): a great scoring machine that floats atop
+    /// the Backglass Arena with three glowing targets on its chest behind a
+    /// sliding shield. Only steel balls get through: flip them up from the
+    /// flippers below and dim all three targets for one hit. It throws tilt
+    /// sparks; in its fury the targets move and the hoppers give multiball
+    JackpotWarden,
 }
 
 impl GuardianKind {
@@ -1401,6 +1451,7 @@ impl GuardianKind {
             GuardianKind::FragmentedSprite => "fragmented_sprite",
             GuardianKind::MarbleBust => "marble_bust",
             GuardianKind::GrandPuff => "grand_puff",
+            GuardianKind::JackpotWarden => "jackpot_warden",
         }
     }
 }
@@ -1858,6 +1909,12 @@ pub enum DecorKind {
     BalloonBunch,
     FerrisWheel,
     PrizeStand,
+    /// Flipper Heights (R-30): a blinking neon arrow, a scoreboard, a gear
+    /// and spring of the tilt mechanism and an arcade stool
+    NeonArrow,
+    Scoreboard,
+    GearSpring,
+    ArcadeStool,
 }
 
 impl DecorKind {
@@ -1951,6 +2008,10 @@ impl DecorKind {
             DecorKind::BalloonBunch => "balloon_bunch",
             DecorKind::FerrisWheel => "ferris_wheel",
             DecorKind::PrizeStand => "prize_stand",
+            DecorKind::NeonArrow => "neon_arrow",
+            DecorKind::Scoreboard => "scoreboard",
+            DecorKind::GearSpring => "gear_spring",
+            DecorKind::ArcadeStool => "arcade_stool",
         }
     }
 }
@@ -2029,6 +2090,9 @@ pub enum ProjectileKind {
     /// Confetti (R-29): bursts of it puffed out by Grand Puff in its fury;
     /// it flutters down slowly
     Confetti,
+    /// Tilt spark (R-30): a crackling spark the Jackpot Warden throws at
+    /// you; it flies straight and fizzles on walls
+    TiltSpark,
 }
 
 impl ProjectileKind {
@@ -2066,6 +2130,7 @@ impl ProjectileKind {
             ProjectileKind::BuzzSpark => "buzz_spark",
             ProjectileKind::GlitchPixel => "glitch_pixel",
             ProjectileKind::Confetti => "confetti",
+            ProjectileKind::TiltSpark => "tilt_spark",
         }
     }
 }
@@ -2468,6 +2533,90 @@ pub struct Balloon {
     pub start_stage: u8,
     /// Frames left of the shake after you pump it past taut
     pub wobble: i32,
+}
+
+/// R-30: a flipper. Every left flipper swings with X and every right one
+/// with Y. It pivots at (`x`, `y`) on its wall and its tip points away from
+/// it (`side` -1: pivot on the left, tip to the right). Not saved
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Flipper {
+    pub x: f32,
+    pub y: f32,
+    pub side: i8,
+    pub len: f32,
+    /// Current angle in radians: positive is tip down (at rest)
+    pub angle: f32,
+    /// Frames it stays up after a tap (or a gremlin's twitch)
+    pub up_timer: i32,
+    /// It rose this frame (what launches you, balls and critters)
+    pub rising: bool,
+}
+
+/// R-30: a steel ball. Heavy: it rolls along flippers, bounces off bumpers,
+/// knocks down drop targets and bowls over critters. When it drains (rests
+/// off a flipper, or strays too far) it comes back to its hopper. Not saved
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SteelBall {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub home_x: f32,
+    pub home_y: f32,
+    /// Frames until it drops out of its hopper again (it is gone till then)
+    pub respawn: i32,
+    /// Frames it has lain still off a flipper
+    pub idle: i32,
+    /// Only rolls in a fury rematch (multiball)
+    pub fury_only: bool,
+}
+
+/// R-30: a pop bumper (a round post that pops you away)
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Bumper {
+    pub x: f32,
+    pub y: f32,
+    pub r: f32,
+    pub flash: i32,
+}
+
+/// R-30: a slingshot (a rubber kicker that throws you sideways): its box and
+/// the way it kicks
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sling {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub side: i8,
+    pub flash: i32,
+}
+
+/// R-30: a rollover lane: run (or fly) through it to light its letter. All
+/// the lanes of a group lit open that group's gate (group 255: the hidden
+/// bonus lane)
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Lane {
+    pub x: f32,
+    pub y: f32,
+    pub group: u8,
+    pub letter: u8,
+    pub lit: bool,
+}
+
+/// R-30: a plunger: stand on it and hold ▼ to pull it back, let go to fly
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Plunger {
+    pub x: f32,
+    pub y: f32,
+    pub charge: i32,
+}
+
+/// R-30: a bank of drop targets and the gate it opens (-1 none)
+#[derive(Clone, Debug, Default)]
+pub struct TargetBank {
+    pub cells: Vec<(i32, i32)>,
+    pub gate: i32,
 }
 
 pub struct RealmWorld {
@@ -3023,6 +3172,42 @@ pub struct RealmWorld {
     pub dome_chain_best: i32,
     pub puff_bursts: i32,
     pub prize_booth_found: bool,
+    /// R-30: the flippers, steel balls, bumpers, slingshots, rollover lanes,
+    /// plungers, the cells of each lit gate, the banks of drop targets, which
+    /// side's button you hold (left, right), the flipper you ride, the frame
+    /// you landed on it, where your feet were when a flipper launched you
+    /// (0 none) and that launch's rise so far (tenths of a row). None of it is
+    /// saved: gates and targets live in the tiles
+    pub flippers: Vec<Flipper>,
+    pub steel_balls: Vec<SteelBall>,
+    pub bumpers: Vec<Bumper>,
+    pub slings: Vec<Sling>,
+    pub lanes: Vec<Lane>,
+    pub plungers: Vec<Plunger>,
+    pub flip_gates: Vec<Vec<(i32, i32)>>,
+    pub target_banks: Vec<TargetBank>,
+    pub flip_held: [bool; 2],
+    pub riding_flipper: Option<usize>,
+    pub flip_landed: i64,
+    pub flip_prev_vy: f32,
+    pub flip_launch_y: f32,
+    pub flip_rise: i32,
+    /// R-30: the Jackpot Warden fight: which chest targets are lit, frames
+    /// until they light up again, whether the fight started and the frames
+    /// to its next tilt spark (not saved)
+    pub warden_lit: [bool; 3],
+    pub warden_relight: i32,
+    pub warden_fight: bool,
+    pub warden_spark: i32,
+    /// R-30: flips, bumper pops, drop targets knocked down, the best rise
+    /// from one flipper launch (tenths of a row), jackpots on the Warden and
+    /// whether you found the hidden bonus lane
+    pub flips: i32,
+    pub bumper_pops: i32,
+    pub targets_dropped: i32,
+    pub flip_best_rise: i32,
+    pub jackpots: i32,
+    pub bonus_lane_found: bool,
     /// 3.32: the little houses you can walk into and decorate (R-1 has two,
     /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,

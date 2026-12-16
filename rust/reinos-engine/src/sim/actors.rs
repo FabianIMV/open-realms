@@ -1196,6 +1196,11 @@ impl RealmWorld {
                     EnemyKind::JackCrate => self.jack_step(events, idx, dx, dy),
                     EnemyKind::StreamerSnake => self.snake_step(events, idx, dx, dy),
                     EnemyKind::BouncyBall => self.ball_step(events, idx),
+                    // R-30: Flipper Heights
+                    EnemyKind::TiltGremlin => self.gremlin_step(events, idx),
+                    EnemyKind::PopBug => self.pop_bug_step(idx),
+                    EnemyKind::RailRoller => self.rail_roller_step(idx),
+                    EnemyKind::ScoreSprite => self.score_sprite_step(idx, dx, dy),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1341,6 +1346,10 @@ impl RealmWorld {
                 }
                 // R-29: hounds, jacks in their crates, snakes and balls of the fair
                 if self.fair_contact(events, idx) {
+                    continue;
+                }
+                // R-30: pop bugs knock you back, score sprites steal orbs
+                if self.flipper_contact(events, idx) {
                     continue;
                 }
                 let e = &self.enemies[idx];
@@ -1646,6 +1655,15 @@ impl RealmWorld {
             // valve (which sets `stun` for that one hit) hurts it
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "IT'S AN INFLATABLE! PUMP ITS TAIL VALVE (X)", fxc::PINK);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = 0;
+        } else if g.kind == GuardianKind::JackpotWarden {
+            // R-30: only a jackpot (all three chest targets dimmed by steel
+            // balls, which sets `stun` for that one hit) hurts it
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "ONLY STEEL BALLS GET THROUGH! DIM ITS 3 TARGETS", fxc::CYAN);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
@@ -2329,6 +2347,9 @@ impl RealmWorld {
                 GuardianKind::GrandPuff => {
                     // R-29: moves in update_fair (hops, bounces, sits dazed)
                 }
+                GuardianKind::JackpotWarden => {
+                    // R-30: moves in update_flipper (hovers, throws sparks)
+                }
                 GuardianKind::ArmoredBeetle => {
                     // Camina hacia ti, escarba y embiste de lado a lado; en la
                     // fase 2 también salta (temblor al caer). Sólo un gigante lo
@@ -2537,6 +2558,11 @@ impl RealmWorld {
                 self.puff_contact(events);
                 return;
             }
+            // R-30: stomping the Jackpot Warden only clangs off its shell
+            if g.kind == GuardianKind::JackpotWarden {
+                self.warden_contact(events);
+                return;
+            }
             let stomp = p.vy > 0.0 && p.y + p.h - p.vy <= g.y + g.h * 0.5;
             let gx = g.x + g.w * 0.5;
             let dazed = (g.kind == GuardianKind::StormTitan && g.stun > 0)
@@ -2704,6 +2730,10 @@ impl RealmWorld {
                     pr.vx *= 0.97;
                     pr.vy = (pr.vy + 0.09).min(2.4);
                 }
+                ProjectileKind::TiltSpark => {
+                    // R-30: it crackles along with a little jitter
+                    pr.vy += (pr.life as f32 * 0.7).sin() * 0.15;
+                }
                 _ => {}
             }
             pr.x += pr.vx;
@@ -2761,6 +2791,7 @@ impl RealmWorld {
                         | ProjectileKind::BuzzSpark
                         | ProjectileKind::GlitchPixel
                         | ProjectileKind::Confetti
+                        | ProjectileKind::TiltSpark
                 ) {
                     let c = (pr.x / TS).floor() as i32;
                     let r = (pr.y / TS).floor() as i32;
@@ -2780,6 +2811,7 @@ impl RealmWorld {
                             ProjectileKind::BuzzSpark => fxc::YELLOW,
                             ProjectileKind::GlitchPixel => fxc::MAGENTA,
                             ProjectileKind::Confetti => fxc::YELLOW,
+                            ProjectileKind::TiltSpark => fxc::CYAN,
                             _ => fxc::BROWN,
                         };
                         self.fx(fxk::DEBRIS, pr.x, pr.y, col, 8);

@@ -32,9 +32,9 @@ fn worlds() -> &'static Mutex<HashMap<u32, RealmWorld>> {
     WORLDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub const VERSION: &str = "reinos-abiertos-rust 3.38.0";
+pub const VERSION: &str = "reinos-abiertos-rust 3.39.0";
 #[cfg(not(target_arch = "wasm32"))]
-static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.38.0\0";
+static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.39.0\0";
 
 fn create(level_index: u32) -> u32 {
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
@@ -304,6 +304,8 @@ pub extern "C" fn pe_load(handle: u32, len: u32) -> u32 {
 /// cmd 24: the air in an inflatable of Bounce Fair (R-29): `arg` =
 /// `col << 16 | row << 2 | stage` (stage 0 flat, 1 puffy, 2 taut) sets the
 /// whole inflatable at that cell to that stage, at once (even into you).
+/// cmd 25: swings the flippers of Flipper Heights (R-30): `arg` 1 the left
+/// ones, 2 the right ones, 3 both (as a tap of X, Y or both).
 /// Returns 1 if it worked.
 #[no_mangle]
 pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
@@ -386,6 +388,10 @@ pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
                 19 => {
                     // 3.32/3.33: walk into a house of any realm, or place furniture in it
                     return w.home_debug(arg);
+                }
+                25 => {
+                    // 3.39 (R-30): swings the flippers
+                    return w.debug_swing(arg) as u32;
                 }
                 24 => {
                     // 3.38 (R-29): sets the air in an inflatable

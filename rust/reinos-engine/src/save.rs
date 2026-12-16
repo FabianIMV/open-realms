@@ -464,6 +464,24 @@ impl RealmWorld {
                 ),
             );
         }
+        // R-30 (3.39): flips, bumper pops, drop targets knocked down, the best
+        // rise from one flipper launch, jackpots on the Warden and the hidden
+        // bonus lane. Flippers, balls and plungers aren't saved; the opened
+        // gates and knocked-down targets are in the tiles.
+        if self.realm == RealmId::Flipper {
+            kv(
+                "flipper",
+                format!(
+                    "{},{},{},{},{},{}",
+                    self.flips,
+                    self.bumper_pops,
+                    self.targets_dropped,
+                    self.flip_best_rise,
+                    self.jackpots,
+                    self.bonus_lane_found as i32
+                ),
+            );
+        }
         kv(
             "vetas",
             format!(
@@ -917,6 +935,18 @@ impl RealmWorld {
                 self.dome_chain_best = f[3].max(0);
                 self.puff_bursts = f[4].max(0);
                 self.prize_booth_found = f[5] == 1;
+            }
+        }
+        // R-30 (3.39): optional, older saves don't have it
+        if let Some(v) = map.get("flipper") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 6 {
+                self.flips = f[0].max(0);
+                self.bumper_pops = f[1].max(0);
+                self.targets_dropped = f[2].max(0);
+                self.flip_best_rise = f[3].max(0);
+                self.jackpots = f[4].max(0);
+                self.bonus_lane_found = f[5] == 1;
             }
         }
         if let Some(v) = map.get("portapapeles") {

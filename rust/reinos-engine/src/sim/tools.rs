@@ -278,6 +278,10 @@ impl RealmWorld {
                     self.trolley_tool(events);
                 }
             }
+            RealmId::Flipper => {
+                // X: the left flippers; Y: the right flippers
+                self.flipper_tool(events, input, fire_pressed, spin_pressed);
+            }
             RealmId::Fair => {
                 // X: the pump; Y: the valve
                 if fire_pressed {
@@ -903,6 +907,10 @@ impl RealmWorld {
             RealmId::Fair => {
                 self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
                 self.fx(fxk::SPARKLE, cx, fy, fxc::PINK, 12);
+            }
+            RealmId::Flipper => {
+                self.fx(fxk::RING, cx, fy, fxc::CYAN, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::MAGENTA, 12);
             }
         }
 

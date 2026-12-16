@@ -67,6 +67,7 @@ fn realm_veins(realm: RealmId) -> RealmVeins {
         RealmId::Tides => ("MINER NACRE", "I'm Nacre, a miner. Under the harbor there are mother-of-pearl veins that shine like the moon."),
         RealmId::Manor => ("MINER ONYX", "I'm Onyx, a miner. Under the manor there are onyx veins, black as a moonless night."),
         RealmId::Temple => ("MINER AMBER", "I'm Amber, a miner. Under the temple there are amber veins with bugs older than the Sphinx inside."),
+        RealmId::Flipper => ("MINER TOKEN", "I'm Token, a miner. Under the cabinet there are veins of neon glass, and coins that rolled down the slot years ago."),
         RealmId::Fair => ("MINER CONFETTI", "I'm Confetti, a miner. Under the fair there are veins of candy-striped rock, and prize tokens that fell through the boardwalk."),
         RealmId::Plaza => ("MINER ROSE", "I'm Rose, a miner. Under the mall there are veins of pink terrazzo, and coins that slipped out of the wishing fountains."),
         RealmId::Cartridge => ("MINER BITSY", "I'm Bitsy, a miner. Under the cartridge there are veins of solder and gold contacts. Shiny, and a little bit warm."),
@@ -98,6 +99,7 @@ pub fn plain(t: u8) -> bool {
             | tile::GLITCH_GROUND
             | tile::PLAZA_FLOOR
             | tile::FAIR_FLOOR
+            | tile::FLIP_FLOOR
     )
 }
 
@@ -144,6 +146,8 @@ fn walkable_eventually(t: u8) -> bool {
                 | tile::DOME_TAUT
                 | tile::TUBE_SOFT
                 | tile::TUBE_TAUT
+                | tile::DROP_TARGET
+                | tile::FLIP_GATE
         )
 }
 
@@ -403,6 +407,40 @@ impl Clearance {
             }
             for b in &w.balloons {
                 rects.push((b.x - 2.0 * TS, b.high_y - 4.0 * TS, b.x + crate::sim::fair::BALLOON_W + 2.0 * TS, b.low_y + 2.0 * TS));
+            }
+        }
+        // R-30: away from the flippers, bumpers, slingshots, lanes, plungers,
+        // the hoppers of the steel balls, the drop targets and the lit gates
+        if w.realm == RealmId::Flipper {
+            for f in &w.flippers {
+                let (x0, x1) = if f.side < 0 { (f.x, f.x + f.len) } else { (f.x - f.len, f.x) };
+                rects.push((x0 - 2.0 * TS, f.y - 4.0 * TS, x1 + 2.0 * TS, f.y + 3.0 * TS));
+            }
+            for b in &w.bumpers {
+                rects.push((b.x - 3.0 * TS, b.y - 3.0 * TS, b.x + 3.0 * TS, b.y + 3.0 * TS));
+            }
+            for s in &w.slings {
+                rects.push((s.x - 2.0 * TS, s.y - 2.0 * TS, s.x + s.w + 2.0 * TS, s.y + s.h + 2.0 * TS));
+            }
+            for l in &w.lanes {
+                rects.push((l.x - 2.0 * TS, l.y - 3.0 * TS, l.x + 2.0 * TS, l.y + 2.0 * TS));
+            }
+            for p in &w.plungers {
+                rects.push((p.x - 2.0 * TS, p.y - 6.0 * TS, p.x + 2.0 * TS, p.y + 2.0 * TS));
+            }
+            for b in &w.steel_balls {
+                rects.push((b.home_x - 3.0 * TS, b.home_y - 2.0 * TS, b.home_x + 3.0 * TS, b.home_y + 3.0 * TS));
+            }
+            for r in 0..w.rows {
+                for c in 0..w.cols {
+                    let (x, y) = (c as f32 * TS, r as f32 * TS);
+                    let t = w.tiles[r * w.cols + c];
+                    if matches!(t, tile::DROP_TARGET | tile::DROP_DOWN | tile::FLIP_GATE) {
+                        rects.push((x - 2.0 * TS, y - 2.0 * TS, x + 3.0 * TS, y + 3.0 * TS));
+                    } else if t == tile::VINE {
+                        rects.push((x - 2.0 * TS, y - TS, x + 3.0 * TS, y + 2.0 * TS));
+                    }
+                }
             }
         }
         // La arena del Desafío de Combate necesita suelo firme y parejo

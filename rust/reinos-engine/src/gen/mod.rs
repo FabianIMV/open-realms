@@ -33,6 +33,7 @@ mod halls;
 mod cartridge;
 mod plaza;
 mod fair;
+pub(crate) mod flipper;
 
 use crate::types::*;
 
@@ -486,6 +487,30 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         dome_chain_best: 0,
         puff_bursts: 0,
         prize_booth_found: false,
+        flippers: Vec::new(),
+        steel_balls: Vec::new(),
+        bumpers: Vec::new(),
+        slings: Vec::new(),
+        lanes: Vec::new(),
+        plungers: Vec::new(),
+        flip_gates: Vec::new(),
+        target_banks: Vec::new(),
+        flip_held: [false; 2],
+        riding_flipper: None,
+        flip_landed: -1000,
+        flip_prev_vy: 0.0,
+        flip_launch_y: 0.0,
+        flip_rise: 0,
+        warden_lit: [true; 3],
+        warden_relight: 0,
+        warden_fight: false,
+        warden_spark: 0,
+        flips: 0,
+        bumper_pops: 0,
+        targets_dropped: 0,
+        flip_best_rise: 0,
+        jackpots: 0,
+        bonus_lane_found: false,
         home: Home::default(),
         star_kills: 0,
         golden_kills: 0,
@@ -1332,7 +1357,8 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         25 => halls::build(),
         26 => cartridge::build(),
         27 => plaza::build(),
-        _ => fair::build(),
+        28 => fair::build(),
+        _ => flipper::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los

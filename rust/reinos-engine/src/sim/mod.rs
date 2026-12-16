@@ -33,6 +33,7 @@ pub(crate) mod halls;
 pub(crate) mod cartridge;
 pub(crate) mod plaza;
 pub(crate) mod fair;
+pub(crate) mod flipper;
 pub mod home;
 mod fishing;
 mod interact;
@@ -272,6 +273,13 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "fair"
             }
         }
+        RealmId::Flipper => {
+            if pr > flipper::G && pr <= flipper::MECH + 3 {
+                "caves"
+            } else {
+                "flipper"
+            }
+        }
     }
 }
 
@@ -392,6 +400,7 @@ impl RealmWorld {
         self.cartridge_reset();
         self.plaza_reset();
         self.fair_reset();
+        self.flipper_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
         self.player.vx = 0.0;
@@ -424,6 +433,7 @@ impl RealmWorld {
         self.cartridge_reset();
         self.plaza_reset();
         self.fair_reset();
+        self.flipper_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
         self.player.y = s.y - self.player.h;
@@ -738,6 +748,7 @@ impl RealmWorld {
         self.update_cartridge(&mut events);
         self.update_plaza(&mut events);
         self.update_fair(&mut events);
+        self.update_flipper(&mut events, input);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
         self.update_symphony(&mut events);
@@ -1333,6 +1344,10 @@ impl RealmWorld {
         // R-29: you stand (and ride) on balloon platforms
         if self.realm == RealmId::Fair {
             self.balloon_land(prev_bottom, input);
+        }
+        // R-30: you stand (and get launched) on the flippers
+        if self.realm == RealmId::Flipper {
+            self.flipper_land(prev_bottom, input);
         }
         if self.player.on_ground {
             if self.player.hooked {

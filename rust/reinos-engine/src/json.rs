@@ -947,6 +947,63 @@ impl RealmWorld {
             j.kint("domeChain", self.dome_chain as i64);
             j.kf("puffFace", self.puff_face);
         }
+        if self.realm == RealmId::Flipper {
+            fn flat(j: &mut Json, key: &str, vals: &[f32]) {
+                j.key(key);
+                j.ch('[');
+                for (k, v) in vals.iter().enumerate() {
+                    if k > 0 {
+                        j.ch(',');
+                    }
+                    j.f1(*v);
+                }
+                j.raw("],");
+            }
+            // [x, y, side, length, angle in degrees] of each flipper
+            let v: Vec<f32> = self
+                .flippers
+                .iter()
+                .flat_map(|f| [f.x, f.y, f.side as f32, f.len, f.angle.to_degrees()])
+                .collect();
+            flat(&mut j, "flippers", &v);
+            // [x, y] of each steel ball in play
+            let v: Vec<f32> = self.steel_balls.iter().filter(|b| b.respawn == 0).flat_map(|b| [b.x, b.y]).collect();
+            flat(&mut j, "steelBalls", &v);
+            // [x, y, radius, flash] of each pop bumper
+            let v: Vec<f32> = self.bumpers.iter().flat_map(|b| [b.x, b.y, b.r, b.flash as f32]).collect();
+            flat(&mut j, "bumpers", &v);
+            // [x, y, w, h, side, flash] of each slingshot
+            let v: Vec<f32> = self
+                .slings
+                .iter()
+                .flat_map(|s| [s.x, s.y, s.w, s.h, s.side as f32, s.flash as f32])
+                .collect();
+            flat(&mut j, "slings", &v);
+            // [x, y, letter (char code), lit, group] of each rollover lane
+            let v: Vec<f32> = self
+                .lanes
+                .iter()
+                .flat_map(|l| [l.x, l.y, l.letter as f32, l.lit as i32 as f32, l.group as f32])
+                .collect();
+            flat(&mut j, "lanes", &v);
+            // [x, y, pull 0..60] of each plunger
+            let v: Vec<f32> = self.plungers.iter().flat_map(|p| [p.x, p.y, p.charge as f32]).collect();
+            flat(&mut j, "plungers", &v);
+            flat(&mut j, "flipHeld", &[self.flip_held[0] as i32 as f32, self.flip_held[1] as i32 as f32]);
+            j.kint("ridingFlipper", self.riding_flipper.map(|i| i as i64).unwrap_or(-1));
+            j.kint("flipRise", if self.flip_launch_y > 0.0 { self.flip_rise as i64 } else { 0 });
+            // The Warden: [shield x, then x, y, lit of its three targets, frames
+            // until they light again]
+            if self.guardian.as_ref().is_some_and(|g| g.kind == GuardianKind::JackpotWarden) {
+                let mut v = vec![self.warden_shield()];
+                for k in 0..3 {
+                    let (x, y) = self.warden_target(k);
+                    v.extend([x, y, self.warden_lit[k] as i32 as f32]);
+                }
+                v.push(self.warden_relight as f32);
+                flat(&mut j, "warden", &v);
+            }
+        }
         if self.realm == RealmId::Lantern {
             // [id, x, y, apoyo] de los faroles encendidos
             j.key("faroles");
@@ -1097,6 +1154,15 @@ impl RealmWorld {
         j.kint("domeChainBest", self.dome_chain_best as i64);
         j.kint("puffBursts", self.puff_bursts as i64);
         j.kb("prizeBoothFound", self.prize_booth_found);
+        j.kint("flips", self.flips as i64);
+        j.kint("bumperPops", self.bumper_pops as i64);
+        j.kint("targetsDropped", self.targets_dropped as i64);
+        j.kint("flipBestRise", self.flip_best_rise as i64);
+        j.kint("jackpots", self.jackpots as i64);
+        j.kb("bonusLaneFound", self.bonus_lane_found);
+        let (banks_down, banks_total) = self.banks_down();
+        j.kint("banksDown", banks_down as i64);
+        j.kint("banksTotal", banks_total as i64);
         j.kint("veinsBroken", self.veins_broken as i64);
         j.kint("gemsBroken", self.gems_broken as i64);
         j.kint("starKills", self.star_kills as i64);

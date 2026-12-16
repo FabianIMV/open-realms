@@ -39,6 +39,11 @@ impl RealmWorld {
                 || w.shrines.iter().any(|s| (x - s.x).abs() < 2.5 * TS)
                 || w.brawls.iter().any(|b| (x - b.x).abs() < 1.6 * TS)
                 || w.fishing_spots.iter().any(|f| (x - f.x).abs() < 1.2 * TS)
+                // R-30: not under a flipper
+                || w.flippers.iter().any(|f| {
+                    let tip = f.x - f.side as f32 * f.len;
+                    x > f.x.min(tip) - 1.5 * TS && x < f.x.max(tip) + 1.5 * TS
+                })
         };
         for s in [side, -side] {
             for k in GONG_MIN..=GONG_MAX {
