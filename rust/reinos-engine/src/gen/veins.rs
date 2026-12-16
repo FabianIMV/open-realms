@@ -67,6 +67,7 @@ fn realm_veins(realm: RealmId) -> RealmVeins {
         RealmId::Tides => ("MINER NACRE", "I'm Nacre, a miner. Under the harbor there are mother-of-pearl veins that shine like the moon."),
         RealmId::Manor => ("MINER ONYX", "I'm Onyx, a miner. Under the manor there are onyx veins, black as a moonless night."),
         RealmId::Temple => ("MINER AMBER", "I'm Amber, a miner. Under the temple there are amber veins with bugs older than the Sphinx inside."),
+        RealmId::Fair => ("MINER CONFETTI", "I'm Confetti, a miner. Under the fair there are veins of candy-striped rock, and prize tokens that fell through the boardwalk."),
         RealmId::Plaza => ("MINER ROSE", "I'm Rose, a miner. Under the mall there are veins of pink terrazzo, and coins that slipped out of the wishing fountains."),
         RealmId::Cartridge => ("MINER BITSY", "I'm Bitsy, a miner. Under the cartridge there are veins of solder and gold contacts. Shiny, and a little bit warm."),
         RealmId::Halls => ("MINER GROUT", "I'm Grout, a miner. Under the carpet there are veins of old plaster, and gems nobody has dusted in years."),
@@ -96,6 +97,7 @@ pub fn plain(t: u8) -> bool {
             | tile::CARPET
             | tile::GLITCH_GROUND
             | tile::PLAZA_FLOOR
+            | tile::FAIR_FLOOR
     )
 }
 
@@ -136,6 +138,12 @@ fn walkable_eventually(t: u8) -> bool {
                 | tile::SEAM
                 | tile::GLITCH_GATE
                 | tile::SHUTTER
+                | tile::PUFF_SOFT
+                | tile::PUFF_TAUT
+                | tile::DOME_SOFT
+                | tile::DOME_TAUT
+                | tile::TUBE_SOFT
+                | tile::TUBE_TAUT
         )
 }
 
@@ -377,6 +385,24 @@ impl Clearance {
                         _ => {}
                     }
                 }
+            }
+        }
+        // R-29: away from the inflatables (they puff up and go flat), the
+        // ball pit, the vines and the paths of the balloon platforms
+        if w.realm == RealmId::Fair {
+            for r in 0..w.rows {
+                for c in 0..w.cols {
+                    let (x, y) = (c as f32 * TS, r as f32 * TS);
+                    let t = w.tiles[r * w.cols + c];
+                    if crate::sim::fair::is_inflatable(t) || t == tile::BALL_PIT {
+                        rects.push((x - 2.0 * TS, y - 2.0 * TS, x + 3.0 * TS, y + 3.0 * TS));
+                    } else if t == tile::VINE {
+                        rects.push((x - 2.0 * TS, y - TS, x + 3.0 * TS, y + 2.0 * TS));
+                    }
+                }
+            }
+            for b in &w.balloons {
+                rects.push((b.x - 2.0 * TS, b.high_y - 4.0 * TS, b.x + crate::sim::fair::BALLOON_W + 2.0 * TS, b.low_y + 2.0 * TS));
             }
         }
         // La arena del Desafío de Combate necesita suelo firme y parejo

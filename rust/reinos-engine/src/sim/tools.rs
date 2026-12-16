@@ -278,6 +278,14 @@ impl RealmWorld {
                     self.trolley_tool(events);
                 }
             }
+            RealmId::Fair => {
+                // X: the pump; Y: the valve
+                if fire_pressed {
+                    self.pump_tool(events);
+                } else if spin_pressed {
+                    self.valve_tool(events);
+                }
+            }
         }
     }
 
@@ -891,6 +899,10 @@ impl RealmWorld {
             RealmId::Plaza => {
                 self.fx(fxk::RING, cx, fy, fxc::PINK, 18);
                 self.fx(fxk::SPARKLE, cx, fy, fxc::CYAN, 12);
+            }
+            RealmId::Fair => {
+                self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::PINK, 12);
             }
         }
 

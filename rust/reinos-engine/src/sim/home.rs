@@ -42,7 +42,7 @@ pub fn room_col(i: usize) -> i32 {
 
 /// The name of house `i` of a realm (shown in the hints)
 pub fn house_name(level: usize, i: usize) -> &'static str {
-    const NAMES: [&str; 28] = [
+    const NAMES: [&str; 29] = [
         "YOUR HOUSE",
         "INKWELL COTTAGE",
         "LODESTONE COTTAGE",
@@ -71,6 +71,7 @@ pub fn house_name(level: usize, i: usize) -> &'static str {
         "BREAK ROOM CUBICLE",
         "SAVE POINT SHACK",
         "KIOSK LOFT",
+        "PUFFY TENT",
     ];
     match (level, i) {
         (0, 1) => "GUEST COTTAGE",
@@ -83,7 +84,7 @@ pub fn house_name(level: usize, i: usize) -> &'static str {
 /// them): (wallpaper, floor), indexes into `WALLPAPERS` and `FLOORS`. The
 /// pattern book still offers only what is unlocked.
 pub fn starter_look(level: usize) -> (u8, u8) {
-    const LOOK: [(u8, u8); 28] = [
+    const LOOK: [(u8, u8); 29] = [
         (0, 0), // R-1 Root Village (unchanged)
         (0, 1), // R-2 ink: cream stripes, checker tiles
         (2, 1), // R-3 magnet: sky dots, checker tiles
@@ -112,6 +113,7 @@ pub fn starter_look(level: usize) -> (u8, u8) {
         (0, 2), // R-26 halls: cream stripes, woven straw
         (4, 1), // R-27 cartridge: starry night, checker tiles
         (3, 3), // R-28 plaza: rose damask, marble
+        (2, 1), // R-29 fair: sky dots, checker tiles
     ];
     LOOK.get(level).copied().unwrap_or((0, 0))
 }

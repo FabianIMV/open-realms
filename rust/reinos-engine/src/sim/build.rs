@@ -44,7 +44,8 @@ impl RealmWorld {
             | RealmId::Reverie
             | RealmId::Halls
             | RealmId::Cartridge
-            | RealmId::Plaza => tile::BUILT,
+            | RealmId::Plaza
+            | RealmId::Fair => tile::BUILT,
             RealmId::Magnet => {
                 if self.player.polarity == 1 {
                     tile::MAGNET_BLUE
@@ -157,7 +158,8 @@ impl RealmWorld {
             | RealmId::Reverie
             | RealmId::Halls
             | RealmId::Cartridge
-            | RealmId::Plaza => fxc::ORANGE,
+            | RealmId::Plaza
+            | RealmId::Fair => fxc::ORANGE,
             RealmId::Magnet => {
                 if t == tile::MAGNET_RED {
                     fxc::RED
@@ -245,6 +247,9 @@ impl RealmWorld {
                 }
                 RealmId::Plaza => {
                     "Shipping box! Too light for a cart plate: only a rolling cart presses one • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Fair => {
+                    "Prize crate! It never takes air: pump and valve leave it alone • B (Dash) or ▼ in the air takes it back"
                 }
             };
             self.show_hint(tip, 300);

@@ -179,6 +179,14 @@ impl RealmWorld {
                 tiles[i] = self.pristine_tiles.get(i).copied().unwrap_or(tiles[i]);
             }
         }
+        // R-29: the air in the inflatables isn't saved
+        for (i, t) in tiles.iter_mut().enumerate() {
+            if let Some(&p) = self.pristine_tiles.get(i) {
+                if crate::sim::fair::is_inflatable(p) {
+                    *t = p;
+                }
+            }
+        }
         // R-27: pasted blocks are only a copy: they aren't saved
         for &(c, r, _, under) in &self.pasted {
             let i = r as usize * self.cols + c as usize;
@@ -435,6 +443,24 @@ impl RealmWorld {
                     self.bust_splashes,
                     self.bust_skyhigh,
                     self.hidden_store_found as i32
+                ),
+            );
+        }
+        // R-29 (3.38): pumps, valves, hounds popped for good, the best run of
+        // taut-dome bounces, seams burst on Grand Puff and the hidden prize
+        // booth. The air in the inflatables and balloons isn't saved: you
+        // always load with everything as it was built.
+        if self.realm == RealmId::Fair {
+            kv(
+                "feria",
+                format!(
+                    "{},{},{},{},{},{}",
+                    self.fair_pumps,
+                    self.fair_valves,
+                    self.hound_pops,
+                    self.dome_chain_best,
+                    self.puff_bursts,
+                    self.prize_booth_found as i32
                 ),
             );
         }
@@ -879,6 +905,18 @@ impl RealmWorld {
                 self.bust_splashes = f[3].max(0);
                 self.bust_skyhigh = f[4].max(0);
                 self.hidden_store_found = f[5] == 1;
+            }
+        }
+        // R-29 (3.38): optional, older saves don't have it
+        if let Some(v) = map.get("feria") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 6 {
+                self.fair_pumps = f[0].max(0);
+                self.fair_valves = f[1].max(0);
+                self.hound_pops = f[2].max(0);
+                self.dome_chain_best = f[3].max(0);
+                self.puff_bursts = f[4].max(0);
+                self.prize_booth_found = f[5] == 1;
             }
         }
         if let Some(v) = map.get("portapapeles") {

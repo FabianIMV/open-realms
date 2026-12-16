@@ -65,6 +65,10 @@ impl RealmWorld {
         if self.enemies[idx].kind == EnemyKind::CheckerSlime && self.split_slime(events, idx, amount, dir) {
             return;
         }
+        // R-29: the first hit on a balloon hound pops it into a small one
+        if self.enemies[idx].kind == EnemyKind::BalloonHound && self.shrink_hound(events, idx, amount, dir) {
+            return;
+        }
         let e = &mut self.enemies[idx];
         e.hp -= amount;
         e.hurt_timer = 14;
@@ -100,6 +104,12 @@ impl RealmWorld {
             }
             if kind == EnemyKind::Shadeling {
                 self.shades_lit += 1;
+            }
+            // R-29: a balloon hound popped for good
+            if kind == EnemyKind::BalloonHound {
+                self.hound_pops += 1;
+                self.fx(fxk::SPARKLE, ex, ey, fxc::PINK, 10);
+                events.push(RealmEvent::Sfx("balloon_pop"));
             }
             // R-25: critters of the dream layer
             if matches!(kind, EnemyKind::DaydreamMoth | EnemyKind::Doorling) {
@@ -216,6 +226,12 @@ impl RealmWorld {
                     e.vy = 0.0;
                     e.state = 0;
                     e.timer = 0;
+                    // R-29: popped hounds and jacks come back full size
+                    if matches!(e.kind, EnemyKind::BalloonHound | EnemyKind::JackCrate) {
+                        let (sw, sh, _) = e.kind.stats();
+                        e.w = sw;
+                        e.h = sh;
+                    }
                 }
                 continue;
             }
@@ -1175,6 +1191,11 @@ impl RealmWorld {
                     EnemyKind::FloorSweeper => self.sweeper_step(idx),
                     EnemyKind::Mannequin => self.mannequin_step(idx, dx, dy),
                     EnemyKind::CourtGull => self.court_gull_step(idx, dx, dy),
+                    // R-29: Bounce Fair
+                    EnemyKind::BalloonHound => self.hound_step(events, idx, dx, dy),
+                    EnemyKind::JackCrate => self.jack_step(events, idx, dx, dy),
+                    EnemyKind::StreamerSnake => self.snake_step(events, idx, dx, dy),
+                    EnemyKind::BouncyBall => self.ball_step(events, idx),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1316,6 +1337,10 @@ impl RealmWorld {
                 }
                 // R-28: carts, sweepers, mannequins and gulls of the plaza
                 if self.plaza_contact(events, idx) {
+                    continue;
+                }
+                // R-29: hounds, jacks in their crates, snakes and balls of the fair
+                if self.fair_contact(events, idx) {
                     continue;
                 }
                 let e = &self.enemies[idx];
@@ -1612,6 +1637,15 @@ impl RealmWorld {
             // sets `stun` for that one hit) hurts it
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "SOLID MARBLE! FLIP IT INTO THE FOUNTAIN (X)", fxc::PINK);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = 0;
+        } else if g.kind == GuardianKind::GrandPuff {
+            // R-29: an inflatable; only a seam burst by pumping its tail
+            // valve (which sets `stun` for that one hit) hurts it
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "IT'S AN INFLATABLE! PUMP ITS TAIL VALVE (X)", fxc::PINK);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
@@ -2292,6 +2326,9 @@ impl RealmWorld {
                 GuardianKind::MarbleBust => {
                     // R-28: moves in update_plaza (rolls on the decks, splashes)
                 }
+                GuardianKind::GrandPuff => {
+                    // R-29: moves in update_fair (hops, bounces, sits dazed)
+                }
                 GuardianKind::ArmoredBeetle => {
                     // Camina hacia ti, escarba y embiste de lado a lado; en la
                     // fase 2 también salta (temblor al caer). Sólo un gigante lo
@@ -2495,6 +2532,11 @@ impl RealmWorld {
                 self.duke_contact(events);
                 return;
             }
+            // R-29: stomping Grand Puff only bounces you off
+            if g.kind == GuardianKind::GrandPuff {
+                self.puff_contact(events);
+                return;
+            }
             let stomp = p.vy > 0.0 && p.y + p.h - p.vy <= g.y + g.h * 0.5;
             let gx = g.x + g.w * 0.5;
             let dazed = (g.kind == GuardianKind::StormTitan && g.stun > 0)
@@ -2657,6 +2699,11 @@ impl RealmWorld {
                     pr.vy = (pr.vy + 0.06).min(2.2);
                     pr.vx = (pr.life as f32 * 0.09).sin() * 1.3;
                 }
+                ProjectileKind::Confetti => {
+                    // R-29: it bursts out fast and flutters down slowly
+                    pr.vx *= 0.97;
+                    pr.vy = (pr.vy + 0.09).min(2.4);
+                }
                 _ => {}
             }
             pr.x += pr.vx;
@@ -2713,6 +2760,7 @@ impl RealmWorld {
                         | ProjectileKind::LeafBlade
                         | ProjectileKind::BuzzSpark
                         | ProjectileKind::GlitchPixel
+                        | ProjectileKind::Confetti
                 ) {
                     let c = (pr.x / TS).floor() as i32;
                     let r = (pr.y / TS).floor() as i32;
@@ -2731,6 +2779,7 @@ impl RealmWorld {
                             ProjectileKind::LeafBlade => fxc::GREEN,
                             ProjectileKind::BuzzSpark => fxc::YELLOW,
                             ProjectileKind::GlitchPixel => fxc::MAGENTA,
+                            ProjectileKind::Confetti => fxc::YELLOW,
                             _ => fxc::BROWN,
                         };
                         self.fx(fxk::DEBRIS, pr.x, pr.y, col, 8);

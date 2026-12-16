@@ -37,10 +37,11 @@ pub enum RealmId {
     Halls = 25,
     Cartridge = 26,
     Plaza = 27,
+    Fair = 28,
 }
 
-/// Number of realms (R-1 to R-28)
-pub const REALM_COUNT: usize = 28;
+/// Number of realms (R-1 to R-29)
+pub const REALM_COUNT: usize = 29;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -72,7 +73,8 @@ impl RealmId {
             24 => RealmId::Reverie,
             25 => RealmId::Halls,
             26 => RealmId::Cartridge,
-            _ => RealmId::Plaza,
+            27 => RealmId::Plaza,
+            _ => RealmId::Fair,
         }
     }
 
@@ -106,6 +108,7 @@ impl RealmId {
             RealmId::Halls => "halls",
             RealmId::Cartridge => "cartridge",
             RealmId::Plaza => "plaza",
+            RealmId::Fair => "fair",
         }
     }
 }
@@ -435,7 +438,32 @@ pub mod tile {
     /// fast enough presses it; you are much too light
     pub const CART_PLATE: u8 = 157;
     pub const CART_PLATE_DOWN: u8 = 158;
-    pub const COUNT: u8 = 159;
+    /// Fairground boardwalk (R-29): the candy-striped floors of Bounce Fair
+    pub const FAIR_FLOOR: u8 = 159;
+    /// Striped tent canvas (R-29): the walls, towers and roofs of the fair
+    pub const FAIR_WALL: u8 = 160;
+    /// Inflatables (R-29), three stages each: flat (a thin, passable skin),
+    /// puffy (a soft solid block) and taut (solid and bouncy). X pumps one
+    /// stage up, Y lets one stage of air out. Never saved: they go back to
+    /// how the map built them when you travel, respawn or load.
+    /// Puffy blocks: they stack into walls and steps
+    pub const PUFF_FLAT: u8 = 161;
+    pub const PUFF_SOFT: u8 = 162;
+    pub const PUFF_TAUT: u8 = 163;
+    /// Bounce domes: trampolines set into the floor; the more air, the
+    /// higher they throw you
+    pub const DOME_FLAT: u8 = 164;
+    pub const DOME_SOFT: u8 = 165;
+    pub const DOME_TAUT: u8 = 166;
+    /// Inflatable tubes: deflated in a gap they leave a pit, inflated they
+    /// fill it; at head height, deflate one to crawl under it
+    pub const TUBE_FLAT: u8 = 167;
+    pub const TUBE_SOFT: u8 = 168;
+    pub const TUBE_TAUT: u8 = 169;
+    /// Foam balls (R-29): the Ball Pit Lagoon. You sink slowly through them
+    /// and can swim back up, and you never run out of air
+    pub const BALL_PIT: u8 = 170;
+    pub const COUNT: u8 = 171;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -494,6 +522,10 @@ pub fn is_solid(t: u8) -> bool {
             | tile::DREAM_FAINT
             | tile::WAKE_FAINT
             | tile::SEAM_OPEN
+            | tile::PUFF_FLAT
+            | tile::DOME_FLAT
+            | tile::TUBE_FLAT
+            | tile::BALL_PIT
     )
 }
 
@@ -544,6 +576,8 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::MISSING
             | tile::PLAZA_FLOOR
             | tile::PLAZA_WALL
+            | tile::FAIR_FLOOR
+            | tile::FAIR_WALL
     )
 }
 
@@ -903,6 +937,18 @@ pub enum EnemyKind {
     Mannequin,
     /// Food court gull (R-28): swoops down and snatches your orbs
     CourtGull,
+    /// Balloon hound (R-29): a balloon-animal dog that hops after you. A
+    /// stomp pops it into a small squeaky one that runs away; stomp that
+    /// one too and it pops for good
+    BalloonHound,
+    /// Jack-in-the-crate (R-29): a harmless crate until you walk near, then
+    /// a spring-necked jester pops up out of it
+    JackCrate,
+    /// Streamer snake (R-29): slithers up and down a wall and lashes out a
+    /// long party-streamer tongue
+    StreamerSnake,
+    /// Bouncing ball (R-29): a big striped ball that ricochets around
+    BouncyBall,
 }
 
 impl EnemyKind {
@@ -1036,6 +1082,10 @@ impl EnemyKind {
             EnemyKind::FloorSweeper => "floor_sweeper",
             EnemyKind::Mannequin => "mannequin",
             EnemyKind::CourtGull => "court_gull",
+            EnemyKind::BalloonHound => "balloon_hound",
+            EnemyKind::JackCrate => "jack_crate",
+            EnemyKind::StreamerSnake => "streamer_snake",
+            EnemyKind::BouncyBall => "bouncy_ball",
         }
     }
 
@@ -1130,6 +1180,10 @@ impl EnemyKind {
             EnemyKind::FloorSweeper => (30.0, 20.0, 2),
             EnemyKind::Mannequin => (20.0, 40.0, 2),
             EnemyKind::CourtGull => (26.0, 18.0, 1),
+            EnemyKind::BalloonHound => (30.0, 24.0, 3),
+            EnemyKind::JackCrate => (26.0, 26.0, 1),
+            EnemyKind::StreamerSnake => (16.0, 28.0, 1),
+            EnemyKind::BouncyBall => (28.0, 28.0, 1),
         }
     }
 
@@ -1306,6 +1360,13 @@ pub enum GuardianKind {
     /// Each splash hurts it, and it climbs back up faster. In its fury it
     /// flips the escalators itself now and then
     MarbleBust,
+    /// Grand Puff, the Bounce Dragon (R-29): a huge inflatable dragon that
+    /// bounces around the Big Top. Stomping it only bounces you off: when it
+    /// sits dazed after a big bounce, pump (X) the air valve on its tail
+    /// until a seam bursts. It patches itself up and bounces higher and
+    /// faster each time. In its fury it bounces twice as often and puffs
+    /// out bursts of confetti
+    GrandPuff,
 }
 
 impl GuardianKind {
@@ -1339,6 +1400,7 @@ impl GuardianKind {
             GuardianKind::OldFlicker => "old_flicker",
             GuardianKind::FragmentedSprite => "fragmented_sprite",
             GuardianKind::MarbleBust => "marble_bust",
+            GuardianKind::GrandPuff => "grand_puff",
         }
     }
 }
@@ -1789,6 +1851,13 @@ pub enum DecorKind {
     NeonSign,
     MallBench,
     DryFountain,
+    /// Bounce Fair (R-29): a bunting pole, a candy-striped tent, a bunch of
+    /// balloons, a Ferris wheel and a prize stand
+    BuntingPole,
+    CandyTent,
+    BalloonBunch,
+    FerrisWheel,
+    PrizeStand,
 }
 
 impl DecorKind {
@@ -1877,6 +1946,11 @@ impl DecorKind {
             DecorKind::NeonSign => "neon_sign",
             DecorKind::MallBench => "mall_bench",
             DecorKind::DryFountain => "dry_fountain",
+            DecorKind::BuntingPole => "bunting_pole",
+            DecorKind::CandyTent => "candy_tent",
+            DecorKind::BalloonBunch => "balloon_bunch",
+            DecorKind::FerrisWheel => "ferris_wheel",
+            DecorKind::PrizeStand => "prize_stand",
         }
     }
 }
@@ -1952,6 +2026,9 @@ pub enum ProjectileKind {
     /// Glitch pixel of the Fragmented Sprite (R-27): flies straight and
     /// pops on the first wall
     GlitchPixel,
+    /// Confetti (R-29): bursts of it puffed out by Grand Puff in its fury;
+    /// it flutters down slowly
+    Confetti,
 }
 
 impl ProjectileKind {
@@ -1988,6 +2065,7 @@ impl ProjectileKind {
             ProjectileKind::StaticSpark => "static_spark",
             ProjectileKind::BuzzSpark => "buzz_spark",
             ProjectileKind::GlitchPixel => "glitch_pixel",
+            ProjectileKind::Confetti => "confetti",
         }
     }
 }
@@ -2371,6 +2449,25 @@ pub struct Trolley {
     pub on_ground: bool,
     /// Frames left of the lift up the next escalator step
     pub lift: i32,
+}
+
+/// R-29: a balloon platform: a board hung under a big balloon. Pumped taut
+/// it rises slowly (carrying you), puffy it hovers, flat it sinks back down.
+/// Not saved: it goes back home when you travel, respawn or load
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Balloon {
+    /// Left edge and top of the board (you stand at `y`)
+    pub x: f32,
+    pub y: f32,
+    /// The lowest and highest the board goes
+    pub low_y: f32,
+    pub high_y: f32,
+    /// Where it starts (and goes back to)
+    pub start_y: f32,
+    pub stage: u8,
+    pub start_stage: u8,
+    /// Frames left of the shake after you pump it past taut
+    pub wobble: i32,
 }
 
 pub struct RealmWorld {
@@ -2898,6 +2995,34 @@ pub struct RealmWorld {
     pub bust_splashes: i32,
     pub bust_skyhigh: i32,
     pub hidden_store_found: bool,
+    /// R-29: cooldown of the pump (X) and the valve (Y), the balloon
+    /// platforms, which one you ride, the cells of an inflatable shaking
+    /// after you pumped it past taut and the frames left of that shake, and
+    /// what the pump would work on now (kind, stage, x, y; kind 0 is
+    /// nothing). None of it is saved
+    pub pump_cool: i32,
+    pub balloons: Vec<Balloon>,
+    pub riding_balloon: Option<usize>,
+    pub wobble_cells: Vec<(i32, i32)>,
+    pub wobble_timer: i32,
+    pub pump_target: [f32; 4],
+    /// R-29: taut-dome bounces in a row without landing (not saved)
+    pub dome_chain: i32,
+    /// R-29: the Grand Puff fight: whether it started, its small hops since
+    /// the last big bounce and which way it faces (not saved; the pumps
+    /// since it sat down are kept in the guardian's `polarity`)
+    pub puff_fight: bool,
+    pub puff_hops: i32,
+    pub puff_face: f32,
+    /// R-29: pumps, valves, hounds popped for good, the best run of taut-dome
+    /// bounces, seams burst on Grand Puff and whether you found the hidden
+    /// prize booth
+    pub fair_pumps: i32,
+    pub fair_valves: i32,
+    pub hound_pops: i32,
+    pub dome_chain_best: i32,
+    pub puff_bursts: i32,
+    pub prize_booth_found: bool,
     /// 3.32: the little houses you can walk into and decorate (R-1 has two,
     /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,

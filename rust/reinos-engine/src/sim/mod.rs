@@ -32,6 +32,7 @@ pub(crate) mod reverie;
 pub(crate) mod halls;
 pub(crate) mod cartridge;
 pub(crate) mod plaza;
+pub(crate) mod fair;
 pub mod home;
 mod fishing;
 mod interact;
@@ -264,6 +265,13 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "plaza"
             }
         }
+        RealmId::Fair => {
+            if pr > 75 && pr <= 87 {
+                "caves"
+            } else {
+                "fair"
+            }
+        }
     }
 }
 
@@ -383,6 +391,7 @@ impl RealmWorld {
         self.halls_reset();
         self.cartridge_reset();
         self.plaza_reset();
+        self.fair_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
         self.player.vx = 0.0;
@@ -414,6 +423,7 @@ impl RealmWorld {
         self.halls_reset();
         self.cartridge_reset();
         self.plaza_reset();
+        self.fair_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
         self.player.y = s.y - self.player.h;
@@ -727,6 +737,7 @@ impl RealmWorld {
         self.update_halls(&mut events);
         self.update_cartridge(&mut events);
         self.update_plaza(&mut events);
+        self.update_fair(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
         self.update_symphony(&mut events);
@@ -751,12 +762,22 @@ impl RealmWorld {
         let cc = (self.pcx() / TS).floor() as i32;
         let cr = (self.pcy() / TS).floor() as i32;
         let hr = ((self.player.y + 4.0) / TS).floor() as i32;
-        let in_water = is_water(self.tile_at(cc, cr));
+        // R-29: you swim (slowly sinking) through the foam balls of the
+        // ball pit, and never run out of air in there
+        let in_pit = self.tile_at(cc, cr) == tile::BALL_PIT;
+        let head_pit = self.tile_at(cc, hr) == tile::BALL_PIT;
+        let in_water = is_water(self.tile_at(cc, cr)) || in_pit;
         let head_water = is_water(self.tile_at(cc, hr));
         if in_water && !self.player.swimming && self.player.vy > 3.0 {
             let (x, y) = (self.pcx(), self.player.y + self.player.h);
-            self.fx(fxk::SPLASH, x, y, fxc::SKY, 12);
-            events.push(RealmEvent::Sfx("splash"));
+            if in_pit {
+                self.fx(fxk::DEBRIS, x, y, fxc::PINK, 8);
+                self.fx(fxk::DEBRIS, x, y, fxc::SKY, 6);
+                events.push(RealmEvent::Sfx("ball_pit"));
+            } else {
+                self.fx(fxk::SPLASH, x, y, fxc::SKY, 12);
+                events.push(RealmEvent::Sfx("splash"));
+            }
         }
         self.player.swimming = in_water;
         if in_water {
@@ -1007,7 +1028,7 @@ impl RealmWorld {
                 }
                 let mut leap = false;
                 if jump_pressed {
-                    if !head_water {
+                    if !head_water && !head_pit {
                         // Cerca de la superficie: salto completo fuera del agua
                         p.vy = -10.4;
                         leap = true;
@@ -1024,6 +1045,10 @@ impl RealmWorld {
                 }
                 if !leap {
                     p.vy = p.vy.clamp(-7.5, 4.8);
+                }
+                if in_pit {
+                    // The foam balls hold you up: you sink slowly
+                    p.vy = p.vy.min(1.8);
                 }
             } else if self.grav_inv {
                 // R-13: gravedad invertida, caes hacia arriba
@@ -1242,6 +1267,9 @@ impl RealmWorld {
                         self.fx(fxk::DUST, x, y, fxc::WHITE, 8);
                         self.pillow_bounces += 1;
                         events.extend([RealmEvent::Sfx("pillow"), RealmEvent::Haptic("light")]);
+                    } else if fair::bounce_of(t) > 0.0 && !input.down {
+                        // R-29: taut inflatables (and puffy domes) throw you up
+                        self.fair_bounce(events, c, bc, t, input.jump);
                     } else if self.paint_at(c, bc) == paint::BLUE && !input.down {
                         self.player.vy = -BLUE_BOUNCE;
                         let x = c as f32 * TS + 16.0;
@@ -1251,6 +1279,7 @@ impl RealmWorld {
                     } else {
                         self.player.vy = 0.0;
                         self.player.on_ground = true;
+                        self.dome_chain = 0;
                         if !was_ground && fall_speed > 6.0 {
                             self.player.land_timer = 8;
                             let (x, y) = (self.pcx(), self.player.y + self.player.h);
@@ -1267,6 +1296,7 @@ impl RealmWorld {
                             && t != tile::WAKE_SOLID
                             && t != tile::CABINET
                             && !cartridge::is_pasted(t)
+                            && !fair::is_inflatable(t)
                         {
                             self.player.last_safe_x = self.player.x;
                             self.player.last_safe_y = self.player.y;
@@ -1299,6 +1329,10 @@ impl RealmWorld {
         // R-28: you stand (and ride) on your shopping cart
         if self.realm == RealmId::Plaza {
             self.cart_land(prev_bottom, input);
+        }
+        // R-29: you stand (and ride) on balloon platforms
+        if self.realm == RealmId::Fair {
+            self.balloon_land(prev_bottom, input);
         }
         if self.player.on_ground {
             if self.player.hooked {

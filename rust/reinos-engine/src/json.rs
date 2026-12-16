@@ -900,6 +900,53 @@ impl RealmWorld {
             }
             j.raw("],");
         }
+        if self.realm == RealmId::Fair {
+            j.kint("pumpCool", self.pump_cool as i64);
+            // [kind, stage, x, y] of what the pump works on now (kind 0
+            // nothing, 1 puffy block, 2 dome, 3 tube, 4 balloon, 5 Grand
+            // Puff's valve: then stage is the pumps so far)
+            j.key("pumpTarget");
+            j.ch('[');
+            for (k, v) in self.pump_target.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(*v);
+            }
+            j.raw("],");
+            // [frames left, c, r, c, r...] of an over-pumped inflatable shaking
+            j.key("wobble");
+            j.ch('[');
+            if self.wobble_timer > 0 {
+                j.int(self.wobble_timer as i64);
+                for &(c, r) in &self.wobble_cells {
+                    j.ch(',');
+                    j.int(c as i64);
+                    j.ch(',');
+                    j.int(r as i64);
+                }
+            }
+            j.raw("],");
+            // [x, y, stage, wobble] of each balloon platform (flat list)
+            j.key("balloons");
+            j.ch('[');
+            for (k, b) in self.balloons.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(b.x);
+                j.ch(',');
+                j.f1(b.y);
+                j.ch(',');
+                j.int(b.stage as i64);
+                j.ch(',');
+                j.int(b.wobble as i64);
+            }
+            j.raw("],");
+            j.kint("ridingBalloon", self.riding_balloon.map(|i| i as i64).unwrap_or(-1));
+            j.kint("domeChain", self.dome_chain as i64);
+            j.kf("puffFace", self.puff_face);
+        }
         if self.realm == RealmId::Lantern {
             // [id, x, y, apoyo] de los faroles encendidos
             j.key("faroles");
@@ -1044,6 +1091,12 @@ impl RealmWorld {
         j.kint("bustSplashes", self.bust_splashes as i64);
         j.kint("bustSkyhigh", self.bust_skyhigh as i64);
         j.kb("hiddenStoreFound", self.hidden_store_found);
+        j.kint("fairPumps", self.fair_pumps as i64);
+        j.kint("fairValves", self.fair_valves as i64);
+        j.kint("houndPops", self.hound_pops as i64);
+        j.kint("domeChainBest", self.dome_chain_best as i64);
+        j.kint("puffBursts", self.puff_bursts as i64);
+        j.kb("prizeBoothFound", self.prize_booth_found);
         j.kint("veinsBroken", self.veins_broken as i64);
         j.kint("gemsBroken", self.gems_broken as i64);
         j.kint("starKills", self.star_kills as i64);
