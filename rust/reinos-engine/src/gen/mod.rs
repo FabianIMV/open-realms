@@ -31,6 +31,7 @@ mod temple;
 mod reverie;
 mod halls;
 mod cartridge;
+mod plaza;
 
 use crate::types::*;
 
@@ -453,6 +454,21 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         sprite_flawless: 0,
         debug_menu_found: false,
         byte_bounces: 0,
+        esc_flipped: false,
+        flip_cool: 0,
+        esc_lift: 0,
+        trolley: None,
+        cart_cool: 0,
+        riding_cart: false,
+        shutter_links: Vec::new(),
+        bust_flip_timer: 0,
+        bust_floorless: true,
+        plaza_flips: 0,
+        cart_knocks: 0,
+        cart_drops: 0,
+        bust_splashes: 0,
+        bust_skyhigh: 0,
+        hidden_store_found: false,
         home: Home::default(),
         star_kills: 0,
         golden_kills: 0,
@@ -1297,7 +1313,8 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         23 => temple::build(),
         24 => reverie::build(),
         25 => halls::build(),
-        _ => cartridge::build(),
+        26 => cartridge::build(),
+        _ => plaza::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los

@@ -67,6 +67,7 @@ fn realm_veins(realm: RealmId) -> RealmVeins {
         RealmId::Tides => ("MINER NACRE", "I'm Nacre, a miner. Under the harbor there are mother-of-pearl veins that shine like the moon."),
         RealmId::Manor => ("MINER ONYX", "I'm Onyx, a miner. Under the manor there are onyx veins, black as a moonless night."),
         RealmId::Temple => ("MINER AMBER", "I'm Amber, a miner. Under the temple there are amber veins with bugs older than the Sphinx inside."),
+        RealmId::Plaza => ("MINER ROSE", "I'm Rose, a miner. Under the mall there are veins of pink terrazzo, and coins that slipped out of the wishing fountains."),
         RealmId::Cartridge => ("MINER BITSY", "I'm Bitsy, a miner. Under the cartridge there are veins of solder and gold contacts. Shiny, and a little bit warm."),
         RealmId::Halls => ("MINER GROUT", "I'm Grout, a miner. Under the carpet there are veins of old plaster, and gems nobody has dusted in years."),
         RealmId::Reverie => ("MINER TAFFY", "I'm Taffy, a miner. Under the meadow there are veins of pastel quartz: they hum a little if you listen."),
@@ -94,6 +95,7 @@ pub fn plain(t: u8) -> bool {
             | tile::ORE
             | tile::CARPET
             | tile::GLITCH_GROUND
+            | tile::PLAZA_FLOOR
     )
 }
 
@@ -133,6 +135,7 @@ fn walkable_eventually(t: u8) -> bool {
                 | tile::WAKE_SOLID
                 | tile::SEAM
                 | tile::GLITCH_GATE
+                | tile::SHUTTER
         )
 }
 

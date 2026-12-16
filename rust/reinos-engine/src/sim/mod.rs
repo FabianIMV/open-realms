@@ -31,6 +31,7 @@ pub(crate) mod temple;
 pub(crate) mod reverie;
 pub(crate) mod halls;
 pub(crate) mod cartridge;
+pub(crate) mod plaza;
 pub mod home;
 mod fishing;
 mod interact;
@@ -256,6 +257,13 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "cartridge"
             }
         }
+        RealmId::Plaza => {
+            if pr > 74 && pr <= 87 {
+                "caves"
+            } else {
+                "plaza"
+            }
+        }
     }
 }
 
@@ -374,6 +382,7 @@ impl RealmWorld {
         self.reverie_wake();
         self.halls_reset();
         self.cartridge_reset();
+        self.plaza_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
         self.player.vx = 0.0;
@@ -404,6 +413,7 @@ impl RealmWorld {
         self.reverie_wake();
         self.halls_reset();
         self.cartridge_reset();
+        self.plaza_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
         self.player.y = s.y - self.player.h;
@@ -716,6 +726,7 @@ impl RealmWorld {
         self.update_reverie(&mut events);
         self.update_halls(&mut events);
         self.update_cartridge(&mut events);
+        self.update_plaza(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
         self.update_symphony(&mut events);
@@ -1040,6 +1051,8 @@ impl RealmWorld {
         // R-13: con la gravedad invertida se salta hacia abajo
         let gs = self.grav_sign();
         let jump_mul = garden::jump_mul(self.size_state) * gs * manor::jump_mul(self.ghost_timer, self.possess_kind);
+        // R-28: no jumping on an escalator that runs down
+        let esc_lock = self.realm == RealmId::Plaza && self.on_down_escalator();
         let p = &mut self.player;
         if p.on_ground {
             p.drill_air = false;
@@ -1047,6 +1060,10 @@ impl RealmWorld {
             p.coyote = COYOTE;
             p.air_jumps = if self.upgrades.double_jump { 1 } else { 0 };
             p.gusts = if self.upgrades.double_gust { 2 } else { 1 };
+            if esc_lock {
+                p.coyote = 0;
+                p.air_jumps = 0;
+            }
         } else if p.coyote > 0 {
             p.coyote -= 1;
         }
@@ -1088,6 +1105,10 @@ impl RealmWorld {
         }
         if p.vy * gs >= 0.0 {
             p.jump_rising = false;
+        }
+
+        if esc_lock && jump_pressed {
+            self.plaza_no_jump();
         }
 
         // Dash = Super Taladro lateral: grietas, tus bloques y (en Raíces) la tierra
@@ -1274,6 +1295,10 @@ impl RealmWorld {
         // R-10: pompas en las que te montas o rebotas
         if self.realm == RealmId::Bubble {
             self.pompa_land(events, prev_bottom, input);
+        }
+        // R-28: you stand (and ride) on your shopping cart
+        if self.realm == RealmId::Plaza {
+            self.cart_land(prev_bottom, input);
         }
         if self.player.on_ground {
             if self.player.hooked {

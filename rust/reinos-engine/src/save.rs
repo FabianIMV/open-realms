@@ -420,6 +420,24 @@ impl RealmWorld {
             let clip = if self.clipboard <= 3 { self.clipboard } else { 0 };
             kv("portapapeles", clip.to_string());
         }
+        // R-28 (3.37): flips, critters bowled over by the cart, carts dropped,
+        // splashes of the Marble Bust, wins without touching the court floor
+        // and the hidden store. The escalators and the cart aren't saved:
+        // you always load with them running their own way and no cart out.
+        if self.realm == RealmId::Plaza {
+            kv(
+                "plaza",
+                format!(
+                    "{},{},{},{},{},{}",
+                    self.plaza_flips,
+                    self.cart_knocks,
+                    self.cart_drops,
+                    self.bust_splashes,
+                    self.bust_skyhigh,
+                    self.hidden_store_found as i32
+                ),
+            );
+        }
         kv(
             "vetas",
             format!(
@@ -849,6 +867,18 @@ impl RealmWorld {
                 self.sprite_flawless = f[4].max(0);
                 self.byte_bounces = f[5].max(0);
                 self.debug_menu_found = f[6] == 1;
+            }
+        }
+        // R-28 (3.37): optional, older saves don't have it
+        if let Some(v) = map.get("plaza") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 6 {
+                self.plaza_flips = f[0].max(0);
+                self.cart_knocks = f[1].max(0);
+                self.cart_drops = f[2].max(0);
+                self.bust_splashes = f[3].max(0);
+                self.bust_skyhigh = f[4].max(0);
+                self.hidden_store_found = f[5] == 1;
             }
         }
         if let Some(v) = map.get("portapapeles") {

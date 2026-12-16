@@ -43,7 +43,8 @@ impl RealmWorld {
             | RealmId::Temple
             | RealmId::Reverie
             | RealmId::Halls
-            | RealmId::Cartridge => tile::BUILT,
+            | RealmId::Cartridge
+            | RealmId::Plaza => tile::BUILT,
             RealmId::Magnet => {
                 if self.player.polarity == 1 {
                     tile::MAGNET_BLUE
@@ -155,7 +156,8 @@ impl RealmWorld {
             | RealmId::Temple
             | RealmId::Reverie
             | RealmId::Halls
-            | RealmId::Cartridge => fxc::ORANGE,
+            | RealmId::Cartridge
+            | RealmId::Plaza => fxc::ORANGE,
             RealmId::Magnet => {
                 if t == tile::MAGNET_RED {
                     fxc::RED
@@ -240,6 +242,9 @@ impl RealmWorld {
                 }
                 RealmId::Cartridge => {
                     "Pixel crate! Static scrambles it: only pasted data holds over a static pit • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Plaza => {
+                    "Shipping box! Too light for a cart plate: only a rolling cart presses one • B (Dash) or ▼ in the air takes it back"
                 }
             };
             self.show_hint(tip, 300);

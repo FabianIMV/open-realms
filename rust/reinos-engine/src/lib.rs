@@ -32,9 +32,9 @@ fn worlds() -> &'static Mutex<HashMap<u32, RealmWorld>> {
     WORLDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub const VERSION: &str = "reinos-abiertos-rust 3.36.0";
+pub const VERSION: &str = "reinos-abiertos-rust 3.37.0";
 #[cfg(not(target_arch = "wasm32"))]
-static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.36.0\0";
+static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.37.0\0";
 
 fn create(level_index: u32) -> u32 {
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
@@ -299,6 +299,8 @@ pub extern "C" fn pe_load(handle: u32, len: u32) -> u32 {
 /// without a cooldown.
 /// cmd 22: the clipboard in the Corrupted Cartridge (R-27: 0 empty, 1 data
 /// brick, 2 bounce byte, 3 heavy byte), with no cooldowns.
+/// cmd 23: the escalators and walkways of Dusk Plaza (R-28: 0 their own way,
+/// 1 flipped), at once and without a cooldown.
 /// Returns 1 if it worked.
 #[no_mangle]
 pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
@@ -381,6 +383,15 @@ pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
                 19 => {
                     // 3.32/3.33: walk into a house of any realm, or place furniture in it
                     return w.home_debug(arg);
+                }
+                23 => {
+                    // 3.37 (R-28): sets which way the escalators run
+                    if w.realm == types::RealmId::Plaza && arg <= 1 {
+                        w.esc_flipped = arg == 1;
+                        w.flip_cool = 0;
+                        return 1;
+                    }
+                    return 0;
                 }
                 22 => {
                     // 3.36 (R-27): puts a block kind on the clipboard

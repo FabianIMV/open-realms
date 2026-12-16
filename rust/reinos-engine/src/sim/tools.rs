@@ -270,6 +270,14 @@ impl RealmWorld {
                     self.copy_data_tool(events);
                 }
             }
+            RealmId::Plaza => {
+                // X: flips the escalators; Y: drops (or calls back) the cart
+                if fire_pressed {
+                    self.flip_tool(events);
+                } else if spin_pressed {
+                    self.trolley_tool(events);
+                }
+            }
         }
     }
 
@@ -878,6 +886,10 @@ impl RealmWorld {
             }
             RealmId::Cartridge => {
                 self.fx(fxk::RING, cx, fy, fxc::MAGENTA, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::CYAN, 12);
+            }
+            RealmId::Plaza => {
+                self.fx(fxk::RING, cx, fy, fxc::PINK, 18);
                 self.fx(fxk::SPARKLE, cx, fy, fxc::CYAN, 12);
             }
         }

@@ -36,10 +36,11 @@ pub enum RealmId {
     Reverie = 24,
     Halls = 25,
     Cartridge = 26,
+    Plaza = 27,
 }
 
-/// Number of realms (R-1 to R-27)
-pub const REALM_COUNT: usize = 27;
+/// Number of realms (R-1 to R-28)
+pub const REALM_COUNT: usize = 28;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -70,7 +71,8 @@ impl RealmId {
             23 => RealmId::Temple,
             24 => RealmId::Reverie,
             25 => RealmId::Halls,
-            _ => RealmId::Cartridge,
+            26 => RealmId::Cartridge,
+            _ => RealmId::Plaza,
         }
     }
 
@@ -103,6 +105,7 @@ impl RealmId {
             RealmId::Reverie => "reverie",
             RealmId::Halls => "halls",
             RealmId::Cartridge => "cartridge",
+            RealmId::Plaza => "plaza",
         }
     }
 }
@@ -410,7 +413,29 @@ pub mod tile {
     pub const GLITCH_GATE: u8 = 146;
     /// The Checksum Altar (R-27): paste a shard of the Fragmented Sprite here
     pub const ALTAR: u8 = 147;
-    pub const COUNT: u8 = 148;
+    /// Checkered marble floor (R-28): the floors of Dusk Plaza
+    pub const PLAZA_FLOOR: u8 = 148;
+    /// Pastel wall (R-28): the walls, slabs and decks of the mall
+    pub const PLAZA_WALL: u8 = 149;
+    /// Escalator steps (R-28). The name says how the stairs rise (R: up to
+    /// the right, L: up to the left) and which way they run by default (U:
+    /// up, D: down). X flips every escalator in the realm at once
+    pub const ESC_UR: u8 = 150;
+    pub const ESC_UL: u8 = 151;
+    pub const ESC_DR: u8 = 152;
+    pub const ESC_DL: u8 = 153;
+    /// Moving walkways (R-28): flat belts that carry you right or left by
+    /// default (X flips them too)
+    pub const WALK_R: u8 = 154;
+    pub const WALK_L: u8 = 155;
+    /// Store shutter (R-28): a rolled-down metal shutter, raised for good by
+    /// the cart plate linked to it
+    pub const SHUTTER: u8 = 156;
+    /// Cart plate (R-28): only a shopping cart that rolls (or drops) onto it
+    /// fast enough presses it; you are much too light
+    pub const CART_PLATE: u8 = 157;
+    pub const CART_PLATE_DOWN: u8 = 158;
+    pub const COUNT: u8 = 159;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -517,6 +542,8 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::POOL_TILE
             | tile::GLITCH_GROUND
             | tile::MISSING
+            | tile::PLAZA_FLOOR
+            | tile::PLAZA_WALL
     )
 }
 
@@ -865,6 +892,17 @@ pub enum EnemyKind {
     /// Scanline bat (R-27): flies back and forth along its scanline. It only
     /// hurts (and can only be stomped) while its line is switched on
     ScanlineBat,
+    /// Runaway cart (R-28): an empty shopping cart that rolls after you. A
+    /// stomp only clangs off its basket; flip the walkway under it (or let
+    /// it crash into a wall) and it tips over, and then it can be stomped
+    RunawayCart,
+    /// Floor sweeper (R-28): a little cleaning machine on its rounds. It
+    /// shoves you out of its way without hurting you
+    FloorSweeper,
+    /// Mannequin (R-28): only moves while you aren't looking at it
+    Mannequin,
+    /// Food court gull (R-28): swoops down and snatches your orbs
+    CourtGull,
 }
 
 impl EnemyKind {
@@ -898,6 +936,7 @@ impl EnemyKind {
                 | EnemyKind::Buzzfly
                 | EnemyKind::LagGhost
                 | EnemyKind::ScanlineBat
+                | EnemyKind::CourtGull
         )
     }
 
@@ -993,6 +1032,10 @@ impl EnemyKind {
             EnemyKind::LagGhost => "lag_ghost",
             EnemyKind::CheckerSlime => "checker_slime",
             EnemyKind::ScanlineBat => "scanline_bat",
+            EnemyKind::RunawayCart => "runaway_cart",
+            EnemyKind::FloorSweeper => "floor_sweeper",
+            EnemyKind::Mannequin => "mannequin",
+            EnemyKind::CourtGull => "court_gull",
         }
     }
 
@@ -1083,6 +1126,10 @@ impl EnemyKind {
             EnemyKind::LagGhost => (24.0, 26.0, 1),
             EnemyKind::CheckerSlime => (28.0, 24.0, 3),
             EnemyKind::ScanlineBat => (30.0, 14.0, 1),
+            EnemyKind::RunawayCart => (28.0, 24.0, 1),
+            EnemyKind::FloorSweeper => (30.0, 20.0, 2),
+            EnemyKind::Mannequin => (20.0, 40.0, 2),
+            EnemyKind::CourtGull => (26.0, 18.0, 1),
         }
     }
 
@@ -1252,6 +1299,13 @@ pub enum GuardianKind {
     /// into the Checksum Altar (X). It chases you faster while you carry one.
     /// In its fury it blinks more often and scatters its shards further
     FragmentedSprite,
+    /// The Marble Bust (R-28): a huge marble head that rolls along the two
+    /// moving decks over the dry fountain of the Fountain Court. Stomping
+    /// solid marble does nothing: flip the decks (X) while it rolls towards
+    /// the broken gap and they carry it over the edge into the fountain.
+    /// Each splash hurts it, and it climbs back up faster. In its fury it
+    /// flips the escalators itself now and then
+    MarbleBust,
 }
 
 impl GuardianKind {
@@ -1284,6 +1338,7 @@ impl GuardianKind {
             GuardianKind::DreamingSet => "dreaming_set",
             GuardianKind::OldFlicker => "old_flicker",
             GuardianKind::FragmentedSprite => "fragmented_sprite",
+            GuardianKind::MarbleBust => "marble_bust",
         }
     }
 }
@@ -1727,6 +1782,13 @@ pub enum DecorKind {
     DebugTerminal,
     ColorBars,
     BigCursor,
+    /// Dusk Plaza (R-28): a potted palm, a marble bust on a plinth, a neon
+    /// sign, a mall bench and a dry fountain with a coin-wishing basin
+    PottedPalm,
+    PlinthBust,
+    NeonSign,
+    MallBench,
+    DryFountain,
 }
 
 impl DecorKind {
@@ -1810,6 +1872,11 @@ impl DecorKind {
             DecorKind::DebugTerminal => "debug_terminal",
             DecorKind::ColorBars => "color_bars",
             DecorKind::BigCursor => "big_cursor",
+            DecorKind::PottedPalm => "potted_palm",
+            DecorKind::PlinthBust => "plinth_bust",
+            DecorKind::NeonSign => "neon_sign",
+            DecorKind::MallBench => "mall_bench",
+            DecorKind::DryFountain => "dry_fountain",
         }
     }
 }
@@ -2290,6 +2357,20 @@ pub struct Home {
     /// Changes whenever the layout changes (the client saves it then)
     pub seq: u32,
     pub sent_seq: u32,
+}
+
+/// R-28: your shopping cart (Y drops it, Y again calls it back). It is
+/// pushed, carried by escalators and walkways, ridden, and presses the cart
+/// plates. Not saved: it rolls home when you travel or respawn
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Trolley {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub on_ground: bool,
+    /// Frames left of the lift up the next escalator step
+    pub lift: i32,
 }
 
 pub struct RealmWorld {
@@ -2789,6 +2870,34 @@ pub struct RealmWorld {
     pub debug_menu_found: bool,
     /// R-27: times a bounce byte sprang you up
     pub byte_bounces: i32,
+    /// R-28: whether every escalator and walkway runs the other way, and the
+    /// cooldown of the flip (X). Not saved: they run their own way again
+    /// when you travel, respawn or load
+    pub esc_flipped: bool,
+    pub flip_cool: i32,
+    /// R-28: frames left of your lift up an escalator step (not saved)
+    pub esc_lift: i32,
+    /// R-28: your shopping cart, its cooldown (Y) and whether you ride it
+    /// (not saved)
+    pub trolley: Option<Trolley>,
+    pub cart_cool: i32,
+    pub riding_cart: bool,
+    /// R-28: cart plates and the shutters they raise (plate column, plate
+    /// row, a shutter cell; built with the map, not saved)
+    pub shutter_links: Vec<[i32; 4]>,
+    /// R-28: the Marble Bust's fight: frames until its own flip in its fury,
+    /// whether you haven't touched the court floor yet (not saved)
+    pub bust_flip_timer: i32,
+    pub bust_floorless: bool,
+    /// R-28: flips, critters bowled over by a rolling cart, carts dropped,
+    /// splashes of the Marble Bust, wins without touching the court floor,
+    /// and whether you found the hidden store behind the shutters
+    pub plaza_flips: i32,
+    pub cart_knocks: i32,
+    pub cart_drops: i32,
+    pub bust_splashes: i32,
+    pub bust_skyhigh: i32,
+    pub hidden_store_found: bool,
     /// 3.32: the little houses you can walk into and decorate (R-1 has two,
     /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,

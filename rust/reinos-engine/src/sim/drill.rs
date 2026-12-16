@@ -60,6 +60,7 @@ pub fn vein_fx(realm: RealmId) -> u8 {
         RealmId::Reverie => fxc::PINK,
         RealmId::Halls => fxc::CREAM,
         RealmId::Cartridge => fxc::GOLD,
+        RealmId::Plaza => fxc::PINK,
     }
 }
 

@@ -883,6 +883,23 @@ impl RealmWorld {
             j.close(']');
             j.ch(',');
         }
+        if self.realm == RealmId::Plaza {
+            j.kb("escalatorsFlipped", self.esc_flipped);
+            j.kint("flipCool", self.flip_cool as i64);
+            j.kint("cartCool", self.cart_cool as i64);
+            j.kb("ridingCart", self.riding_cart);
+            // [x, y, vx] of your shopping cart (empty when it isn't out)
+            j.key("cart");
+            j.ch('[');
+            if let Some(t) = self.trolley {
+                j.f1(t.x);
+                j.ch(',');
+                j.f1(t.y);
+                j.ch(',');
+                j.f1(t.vx);
+            }
+            j.raw("],");
+        }
         if self.realm == RealmId::Lantern {
             // [id, x, y, apoyo] de los faroles encendidos
             j.key("faroles");
@@ -1021,6 +1038,12 @@ impl RealmWorld {
         j.kint("spriteFlawless", self.sprite_flawless as i64);
         j.kint("byteBounces", self.byte_bounces as i64);
         j.kb("debugMenuFound", self.debug_menu_found);
+        j.kint("plazaFlips", self.plaza_flips as i64);
+        j.kint("cartKnocks", self.cart_knocks as i64);
+        j.kint("cartDrops", self.cart_drops as i64);
+        j.kint("bustSplashes", self.bust_splashes as i64);
+        j.kint("bustSkyhigh", self.bust_skyhigh as i64);
+        j.kb("hiddenStoreFound", self.hidden_store_found);
         j.kint("veinsBroken", self.veins_broken as i64);
         j.kint("gemsBroken", self.gems_broken as i64);
         j.kint("starKills", self.star_kills as i64);

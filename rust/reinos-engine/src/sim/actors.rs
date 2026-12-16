@@ -1170,6 +1170,11 @@ impl RealmWorld {
                     EnemyKind::LagGhost => self.lag_ghost_step(idx, dx, dy),
                     EnemyKind::CheckerSlime => self.slime_step(idx, dx, dy),
                     EnemyKind::ScanlineBat => self.scanline_bat_step(idx),
+                    // R-28: Dusk Plaza
+                    EnemyKind::RunawayCart => self.runaway_cart_step(events, idx, dx, dy),
+                    EnemyKind::FloorSweeper => self.sweeper_step(idx),
+                    EnemyKind::Mannequin => self.mannequin_step(idx, dx, dy),
+                    EnemyKind::CourtGull => self.court_gull_step(idx, dx, dy),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1307,6 +1312,10 @@ impl RealmWorld {
                 }
                 // R-27: a scanline bat whose line is off is just a picture
                 if self.cartridge_contact(idx) {
+                    continue;
+                }
+                // R-28: carts, sweepers, mannequins and gulls of the plaza
+                if self.plaza_contact(events, idx) {
                     continue;
                 }
                 let e = &self.enemies[idx];
@@ -1594,6 +1603,15 @@ impl RealmWorld {
             // Checksum Altar (which sets `stun` for that one hit) hurts it
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "COPY A SHARD (Y), PASTE IT IN THE ALTAR (X)!", fxc::MAGENTA);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = 0;
+        } else if g.kind == GuardianKind::MarbleBust {
+            // R-28: solid marble; only a splash into the fountain (which
+            // sets `stun` for that one hit) hurts it
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "SOLID MARBLE! FLIP IT INTO THE FOUNTAIN (X)", fxc::PINK);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
@@ -2271,6 +2289,9 @@ impl RealmWorld {
                 GuardianKind::FragmentedSprite => {
                     // R-27: moves in update_cartridge (blinks around the vault)
                 }
+                GuardianKind::MarbleBust => {
+                    // R-28: moves in update_plaza (rolls on the decks, splashes)
+                }
                 GuardianKind::ArmoredBeetle => {
                     // Camina hacia ti, escarba y embiste de lado a lado; en la
                     // fase 2 también salta (temblor al caer). Sólo un gigante lo
@@ -2496,7 +2517,9 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::JadeMantis && g.stun > 0)
                 || (g.kind == GuardianKind::PhantomDuke && g.stun > 0)
                 || (g.kind == GuardianKind::EonSphinx && g.stun > 0)
-                || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE));
+                || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE))
+                || (g.kind == GuardianKind::MarbleBust
+                    && (g.state == super::plaza::BUST_FALL || g.state == super::plaza::BUST_SURFACE));
             let whale = g.kind == GuardianKind::FoamWhale;
             let dream_set = g.kind == GuardianKind::DreamingSet;
             let set_fresh = g.hurt_timer == 0;
