@@ -241,6 +241,13 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#ef4444', R: '#991b1b', w: '#ffffff', y: '#fef08a', Y: '#facc15', b: '#3b82f6', B: '#1e3a8a', u: '#22c55e' },
   },
   {
+    id: 'chaqueta_neon',
+    name: 'Neon Racer Jacket',
+    realm: 29,
+    how: 'Beat the Jackpot Warden (R-30)',
+    colors: { r: '#22d3ee', R: '#0e7490', w: '#fdf4ff', y: '#fde68a', Y: '#f472b6', b: '#1e1b4b', B: '#0b0820', u: '#a3e635' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,

@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair' | 'flipper';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -55,6 +55,7 @@ export type BgmTrackId =
   | 'cartridge'
   | 'plaza'
   | 'fair'
+  | 'flipper'
   | 'power'
   | 'boss';
 
@@ -93,6 +94,7 @@ export const ALL_BGM: BgmTrackId[] = [
   'cartridge',
   'plaza',
   'fair',
+  'flipper',
   'power',
   'boss',
 ];
@@ -322,6 +324,25 @@ export const ALL_SFX = [
   'seam_burst',
   'puff_refill',
   'confetti',
+  'flipper_clack',
+  'flipper_launch',
+  'perfect_flip',
+  'bumper_pop',
+  'slingshot',
+  'rollover',
+  'jackpot',
+  'target_drop',
+  'bank_down',
+  'plunger_pull',
+  'plunger',
+  'ball_launch',
+  'ball_hit',
+  'ball_roll',
+  'sprite_steal',
+  'tilt_buzz',
+  'shield_clang',
+  'targets_relit',
+  'target_hit',
   'grow',
   'gargoyle',
   'gate_close',
@@ -700,8 +721,20 @@ export const T = {
   TUBE_TAUT: 169,
   /** Foam-ball pit (R-29): you sink slowly and swim through it, never short of air */
   BALL_PIT: 170,
+  /** Cabinet floor and wall of Flipper Heights (R-30) */
+  FLIP_FLOOR: 171,
+  FLIP_WALL: 172,
+  /** Chrome rail (R-30): jump-through, and rail rollers race on it */
+  FLIP_RAIL: 173,
+  /** Drop target (R-30): solid until a steel ball, a stomp or a dash knocks
+   * it down; a whole bank down opens its gate */
+  DROP_TARGET: 174,
+  DROP_DOWN: 175,
+  /** Lit gate (R-30): opens for good when its lanes are lit or its bank of
+   * targets is down */
+  FLIP_GATE: 176,
 } as const;
-export const TILE_COUNT = 171;
+export const TILE_COUNT = 177;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -761,7 +794,9 @@ export function isSolidTile(t: number): boolean {
     t === T.PUFF_FLAT ||
     t === T.DOME_FLAT ||
     t === T.TUBE_FLAT ||
-    t === T.BALL_PIT
+    t === T.BALL_PIT ||
+    t === T.FLIP_RAIL ||
+    t === T.DROP_DOWN
   );
 }
 
@@ -886,9 +921,13 @@ export type EnemyKind =
   | 'jack_crate'
   | 'streamer_snake'
   | 'bouncy_ball'
+  | 'tilt_gremlin'
+  | 'pop_bug'
+  | 'rail_roller'
+  | 'score_sprite'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff' | 'jackpot_warden';
 
 export type PickupKind =
   | 'orb'
@@ -1001,9 +1040,13 @@ export type DecorKind =
   | 'candy_tent'
   | 'balloon_bunch'
   | 'ferris_wheel'
-  | 'prize_stand';
+  | 'prize_stand'
+  | 'neon_arrow'
+  | 'scoreboard'
+  | 'gear_spring'
+  | 'arcade_stool';
 
-export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel' | 'confetti';
+export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel' | 'confetti' | 'tilt_spark';
 
 export interface PlayerView {
   x: number;
@@ -1722,6 +1765,35 @@ export interface RealmView {
   domeChainBest: number;
   puffBursts: number;
   prizeBoothFound: boolean;
+  /** R-30: the flippers ([x, y] of the pivot, side -1 left / 1 right, length
+   * and angle in degrees, positive tip down), the steel balls in play, the
+   * pop bumpers and slingshots (with their flash), the rollover lanes (x, y
+   * of the floor, letter, lit, group: 255 is the bonus lane), the plungers
+   * (pull 0..60), which flipper buttons are held, the flipper you ride (-1
+   * none), the rise of the launch in flight (tenths of a row) and the
+   * Jackpot Warden (its shield's x, its three chest targets and the frames
+   * until they light again; null without one) */
+  flippers: { x: number; y: number; side: number; len: number; angle: number }[];
+  steelBalls: { x: number; y: number }[];
+  bumpers: { x: number; y: number; r: number; flash: number }[];
+  slings: { x: number; y: number; w: number; h: number; side: number; flash: number }[];
+  lanes: { x: number; y: number; letter: string; lit: boolean; group: number }[];
+  plungers: { x: number; y: number; charge: number }[];
+  flipHeld: [boolean, boolean];
+  ridingFlipper: number;
+  flipRise: number;
+  warden: { shield: number; targets: { x: number; y: number; lit: boolean }[]; relight: number } | null;
+  /** R-30: flips, bumper pops, drop targets knocked down, best flipper rise
+   * (tenths of a row), jackpots, the hidden bonus lane and the banks of
+   * targets down out of all of them */
+  flips: number;
+  bumperPops: number;
+  targetsDropped: number;
+  flipBestRise: number;
+  jackpots: number;
+  bonusLaneFound: boolean;
+  banksDown: number;
+  banksTotal: number;
   /** 3.11: vetas y vetas de gemas rotas en este reino */
   veinsBroken: number;
   gemsBroken: number;
@@ -2046,6 +2118,16 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'VALVE',
     accent: '#facc15',
   },
+  {
+    id: 'flipper',
+    code: 'R-30',
+    name: 'FLIPPER HEIGHTS',
+    tagline: 'A towering neon pinball cabinet at night: swing the flippers to be launched up its playfields, light the lanes, knock down the targets and flip steel balls at the Jackpot Warden',
+    guardianName: 'THE JACKPOT WARDEN',
+    toolX: 'LEFT FLIP',
+    toolY: 'RIGHT FLIP',
+    accent: '#22d3ee',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -2149,6 +2231,9 @@ export interface PlayerStats {
   /** 3.38: pumps and Balloon Hounds popped in R-29 */
   fairPumps: number;
   houndPops: number;
+  /** 3.39: flipper swings and bumper pops in R-30 */
+  flips: number;
+  bumperPops: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

@@ -170,6 +170,11 @@ const TILE_RGB: Record<number, [number, number, number]> = {
   [T.TUBE_SOFT]: [34, 197, 94],
   [T.TUBE_TAUT]: [187, 247, 208],
   [T.BALL_PIT]: [250, 204, 21],
+  [T.FLIP_FLOOR]: [34, 211, 238],
+  [T.FLIP_WALL]: [49, 46, 129],
+  [T.FLIP_RAIL]: [203, 213, 225],
+  [T.DROP_TARGET]: [244, 114, 182],
+  [T.FLIP_GATE]: [250, 204, 21],
 };
 
 /** Con el Detector de Vetas (3.11) las vetas brillan aunque la zona no esté explorada. */

@@ -339,6 +339,24 @@ interface StepDelta {
   domeChainBest?: number;
   puffBursts?: number;
   prizeBoothFound?: boolean;
+  flippers?: number[];
+  steelBalls?: number[];
+  bumpers?: number[];
+  slings?: number[];
+  lanes?: number[];
+  plungers?: number[];
+  flipHeld?: number[];
+  ridingFlipper?: number;
+  flipRise?: number;
+  warden?: number[];
+  flips?: number;
+  bumperPops?: number;
+  targetsDropped?: number;
+  flipBestRise?: number;
+  jackpots?: number;
+  bonusLaneFound?: boolean;
+  banksDown?: number;
+  banksTotal?: number;
   veinsBroken?: number;
   gemsBroken?: number;
   cold?: number;
@@ -737,6 +755,24 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     domeChainBest: 0,
     puffBursts: 0,
     prizeBoothFound: false,
+    flippers: [],
+    steelBalls: [],
+    bumpers: [],
+    slings: [],
+    lanes: [],
+    plungers: [],
+    flipHeld: [false, false],
+    ridingFlipper: -1,
+    flipRise: 0,
+    warden: null,
+    flips: 0,
+    bumperPops: 0,
+    targetsDropped: 0,
+    flipBestRise: 0,
+    jackpots: 0,
+    bonusLaneFound: false,
+    banksDown: 0,
+    banksTotal: 0,
     veinsBroken: 0,
     gemsBroken: 0,
     cold: 0,
@@ -1066,6 +1102,59 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.domeChainBest = d.domeChainBest ?? 0;
   w.puffBursts = d.puffBursts ?? 0;
   w.prizeBoothFound = d.prizeBoothFound ?? false;
+  {
+    // R-30: flat arrays of the pinball pieces
+    const f = d.flippers ?? [];
+    const flippers: RealmView['flippers'] = [];
+    for (let i = 0; i + 4 < f.length; i += 5) {
+      flippers.push({ x: f[i], y: f[i + 1], side: f[i + 2], len: f[i + 3], angle: f[i + 4] });
+    }
+    w.flippers = flippers;
+    const sb = d.steelBalls ?? [];
+    const balls: RealmView['steelBalls'] = [];
+    for (let i = 0; i + 1 < sb.length; i += 2) balls.push({ x: sb[i], y: sb[i + 1] });
+    w.steelBalls = balls;
+    const bu = d.bumpers ?? [];
+    const bumpers: RealmView['bumpers'] = [];
+    for (let i = 0; i + 3 < bu.length; i += 4) bumpers.push({ x: bu[i], y: bu[i + 1], r: bu[i + 2], flash: bu[i + 3] });
+    w.bumpers = bumpers;
+    const sl = d.slings ?? [];
+    const slings: RealmView['slings'] = [];
+    for (let i = 0; i + 5 < sl.length; i += 6) {
+      slings.push({ x: sl[i], y: sl[i + 1], w: sl[i + 2], h: sl[i + 3], side: sl[i + 4], flash: sl[i + 5] });
+    }
+    w.slings = slings;
+    const la = d.lanes ?? [];
+    const lanes: RealmView['lanes'] = [];
+    for (let i = 0; i + 4 < la.length; i += 5) {
+      lanes.push({ x: la[i], y: la[i + 1], letter: String.fromCharCode(la[i + 2]), lit: la[i + 3] > 0, group: la[i + 4] });
+    }
+    w.lanes = lanes;
+    const pl = d.plungers ?? [];
+    const plungers: RealmView['plungers'] = [];
+    for (let i = 0; i + 2 < pl.length; i += 3) plungers.push({ x: pl[i], y: pl[i + 1], charge: pl[i + 2] });
+    w.plungers = plungers;
+    const fh = d.flipHeld ?? [];
+    w.flipHeld = [(fh[0] ?? 0) > 0, (fh[1] ?? 0) > 0];
+    const wa = d.warden;
+    if (wa && wa.length >= 11) {
+      const targets: { x: number; y: number; lit: boolean }[] = [];
+      for (let k = 0; k < 3; k++) targets.push({ x: wa[1 + k * 3], y: wa[2 + k * 3], lit: wa[3 + k * 3] > 0 });
+      w.warden = { shield: wa[0], targets, relight: wa[10] };
+    } else {
+      w.warden = null;
+    }
+  }
+  w.ridingFlipper = d.ridingFlipper ?? -1;
+  w.flipRise = d.flipRise ?? 0;
+  w.flips = d.flips ?? 0;
+  w.bumperPops = d.bumperPops ?? 0;
+  w.targetsDropped = d.targetsDropped ?? 0;
+  w.flipBestRise = d.flipBestRise ?? 0;
+  w.jackpots = d.jackpots ?? 0;
+  w.bonusLaneFound = d.bonusLaneFound ?? false;
+  w.banksDown = d.banksDown ?? 0;
+  w.banksTotal = d.banksTotal ?? 0;
   w.veinsBroken = d.veinsBroken ?? 0;
   w.gemsBroken = d.gemsBroken ?? 0;
   w.cold = d.cold ?? 0;

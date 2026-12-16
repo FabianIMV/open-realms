@@ -2359,6 +2359,161 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.55
       );
+    case 'flipper_clack':
+      // R-30: a flipper swings: a solid electric clack of the solenoid
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.04, freqStart: 3000, freqEnd: 1200, gain: 0.12, decay: true },
+          { wave: 'pulse25', startSec: 0, durSec: 0.06, freqStart: midiFreq(45), freqEnd: midiFreq(38), gain: 0.08, decay: true },
+        ],
+        0.08
+      );
+    case 'flipper_launch':
+      // R-30: a flipper throws you: a whoosh that rises
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 900, freqEnd: 3200, gain: 0.05, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.18, freqStart: midiFreq(55), freqEnd: midiFreq(79), gain: 0.12, decay: true },
+        ],
+        0.22
+      );
+    case 'perfect_flip':
+      // R-30: a perfect flip: three quick rising bells
+      return renderToneEvents(
+        [76, 83, 88].map((n, i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.05, durSec: 0.12, freqStart: midiFreq(n), gain: 0.07, decay: true })),
+        0.26
+      );
+    case 'bumper_pop':
+      // R-30: a pop bumper fires: a thump and a bright chime
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.08, freqStart: midiFreq(43), freqEnd: midiFreq(36), gain: 0.18, decay: true },
+          { wave: 'pulse25', startSec: 0.01, durSec: 0.16, freqStart: midiFreq(84), gain: 0.06, decay: true },
+          { wave: 'pulse12', startSec: 0.01, durSec: 0.16, freqStart: midiFreq(91), gain: 0.03, decay: true },
+        ],
+        0.2
+      );
+    case 'slingshot':
+      // R-30: a slingshot kicks: a rubbery snap
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.03, freqStart: 4000, gain: 0.1, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.1, freqStart: midiFreq(62), freqEnd: midiFreq(50), gain: 0.13, decay: true },
+        ],
+        0.12
+      );
+    case 'rollover':
+      // R-30: a rollover lane lights up: a two-note ding
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.08, freqStart: midiFreq(79), gain: 0.06, decay: true },
+          { wave: 'pulse25', startSec: 0.07, durSec: 0.14, freqStart: midiFreq(84), gain: 0.06, decay: true },
+        ],
+        0.22
+      );
+    case 'jackpot':
+      // R-30: JACKPOT: the little rising fanfare of the music and a bell roll
+      return renderToneEvents(
+        [
+          ...[71, 76, 79, 83].map((n, i) => ({ wave: 'pulse25' as WaveKind, startSec: i * 0.09, durSec: i === 3 ? 0.4 : 0.1, freqStart: midiFreq(n), gain: 0.08, decay: i === 3 })),
+          ...[0, 1, 2, 3, 4, 5].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: 0.36 + i * 0.05, durSec: 0.05, freqStart: midiFreq(i % 2 ? 95 : 91), gain: 0.03, decay: true })),
+        ],
+        0.8
+      );
+    case 'target_drop':
+      // R-30: a drop target goes down: a hard clack and a thunk below
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.04, freqStart: 2400, gain: 0.12, decay: true },
+          { wave: 'triangle', startSec: 0.02, durSec: 0.1, freqStart: midiFreq(48), freqEnd: midiFreq(40), gain: 0.14, decay: true },
+        ],
+        0.14
+      );
+    case 'bank_down':
+      // R-30: a whole bank of targets down: a quick climbing run of beeps
+      return renderToneEvents(
+        [64, 67, 71, 76, 79].map((n, i) => ({ wave: 'pulse25' as WaveKind, startSec: i * 0.05, durSec: 0.07, freqStart: midiFreq(n), gain: 0.06, decay: true })),
+        0.34
+      );
+    case 'plunger_pull':
+      // R-30: the plunger is pulled back: a creak of the spring
+      return renderToneEvents(
+        [{ wave: 'pulse12', startSec: 0, durSec: 0.1, freqStart: midiFreq(52), freqEnd: midiFreq(47), gain: 0.05, decay: true }],
+        0.12
+      );
+    case 'plunger':
+      // R-30: the plunger lets go: a spring twang and a whoosh up
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.2, freqStart: midiFreq(40), freqEnd: midiFreq(64), gain: 0.16, decay: true },
+          { wave: 'noise', startSec: 0.02, durSec: 0.24, freqStart: 800, freqEnd: 3600, gain: 0.05, decay: true },
+        ],
+        0.28
+      );
+    case 'ball_launch':
+      // R-30: a flipper shoots a steel ball: a metallic clank
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.06, freqStart: midiFreq(81), freqEnd: midiFreq(74), gain: 0.06, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.04, freqStart: 5000, gain: 0.06, decay: true },
+        ],
+        0.08
+      );
+    case 'ball_hit':
+      // R-30: a steel ball bowls over a critter: a heavy knock
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.08, freqStart: midiFreq(50), freqEnd: midiFreq(41), gain: 0.18, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 1600, gain: 0.08, decay: true },
+        ],
+        0.1
+      );
+    case 'ball_roll':
+      // R-30: you nudge a steel ball: a low metal rumble
+      return renderToneEvents(
+        [{ wave: 'noise', startSec: 0, durSec: 0.16, freqStart: 260, freqEnd: 180, gain: 0.06, decay: true }],
+        0.18
+      );
+    case 'sprite_steal':
+      // R-30: a score sprite pinches your orbs: a falling arcade blip
+      return renderToneEvents(
+        [84, 79, 74].map((n, i) => ({ wave: 'pulse25' as WaveKind, startSec: i * 0.04, durSec: 0.05, freqStart: midiFreq(n), gain: 0.06, decay: true })),
+        0.16
+      );
+    case 'tilt_buzz':
+      // R-30: a tilt gremlin jolts a flipper, or the Warden throws sparks: an angry buzz
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.18, freqStart: midiFreq(38), freqEnd: midiFreq(37), gain: 0.06, decay: false },
+          { wave: 'noise', startSec: 0, durSec: 0.18, freqStart: 1200, gain: 0.03, decay: true },
+        ],
+        0.2
+      );
+    case 'shield_clang':
+      // R-30: a hit on the Warden's shield or body: a hollow metal clang
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.24, freqStart: midiFreq(69), gain: 0.06, decay: true },
+          { wave: 'pulse25', startSec: 0, durSec: 0.2, freqStart: midiFreq(75), gain: 0.04, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.03, freqStart: 6000, gain: 0.07, decay: true },
+        ],
+        0.26
+      );
+    case 'targets_relit':
+      // R-30: the Warden's targets light up again: a soft rising sweep
+      return renderToneEvents(
+        [{ wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: midiFreq(60), freqEnd: midiFreq(72), gain: 0.09, decay: false }],
+        0.32
+      );
+    case 'target_hit':
+      // R-30: a steel ball dims one of the Warden's targets: a bright ding
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.16, freqStart: midiFreq(88), gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.08, freqStart: midiFreq(52), gain: 0.12, decay: true },
+        ],
+        0.18
+      );
     case 'confetti':
       // R-29: a burst of confetti: a party popper and a flutter of paper
       return renderToneEvents(

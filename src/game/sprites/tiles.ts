@@ -3147,6 +3147,149 @@ export function buildTileArt(): TileArt[] {
       add('bg_works', pc);
     }
   }
+  // R-30 Flipper Heights: the cabinet's floor (a dark playfield with a
+  // neon strip where you walk), its walls (a neon grid on dark violet,
+  // plain deep inside the cabinet body), the chrome rails, drop targets
+  // standing up or knocked down, the lit gates and two backdrops (the
+  // playfield with its inserts, and the works of the Tilt Mechanism)
+  {
+    const NAVY = hex('#1e1b4b');
+    const NAVY_D = hex('#120f33');
+    const NAVY_L = hex('#2e2a6b');
+    const NEON = hex('#22d3ee');
+    const NEON_L = hex('#a5f3fc');
+    const MAGENTA = hex('#f472b6');
+    for (let v = 0; v < 2; v++) {
+      for (const top of [false, true]) {
+        const pc = canvas();
+        for (let y = 0; y < S; y++)
+          for (let x = 0; x < S; x++) {
+            const seam = y === 15 || (x + v * 8) % 16 === 0;
+            const n = hash2(x, y, 1101 + v);
+            pc.set(x, y, seam ? NAVY_D : n > 0.93 ? NAVY_L : NAVY);
+          }
+        // A rivet
+        pc.set(4 + v * 7, 9, hex('#64748b'));
+        if (top) {
+          pc.rect(0, 0, S, 1, NEON_L);
+          pc.rect(0, 1, S, 2, NEON);
+          pc.rect(0, 3, S, 1, hex('#0e7490'));
+          // Little chase lights along the strip
+          pc.set(3 + v * 8, 1, hex('#ffffff'));
+        }
+        add(`t_flip_floor${top ? '_top' : ''}_${v}`, pc);
+      }
+    }
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      const W = hex('#2b1f5c');
+      const W2 = hex('#34276e');
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const grid = x === 0 || y === 0;
+          const n = hash2(x, y, 1105 + v);
+          pc.set(x, y, grid ? (v ? hex('#7c3aed') : hex('#6d28d9')) : n > 0.9 ? W2 : W);
+        }
+      // A glowing dot where the grid lines cross
+      pc.set(0, 0, v ? MAGENTA : NEON);
+      pc.set(8, 8, hex('#3f2f80'));
+      add(`t_flip_wall_${v}`, pc);
+      const q = canvas();
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const n = hash2(x, y, 1109 + v);
+          q.set(x, y, n > 0.92 ? hex('#2a2160') : hex('#221a4a'));
+        }
+      q.set(3 + v * 8, 4 + v * 6, hex('#3b2f80'));
+      add(`t_flip_wall_in_${v}`, q);
+    }
+    // Chrome rail: two bars on posts, open below (you can jump up through)
+    {
+      const pc = canvas();
+      const CH = hex('#cbd5e1');
+      const CH_D = hex('#64748b');
+      pc.rect(0, 0, S, 1, hex('#ffffff'));
+      pc.rect(0, 1, S, 2, CH);
+      pc.rect(0, 3, S, 1, CH_D);
+      pc.rect(0, 5, S, 1, CH);
+      pc.rect(0, 6, S, 1, CH_D);
+      pc.rect(3, 4, 1, 1, CH_D);
+      pc.rect(11, 4, 1, 1, CH_D);
+      // Posts down to the girder under it
+      pc.rect(3, 7, 2, 9, hex('#475569'));
+      pc.rect(3, 7, 1, 9, hex('#64748b'));
+      pc.rect(11, 7, 2, 9, hex('#475569'));
+      pc.rect(11, 7, 1, 9, hex('#64748b'));
+      add('t_flip_rail', pc);
+    }
+    // Drop targets: a coloured plate with a white stripe on a chrome base
+    const TCOL = [hex('#f472b6'), hex('#facc15'), hex('#22d3ee')];
+    TCOL.forEach((tc, i) => {
+      const pc = canvas();
+      pc.rect(2, 0, 12, 14, tc);
+      pc.rect(2, 0, 12, 1, mix(tc, hex('#ffffff'), 0.5));
+      pc.rect(2, 0, 1, 14, mix(tc, hex('#ffffff'), 0.3));
+      pc.rect(13, 0, 1, 14, shade(tc, 0.6));
+      pc.rect(3, 6, 10, 2, hex('#ffffff'));
+      pc.rect(1, 14, 14, 2, hex('#94a3b8'));
+      pc.rect(1, 15, 14, 1, hex('#475569'));
+      add(`t_drop_target_${i}`, pc);
+    });
+    {
+      // Knocked down: only its top edge shows in the slot, and a faint
+      // outline where it stood
+      const pc = canvas();
+      const ghost = hex('#f472b6', 90);
+      for (let k = 2; k < 14; k += 3) {
+        pc.set(k, 0, ghost);
+        pc.set(2, k, ghost);
+        pc.set(13, k, ghost);
+      }
+      pc.rect(1, 13, 14, 1, hex('#be185d'));
+      pc.rect(1, 14, 14, 2, hex('#475569'));
+      add('t_drop_down', pc);
+    }
+    // Lit gate: chrome bars behind a pulsing yellow glow (2 frames)
+    for (let f = 0; f < 2; f++) {
+      const pc = canvas();
+      pc.rect(0, 0, S, S, hex('#422006', 200));
+      for (let x = 1; x < S; x += 5) {
+        pc.rect(x, 0, 2, S, hex('#facc15'));
+        pc.rect(x, 0, 1, S, hex('#fef9c3'));
+      }
+      pc.rect(0, f ? 3 : 11, S, 2, hex('#fde047'));
+      add(`t_flip_gate_${f}`, pc);
+    }
+    // Backdrops: the playfield (deep blue with faint arrow inserts) and the
+    // dark works of the Tilt Mechanism (a girder and rivets)
+    for (const arrow of [false, true]) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const n = hash2(x, y, 1113);
+          pc.set(x, y, n > 0.96 ? hex('#1e2a6e') : hex('#151a4a'));
+        }
+      if (arrow) {
+        // An arrow insert pointing up, here and there on the playfield
+        const A = hex('#2a347f');
+        for (let k = 0; k < 4; k++) {
+          pc.rect(7 - k, 4 + k, 1, 1, A);
+          pc.rect(8 + k, 4 + k, 1, 1, A);
+        }
+        pc.rect(7, 4, 2, 7, A);
+      }
+      add(arrow ? 'bg_playfield_arrow' : 'bg_playfield', pc);
+    }
+    {
+      const pc = canvas();
+      speckle(pc, 1117, hex('#1f1b38'), hex('#17142b'), hex('#2a2550'), 0.08, 0.05);
+      pc.rect(0, 10, S, 2, hex('#3f3a6b'));
+      pc.rect(0, 10, S, 1, hex('#57518f'));
+      for (let x = 2; x < S; x += 6) pc.set(x, 11, hex('#8b85c7'));
+      pc.rect(7, 0, 1, 10, hex('#2a2550'));
+      add('bg_cabinet', pc);
+    }
+  }
   // CLOUD_SEA (2 cuadros) + superficie: mar de nubes espesas
   for (let f = 0; f < 2; f++) {
     const pc = canvas();
@@ -3523,6 +3666,7 @@ export function buildTileArt(): TileArt[] {
     ['cartridge', '#5a4a8a', '#2e2450', '#9a88d0', '#22d3ee'],
     ['plaza', '#e8d3e6', '#a3809f', '#fff4fd', '#2dd4bf'],
     ['fair', '#f4a6c6', '#b03a6e', '#ffe3ee', '#facc15'],
+    ['flipper', '#4c3b8f', '#221a4a', '#8b7fd0', '#22d3ee'],
   ];
   const gemAt = (pc: PixelCanvas, cx: number, cy: number, gem: RGBA) => {
     for (let dy = -2; dy <= 2; dy++) {

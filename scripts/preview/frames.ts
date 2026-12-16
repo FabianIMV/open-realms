@@ -107,6 +107,8 @@ const plan: Array<{
   esc?: number;
   /** 3.38 (R-29): inflatables to set (pe_debug 24: [col, row, stage 0 flat, 1 puffy, 2 taut]), after placing the player */
   inflate?: Array<[number, number, number]>;
+  /** 3.39 (R-30): swing the flippers (pe_debug 25: 1 left, 2 right, 3 both) just before the last `frames` */
+  swing?: number;
   /** 3.32: furniture to place (pe_debug 19: [slot, id]; slot 7 wallpaper, 8 floor), then walk into `house` and stand at spot `at` (cells from the left wall) */
   home?: { house: number; place: Array<[number, number]>; at: number; night?: boolean };
   /** 3.18: entrada para cada fotograma de `until` */
@@ -377,6 +379,14 @@ const plan: Array<{
   { realm: 28, name: 'frame_fair_arches', frames: 30, pos: [168, 34], inflate: [[172, 34, 1], [186, 33, 2]] },
   { realm: 28, name: 'frame_fair_works', frames: 30, pos: [66, 85], inflate: [[70, 85, 1]] },
   { realm: 28, name: 'frame_fair_boss', frames: 110, boss: true, pos: [316, 74] },
+  { realm: 29, name: 'frame_flipper_village', frames: 60, input: { right: true } },
+  { realm: 29, name: 'frame_flipper_launch', frames: 1, pos: [55, 96], actions: [[{}, 20], [{ fire: true }, 1], [{}, 16]] },
+  { realm: 29, name: 'frame_flipper_garden', frames: 3, pos: [84, 96], swing: 3 },
+  { realm: 29, name: 'frame_flipper_ramps', frames: 40, pos: [152, 48] },
+  { realm: 29, name: 'frame_flipper_gallery', frames: 40, pos: [188, 40] },
+  { realm: 29, name: 'frame_flipper_mechanism', frames: 40, pos: [80, 107] },
+  { realm: 29, name: 'frame_flipper_spire', frames: 30, pos: [222, 22] },
+  { realm: 29, name: 'frame_flipper_boss', frames: 100, boss: true, pos: [264, 22] },
   { realm: 22, name: 'frame_manor_spook', frames: 30, boss: true, pos: [245, 72], form: 1, chaseDuke: true, until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 19, name: 'frame_seasons_slip', frames: 12, boss: true, season: 3, pos: [270, 70], until: (w) => (w.guardian?.state ?? 0) === 3 },
   { realm: 17, name: 'frame_railway_village', frames: 60, input: { right: true } },
@@ -580,6 +590,7 @@ for (const p of plan) {
   }
   if (p.outfitToast) toastFor = { tag: 'WARDROBE: ', title: outfitById(p.outfit).name, desc: 'New outfit. Put it on in the Wardrobe on the title screen', t: 150, outfit: p.outfit };
   else if (!p.beast) toastFor = p.toast ? { title: 'Under the Stars', desc: 'Explore Deep Roots at night', t: 90 } : null;
+  if (p.swing) Engine.pe_debug(s.handle, 25, p.swing);
   for (let f = 0; f < p.frames; f++) stepRealmSession(s, blank(f < p.frames - 10 ? p.input : {}), VW, VH);
   shot(p.name, s.world);
 }

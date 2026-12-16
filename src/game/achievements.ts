@@ -135,6 +135,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'triple_rebote', title: 'Bounce, Bounce, Bounce', desc: 'Bounce off a taut dome 3 times in a row without landing' },
   { id: 'globos_pinchados', title: 'Pop Goes the Hound', desc: 'Pop 20 Balloon Hounds' },
   { id: 'caseta_premios', title: 'Everybody Wins', desc: 'Find the hidden prize booth in the Bounce Fair' },
+  { id: 'aleteo', title: 'Flipper Frenzy', desc: 'Swing the flippers 300 times' },
+  { id: 'tiro_al_cielo', title: 'Sky Shot', desc: 'Rise 12 rows in a single flipper launch' },
+  { id: 'banco_completo', title: 'Clean Sweep', desc: 'Knock down every bank of drop targets in Flipper Heights' },
+  { id: 'carril_bonus', title: 'Bonus Round', desc: 'Find the hidden bonus lane in Flipper Heights' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -228,6 +232,8 @@ interface Snapshot {
   cartKnocks: number;
   fairPumps: number;
   houndPops: number;
+  flips: number;
+  bumperPops: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -324,6 +330,8 @@ function snap(w: RealmView): Snapshot {
     cartKnocks: w.cartKnocks ?? 0,
     fairPumps: w.fairPumps ?? 0,
     houndPops: w.houndPops ?? 0,
+    flips: w.flips ?? 0,
+    bumperPops: w.bumperPops ?? 0,
   };
 }
 
@@ -431,6 +439,8 @@ export class AchievementTracker {
     add('cartKnocks', now.cartKnocks - b.cartKnocks);
     add('fairPumps', now.fairPumps - b.fairPumps);
     add('houndPops', now.houndPops - b.houndPops);
+    add('flips', now.flips - b.flips);
+    add('bumperPops', now.bumperPops - b.bumperPops);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -583,6 +593,10 @@ export class AchievementTracker {
       triple_rebote: w.realm === 'fair' && w.domeChainBest >= 3,
       globos_pinchados: stats.houndPops >= 20,
       caseta_premios: w.realm === 'fair' && w.prizeBoothFound,
+      aleteo: stats.flips >= 300,
+      tiro_al_cielo: w.realm === 'flipper' && w.flipBestRise >= 120,
+      banco_completo: w.realm === 'flipper' && w.banksTotal > 0 && w.banksDown === w.banksTotal,
+      carril_bonus: w.realm === 'flipper' && w.bonusLaneFound,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

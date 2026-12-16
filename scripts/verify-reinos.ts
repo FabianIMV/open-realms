@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.38 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.39 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 29, '29 reinos');
+check(REALM_COUNT === 30, '30 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -2870,6 +2870,166 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-30 Flipper Heights (3.39): X swings every left flipper, Y every right
+// one. Stand on a flipper and flip to be launched (higher from the tip);
+// pop bumpers and slingshots knock you about, rollover lanes light their
+// letters and open gates, drop targets fall to stomps and steel balls,
+// plungers shoot you up, and the Jackpot Warden only takes steel balls in
+// its three chest targets. Flippers, balls and plungers are never saved.
+{
+  const FLIP = 29;
+  const s = createRealmSession(FLIP, jsEngine);
+  const w = s.world;
+  check(w.realm === 'flipper' && w.name === 'FLIPPER HEIGHTS' && w.code === 'R-30', 'R-30: Flipper Heights');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  check(count(T.FLIP_FLOOR) > 300 && count(T.FLIP_WALL) > 300 && count(T.FLIP_RAIL) >= 40, `R-30: a cabinet floor, walls and chrome rails (${count(T.FLIP_FLOOR)}, ${count(T.FLIP_WALL)}, ${count(T.FLIP_RAIL)})`);
+  check(count(T.DROP_TARGET) === 9 && count(T.FLIP_GATE) >= 30, `R-30: three banks of drop targets and the lit gates (${count(T.DROP_TARGET)}, ${count(T.FLIP_GATE)})`);
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.flippers.length === 13 && w.flippers.filter((f) => f.side < 0).length === 9, `R-30: thirteen flippers (${w.flippers.length})`);
+  check(w.steelBalls.length === 3, `R-30: three steel balls in play, two more for the multiball (${w.steelBalls.length})`);
+  check(w.bumpers.length === 7 && w.slings.length === 2 && w.plungers.length === 2, 'R-30: pop bumpers, slingshots and plungers');
+  check(w.lanes.map((l) => l.letter).join('') === 'TOPBWIN' && w.lanes.every((l) => !l.lit), `R-30: the T-O-P and W-I-N lanes and the hidden bonus lane (${w.lanes.map((l) => l.letter).join('')})`);
+  check(w.guardian?.kind === 'jackpot_warden' && w.guardian.name === 'THE JACKPOT WARDEN', 'R-30: guardian the Jackpot Warden');
+  check(!!w.warden && w.warden.targets.length === 3 && w.warden.targets.every((t) => t.lit), 'R-30: the Warden shows three lit targets');
+  for (const k of ['tilt_gremlin', 'pop_bug', 'rail_roller', 'score_sprite'] as const) {
+    check(w.enemies.filter((e) => e.kind === k).length >= 2, `R-30: ${k} (${w.enemies.filter((e) => e.kind === k).length})`);
+  }
+  check(w.music === 'flipper' && BGM.has('flipper'), `R-30: Extra Ball plays (${w.music})`);
+  check(['neon_arrow', 'scoreboard', 'gear_spring', 'arcade_stool'].every((k) => w.decor.some((d) => d.kind === k)), 'R-30: neon arrows, scoreboards, gears and arcade stools');
+  check(w.fishingSpots.length >= 2, `R-30: two fishing spots (${w.fishingSpots.length})`);
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  const foot = () => (w.player.y + w.player.h) / REALM_TILE;
+  const REST_DEG = (0.42 * 180) / Math.PI;
+  // Debug 25 swings the flippers: 1 the left ones, 2 the right ones
+  check(Engine.pe_debug(s.handle, 25, 1) === 1 && Engine.pe_debug(s.handle, 25, 7) === 0, 'R-30: debug 25 swings the flippers');
+  idle(2);
+  check(
+    w.flippers.filter((f) => f.side < 0).every((f) => f.angle < REST_DEG - 10) && w.flippers.filter((f) => f.side > 0).every((f) => Math.abs(f.angle - REST_DEG) < 0.5),
+    `R-30: ...the left ones swing up, the right ones rest (${w.flippers[0].angle.toFixed(1)})`
+  );
+  idle(30);
+  check(w.flippers.every((f) => Math.abs(f.angle - REST_DEG) < 0.5), 'R-30: ...and fall back');
+  // X swings the left flippers (and counts a flip)
+  const flips0 = w.flips;
+  let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
+  check(w.flipHeld[0] && !w.flipHeld[1] && sfx(evs, 'flipper_clack') && w.flips === flips0 + 1, 'R-30: X swings the left flippers');
+  idle(30);
+  // The practice flipper by the Coin Slot: stand near its tip and flip
+  put(55, 96);
+  idle(25);
+  check(w.ridingFlipper >= 0, `R-30: you stand on the practice flipper (${w.ridingFlipper})`);
+  evs = press({ fire: true });
+  let top = foot();
+  let rose = false;
+  for (let f = 0; f < 60; f++) {
+    evs.push(...idle(1));
+    top = Math.min(top, foot());
+    if (w.flipRise > 0) rose = true;
+  }
+  check(sfx(evs, 'flipper_launch') && 96 - top >= 6 && rose && w.flipBestRise >= 60, `R-30: a flip throws you high (${(96 - top).toFixed(1)} rows, best ${w.flipBestRise})`);
+  idle(60);
+  // A pop bumper pops you away (and counts): drop onto the top one
+  const pops0 = w.bumperPops;
+  put(79, 87);
+  evs = idle(20);
+  check(sfx(evs, 'bumper_pop') && w.bumperPops > pops0, `R-30: a pop bumper pops you away (${w.bumperPops})`);
+  // The T-O-P lanes light as you pass; all three open the garden gate
+  check(tileAt(120, 93) === T.FLIP_GATE, 'R-30: the garden gate is shut');
+  evs = [];
+  for (const c of [99, 103, 107]) {
+    put(c, 89);
+    evs.push(...idle(6));
+  }
+  check(sfx(evs, 'rollover') && w.lanes.filter((l) => l.group === 0).every((l) => l.lit), 'R-30: T-O-P lit');
+  idle(10);
+  check(tileAt(120, 93) !== T.FLIP_GATE, 'R-30: ...and the garden gate opens for good');
+  // Drop targets in the Tilt Mechanism: solid, knocked down by stomps; the
+  // whole bank opens its gate
+  check(tileAt(86, 106) === T.DROP_TARGET && tileAt(94, 105) === T.FLIP_GATE, 'R-30: a bank of drop targets and its gate in the Tilt Mechanism');
+  const dropped0 = w.targetsDropped;
+  evs = [];
+  for (const c of [86, 88, 90]) {
+    put(c, 103);
+    evs.push(...idle(30));
+  }
+  check(sfx(evs, 'target_drop') && [86, 88, 90].every((c) => tileAt(c, 106) === T.DROP_DOWN) && w.targetsDropped >= dropped0 + 3, `R-30: stomps knock the targets down (${w.targetsDropped})`);
+  check(tileAt(94, 105) !== T.FLIP_GATE && w.banksDown >= 1 && w.banksTotal === 3, `R-30: ...and the bank opens its gate (${w.banksDown}/${w.banksTotal})`);
+  // The plunger in the Tilt Mechanism shoots you back up into the garden
+  put(117, 107);
+  idle(5);
+  const pl = w.plungers.findIndex((p) => p.y === 107 * REALM_TILE);
+  for (let f = 0; f < 70; f++) stepRealmSession(s, input({ down: true }), 700, 360);
+  check(pl >= 0 && w.plungers[pl].charge === 60, `R-30: hold down to pull the plunger (${pl >= 0 ? w.plungers[pl].charge : -1})`);
+  evs = idle(1);
+  top = foot();
+  for (let f = 0; f < 60; f++) {
+    evs.push(...idle(1));
+    top = Math.min(top, foot());
+  }
+  check(sfx(evs, 'plunger') && top < 96, `R-30: ...let go and it shoots you up the shaft (${top.toFixed(1)})`);
+  // The Jackpot Warden: a stomp only clangs off; steel balls flipped at its
+  // three targets (clear of the sliding shield) win jackpots
+  Engine.pe_debug(s.handle, 3, 0);
+  put(290, 22);
+  idle(10);
+  const g = w.guardian!;
+  check(g.active && g.hp === 3, 'R-30: the Jackpot Warden wakes up');
+  put(268, 13);
+  evs = idle(40);
+  check(sfx(evs, 'shield_clang') && w.guardian!.hp === 3, 'R-30: a stomp only clangs off the Warden');
+  put(290, 22);
+  idle(30);
+  const C = 268.5 * REALM_TILE;
+  const tipOff = 161 - 128 * Math.cos(0.42) + 5;
+  const DX = [-50, 0, 50];
+  const sway = (f: number) => Math.sin(f * 0.012) * 48;
+  const prev: Record<number, number> = {};
+  let won = false;
+  for (let f = 0; f < 8000 && !won; f++) {
+    const gw = w.guardian!;
+    if (gw.defeated) {
+      won = true;
+      break;
+    }
+    let fire = 0;
+    const wd = w.warden;
+    if (wd && wd.relight === 0) {
+      for (const side of [-1, 1]) {
+        const tip = C + side * tipOff;
+        const ready = w.steelBalls.some((b, i) => Math.abs(b.x - tip) < 2 && prev[i] !== undefined && Math.abs(prev[i] - b.x) < 0.01 && b.y > 22 * REALM_TILE - 42);
+        if (!ready) continue;
+        const line = C + side * 26;
+        const shift = sway(w.frame + 5) - sway(w.frame);
+        const gcx = gw.x + gw.w / 2;
+        const shield = gcx + shift + Math.sin((w.frame + 5) * 0.03) * 62;
+        wd.targets.forEach((tg, k) => {
+          if (!tg.lit) return;
+          const tx = gcx + DX[k] + shift;
+          if (Math.abs(tx - line) < 10 && Math.abs(shield - tx) > 30) fire = side;
+        });
+      }
+    }
+    w.steelBalls.forEach((b, i) => (prev[i] = b.x));
+    if (fire < 0) stepRealmSession(s, input({ fire: true }), 700, 360);
+    else if (fire > 0) stepRealmSession(s, input({ spin: true }), 700, 360);
+    else stepRealmSession(s, input(), 700, 360);
+  }
+  check(won && w.jackpots >= 3 && w.portal.open, `R-30: three jackpots beat the Jackpot Warden (${w.jackpots})`);
+  destroyRealmSession(s);
+}
+
 // Pesca en todos los reinos
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
@@ -3874,4 +4034,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.38: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.39: TODAS LAS PRUEBAS PASARON 🦀🌍');

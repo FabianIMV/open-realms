@@ -1233,6 +1233,42 @@ function cartridgeSong(): Song {
 }
 
 /**
+ * R-30 Flipper Heights: "Extra Ball", E minor at 152 bpm. A fast, bright
+ * chiptune: rolling arpeggios that never stop, a punchy octave bass, a
+ * lead that bounces around the chords like a ball off the bumpers and,
+ * every sixteen bars, a little rising jackpot fanfare (B, E, G, B).
+ */
+function flipperSong(): Song {
+  const ch = ['Em', 'Em', 'C', 'D', 'Em', 'Em', 'C', 'B7', 'Am', 'Am', 'Em', 'Em', 'C', 'D', 'Em', 'Em'];
+  const lead = bars(
+    'E5 . G5 . B5 . E6 . D6 . B5 . G5 . A5 .',
+    'B5 . . . G5 . E5 . F#5 . G5 . A5 . . .',
+    'G5 . E5 . C5 . E5 . G5 . C6 . B5 . G5 .',
+    'A5 . F#5 . D5 . F#5 . A5 . . . - . . .',
+    'E5 . G5 . B5 . E6 . G6 . E6 . B5 . G5 .',
+    'F#6 . E6 . D6 . B5 . E6 . . . - . . .',
+    'C6 . B5 . A5 . G5 . E5 . G5 . C6 . E6 .',
+    'D#6 . B5 . F#5 . A5 . B5 . . . - . . .',
+    'A5 . C6 . E6 . C6 . A5 . E5 . A5 . C6 .',
+    'B5 . A5 . G5 . E5 . A5 . . . - . . .',
+    'G5 . B5 . E6 . B5 . G5 . E5 . G5 . B5 .',
+    'E6 . . . D6 . . . B5 . . . - . . .',
+    'C6 . E6 . G6 . E6 . C6 . G5 . E5 . G5 .',
+    'D6 . F#6 . A6 . F#6 . D6 . A5 . F#5 . A5 .',
+    'B5 B5 B5 . E6 . . . G6 . . . B6 . . .',
+    'E6 . . . . . . . - . B5 . E6 . - .'
+  );
+  return {
+    bpm: 152,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_BRIGHT, duty: 0.25, gain: 0.13, vibrato: 0.3, vibratoRate: 7, slide: 0.15 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.065 }, steps: arp(ch, '0 1 2 1+ 0+ 2 1 2 0 1 2 1+ 0+ 2 1 2', 4) },
+    bass: { inst: { ...BASS, gain: 0.3 }, steps: bassLine(ch, 'R . R 8 R . 5 . R . R 8 5 . b7 .', 2) },
+    drums: { steps: drumLoop('K . H . S . H K K . H . S . H H', 16, 'K . S . S . S S K S S S S S S S'), gain: 0.12 },
+  };
+}
+
+/**
  * R-29 Bounce Fair: "Air Pump Polka", G major at 116 bpm in 2/4. A bouncy
  * fairground polka: an oompah bass that thumps the root and the fifth, chord
  * stabs on the off-beats, a whistling lead that skips up and down the
@@ -1369,6 +1405,7 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   cartridge: cartridgeSong,
   plaza: plazaSong,
   fair: fairSong,
+  flipper: flipperSong,
   power: powerSong,
   boss: bossSong,
 };

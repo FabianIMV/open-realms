@@ -656,6 +656,24 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       if (above !== T.BALL_PIT) return `t_ball_pit_top_${(Math.floor(frame / 14) + c) % 2}`;
       // Two cells under the surface the balls sit in shadow
       return `t_ball_pit_${r >= 2 && w.tiles[(r - 2) * w.cols + c] === T.BALL_PIT ? 'deep_' : ''}${(c + r) % 2}`;
+    case T.FLIP_FLOOR:
+      return !isSolidTile(above) ? `t_flip_floor_top_${v % 2}` : `t_flip_floor_${v % 2}`;
+    case T.FLIP_WALL: {
+      // Deep inside the cabinet body the panel is plain; the rim keeps the
+      // neon grid
+      const at = (cc: number, rr: number) =>
+        cc < 0 || rr < 0 || cc >= w.cols || rr >= w.rows ? T.FLIP_WALL : w.tiles[rr * w.cols + cc];
+      const deep = above === T.FLIP_WALL && at(c - 1, r) === T.FLIP_WALL && at(c + 1, r) === T.FLIP_WALL && at(c, r + 1) === T.FLIP_WALL;
+      return `t_flip_wall_${deep ? 'in_' : ''}${(c + r) % 2}`;
+    }
+    case T.FLIP_RAIL:
+      return 't_flip_rail';
+    case T.DROP_TARGET:
+      return `t_drop_target_${(c + r) % 3}`;
+    case T.DROP_DOWN:
+      return 't_drop_down';
+    case T.FLIP_GATE:
+      return `t_flip_gate_${Math.floor(frame / 10 + r) % 2}`;
     case T.SOAP:
       return `t_soap_${v % 2}`;
     case T.VENT:
@@ -1360,6 +1378,255 @@ function drawFairSky(c: SkCanvas, w: RealmView, viewW: number, viewH: number): v
   fill.setAntiAlias(false);
 }
 
+/**
+ * R-30: the night over Flipper Heights: a deep violet sky full of stars, a
+ * chrome moon like a steel ball, and a skyline of far-off arcade cabinets
+ * with glowing screens and marquees. Under the cabinet floor there is only
+ * the dark of the Tilt Mechanism.
+ */
+function drawFlipperSky(c: SkCanvas, w: RealmView, viewW: number, viewH: number): void {
+  const t = w.frame;
+  const camRow = (w.cameraY + viewH * 0.5) / TS;
+  if (camRow > 99) {
+    skyBands(c, viewW, viewH, ['#120f24', '#0f0c1f', '#0b0918']);
+    return;
+  }
+  skyBands(c, viewW, viewH, ['#05031a', '#0b0730', '#140b45', '#1f0f5c', '#2e1371', '#431a85', '#5b1f8f']);
+  const parY = Math.max(-200, Math.min(120, -(w.cameraY - 70 * TS) * 0.12));
+  const horizon = viewH * 0.78 + parY;
+  fill.setAntiAlias(true);
+  // Stars that twinkle
+  fill.setColor(col('#fef9c3'));
+  for (let i = 0; i < 48; i++) {
+    const sx = (((i * 149 - w.cameraX * 0.02) % viewW) + viewW) % viewW;
+    const sy = (((i * 83 - w.cameraY * 0.02) % Math.max(60, horizon - 40)) + Math.max(60, horizon - 40)) % Math.max(60, horizon - 40);
+    fill.setAlphaf(0.35 + 0.55 * Math.abs(Math.sin(t * 0.025 + i * 1.7)));
+    c.drawRect(Skia.XYWHRect(sx, sy, i % 6 === 0 ? 2 : 1, i % 6 === 0 ? 2 : 1), fill);
+  }
+  fill.setAlphaf(1);
+  // The chrome moon: a great steel ball with a neon reflection
+  const mx = viewW * 0.78;
+  const my = 90 + parY * 0.3;
+  fill.setColor(col('#a78bfa'));
+  fill.setAlphaf(0.18);
+  c.drawCircle(mx, my, 46, fill);
+  fill.setAlphaf(1);
+  fill.setColor(col('#94a3b8'));
+  c.drawCircle(mx, my, 30, fill);
+  fill.setColor(col('#cbd5e1'));
+  c.drawCircle(mx - 5, my - 5, 23, fill);
+  fill.setColor(col('#f8fafc'));
+  c.drawCircle(mx - 12, my - 12, 8, fill);
+  fill.setColor(col('#f472b6'));
+  fill.setAlphaf(0.6);
+  c.drawRect(Skia.XYWHRect(mx + 6, my + 10, 14, 3), fill);
+  fill.setColor(col('#22d3ee'));
+  c.drawRect(Skia.XYWHRect(mx - 20, my + 16, 10, 2), fill);
+  fill.setAlphaf(1);
+  // A skyline of far-off arcade cabinets, each with a screen and a marquee
+  if (horizon < viewH + 60) {
+    const off = (w.cameraX * 0.18) % 180;
+    const screens = ['#22d3ee', '#f472b6', '#facc15', '#a3e635'];
+    for (let k = -1; k < viewW / 90 + 2; k++) {
+      const bx = k * 90 - (off % 90);
+      const id = k + Math.floor((w.cameraX * 0.18) / 90);
+      const h = 70 + ((id * 37) & 63);
+      const bw = 56;
+      const top = horizon - h;
+      fill.setColor(col('#140b33'));
+      c.drawRect(Skia.XYWHRect(bx, top, bw, h + 2), fill);
+      // Marquee
+      const mc = screens[((id % 4) + 4) % 4];
+      fill.setColor(col(mc));
+      fill.setAlphaf(0.75 + 0.25 * Math.sin(t * 0.07 + id));
+      c.drawRect(Skia.XYWHRect(bx + 4, top + 4, bw - 8, 8), fill);
+      // Screen
+      fill.setAlphaf(0.25 + 0.1 * Math.sin(t * 0.13 + id * 2));
+      c.drawRect(Skia.XYWHRect(bx + 8, top + 20, bw - 16, 22), fill);
+      fill.setAlphaf(1);
+      fill.setColor(col('#2a1a5e'));
+      c.drawRect(Skia.XYWHRect(bx + 6, top + 48, bw - 12, 4), fill);
+    }
+    // The floor of the arcade: a neon grid fading into the distance
+    rect(c, 0, horizon, viewW, viewH - horizon + 1, '#120a30');
+    stroke.setColor(col('#7c3aed'));
+    stroke.setStrokeWidth(1);
+    stroke.setAlphaf(0.5);
+    for (let k = 1; k < 5; k++) {
+      const gy = horizon + k * k * 6;
+      if (gy < viewH) c.drawLine(0, gy, viewW, gy, stroke);
+    }
+    stroke.setAlphaf(1);
+  }
+  fill.setAntiAlias(false);
+}
+
+/** R-30: whether the left (side -1) or right flipper button is held */
+function flipperHeld(w: RealmView, side: number): boolean {
+  return side < 0 ? w.flipHeld[0] : w.flipHeld[1];
+}
+
+/**
+ * R-30: the pinball pieces of Flipper Heights: pop bumpers (flashing when
+ * they pop), slingshots, rollover lanes with their letters, plungers (the
+ * spring squashes as you pull), the flippers (a white bat on a chrome hub,
+ * glowing while its button is held) and the steel balls.
+ */
+function drawFlipperPieces(c: SkCanvas, w: RealmView, t: number, inView: (x: number, y: number, m: number) => boolean, font: SkFont | null | undefined): void {
+  fill.setAntiAlias(true);
+  // Slingshots: a white triangle with a red rubber band on its slanted face
+  for (const s of w.slings) {
+    if (!inView(s.x + s.w / 2, s.y + s.h / 2, 80)) continue;
+    const back = s.side > 0 ? s.x : s.x + s.w;
+    const front = s.side > 0 ? s.x + s.w : s.x;
+    const p = Skia.PathBuilder.Make();
+    p.moveTo(back, s.y);
+    p.lineTo(back, s.y + s.h);
+    p.lineTo(front, s.y + s.h);
+    p.close();
+    fill.setColor(col(s.flash > 0 ? '#fef9c3' : '#e2e8f0'));
+    c.drawPath(p.build(), fill);
+    stroke.setColor(col(s.flash > 0 ? '#facc15' : '#ef4444'));
+    stroke.setStrokeWidth(4);
+    c.drawLine(back + (s.side > 0 ? 2 : -2), s.y + 2, front - (s.side > 0 ? 3 : -3), s.y + s.h - 2, stroke);
+    circle(c, back, s.y + 2, 3, '#94a3b8');
+    circle(c, front, s.y + s.h - 2, 3, '#94a3b8');
+    circle(c, back, s.y + s.h - 2, 3, '#94a3b8');
+  }
+  // Pop bumpers: a red skirt, a white ring and a lit cap with a star
+  for (const b of w.bumpers) {
+    if (!inView(b.x, b.y, b.r + 40)) continue;
+    const pop = b.flash > 0;
+    const r = b.r * (pop ? 1.12 : 1);
+    if (pop) {
+      fill.setColor(col('#facc15'));
+      fill.setAlphaf(0.35);
+      c.drawCircle(b.x, b.y, r + 12, fill);
+      fill.setAlphaf(1);
+    }
+    circle(c, b.x, b.y + 3, r, '#7f1d1d');
+    circle(c, b.x, b.y, r, pop ? '#fecaca' : '#ef4444');
+    ring(c, b.x, b.y, r * 0.82, '#f8fafc', 3);
+    circle(c, b.x, b.y - 1, r * 0.62, pop ? '#fef9c3' : '#facc15');
+    circle(c, b.x - r * 0.2, b.y - r * 0.25, r * 0.18, '#ffffff');
+    // A star on the cap
+    const st = Skia.PathBuilder.Make();
+    for (let k = 0; k < 10; k++) {
+      const ang = -Math.PI / 2 + (k * Math.PI) / 5 + (pop ? t * 0.2 : 0);
+      const rr = k % 2 ? r * 0.16 : r * 0.38;
+      if (k === 0) st.moveTo(b.x + Math.cos(ang) * rr, b.y - 1 + Math.sin(ang) * rr);
+      else st.lineTo(b.x + Math.cos(ang) * rr, b.y - 1 + Math.sin(ang) * rr);
+    }
+    st.close();
+    fill.setColor(col(pop ? '#f472b6' : '#b91c1c'));
+    c.drawPath(st.build(), fill);
+  }
+  // Rollover lanes: a wire button on the floor and its letter, glowing
+  // when lit
+  for (const l of w.lanes) {
+    if (!inView(l.x, l.y - 30, 60)) continue;
+    rect(c, l.x - 8, l.y - 3, 16, 3, l.lit ? '#facc15' : '#64748b');
+    rect(c, l.x - 6, l.y - 5, 12, 2, l.lit ? '#fef08a' : '#94a3b8');
+    const ly = l.y - 26;
+    if (l.lit) {
+      fill.setColor(col('#facc15'));
+      fill.setAlphaf(0.25 + 0.1 * Math.sin(t * 0.15 + l.x));
+      c.drawCircle(l.x, ly, 16, fill);
+      fill.setAlphaf(1);
+    }
+    circle(c, l.x, ly, 10, l.lit ? '#facc15' : '#1e1b4b');
+    ring(c, l.x, ly, 10, l.lit ? '#fef9c3' : '#475569', 1.5);
+    text(c, font, l.letter, l.x - 4, ly + 4, l.lit ? '#422006' : '#64748b', 0.5, false);
+  }
+  // Plungers: a chrome rod with a red knob, its spring squashed as it is
+  // pulled; arrows show which way it shoots
+  for (const p of w.plungers) {
+    if (!inView(p.x, p.y - 30, 60)) continue;
+    const pull = p.charge / 60;
+    const capY = p.y - 6 + pull * 4;
+    // The spring, set into the floor
+    rect(c, p.x - 14, p.y, 28, 14, '#0b0918');
+    const coils = 5;
+    for (let k = 0; k < coils; k++) {
+      const yy = p.y + 2 + k * (10 - pull * 6) / coils * 1.6;
+      rect(c, p.x - 11, yy, 22, 2, pull > 0.6 ? '#facc15' : '#cbd5e1');
+    }
+    rect(c, p.x - 15, capY, 30, 6, '#ef4444');
+    rect(c, p.x - 15, capY, 30, 2, '#fecaca');
+    // Up arrows that fill as it is pulled
+    for (let k = 0; k < 3; k++) {
+      const on = pull > k / 3 + 0.01;
+      const ay = p.y - 18 - k * 10 - (Math.floor(t / 6) % 3 === k && pull === 0 ? 2 : 0);
+      const path = Skia.PathBuilder.Make();
+      path.moveTo(p.x, ay - 5);
+      path.lineTo(p.x + 7, ay + 2);
+      path.lineTo(p.x - 7, ay + 2);
+      path.close();
+      fill.setColor(col(on ? '#facc15' : '#7c3aed'));
+      fill.setAlphaf(on ? 1 : 0.55);
+      c.drawPath(path.build(), fill);
+      fill.setAlphaf(1);
+    }
+  }
+  // Flippers: a white bat with a red edge from a chrome hub
+  w.flippers.forEach((f, i) => {
+    if (!inView(f.x, f.y, f.len + 40)) return;
+    const dir = -f.side;
+    const a = (f.angle * Math.PI) / 180;
+    const ux = dir * Math.cos(a);
+    const uy = Math.sin(a);
+    const nx = -dir * uy;
+    const ny = dir * ux;
+    const tx = f.x + ux * f.len;
+    const ty = f.y + uy * f.len;
+    const held = flipperHeld(w, f.side);
+    if (held || w.ridingFlipper === i) {
+      fill.setColor(col(held ? '#22d3ee' : '#facc15'));
+      fill.setAlphaf(0.22);
+      const g = Skia.PathBuilder.Make();
+      g.moveTo(f.x - nx * 5, f.y - ny * 5);
+      g.lineTo(tx - nx * 5, ty - ny * 5);
+      g.lineTo(tx + nx * 12, ty + ny * 12);
+      g.lineTo(f.x + nx * 20, f.y + ny * 20);
+      g.close();
+      c.drawPath(g.build(), fill);
+      fill.setAlphaf(1);
+    }
+    const body = Skia.PathBuilder.Make();
+    body.moveTo(f.x, f.y);
+    body.lineTo(tx, ty);
+    body.lineTo(tx + nx * 9, ty + ny * 9);
+    body.lineTo(f.x + nx * 18, f.y + ny * 18);
+    body.close();
+    fill.setColor(col(held ? '#e0f7fb' : '#f8fafc'));
+    c.drawPath(body.build(), fill);
+    // A red rubber edge along the underside
+    stroke.setColor(col('#ef4444'));
+    stroke.setStrokeWidth(3);
+    c.drawLine(f.x + nx * 16.5, f.y + ny * 16.5, tx + nx * 8, ty + ny * 8, stroke);
+    // The rounded tip and the hub
+    circle(c, tx + nx * 4.5, ty + ny * 4.5, 4.5, '#f8fafc');
+    circle(c, f.x + nx * 9, f.y + ny * 9, 10, '#64748b');
+    circle(c, f.x + nx * 9, f.y + ny * 9, 7, '#cbd5e1');
+    circle(c, f.x + nx * 9 - 2, f.y + ny * 9 - 2, 2.5, '#ffffff');
+  });
+  // Steel balls: chrome, with a shine and a neon reflection
+  for (const b of w.steelBalls) {
+    if (!inView(b.x, b.y, 40)) continue;
+    fill.setColor(col('#000000'));
+    fill.setAlphaf(0.25);
+    c.drawOval(Skia.XYWHRect(b.x - 9, b.y + 8, 18, 5), fill);
+    fill.setAlphaf(1);
+    circle(c, b.x, b.y, 10, '#475569');
+    circle(c, b.x - 1, b.y - 1, 8.5, '#94a3b8');
+    circle(c, b.x - 2.5, b.y - 2.5, 5.5, '#cbd5e1');
+    circle(c, b.x - 4, b.y - 4, 2.5, '#ffffff');
+    rect(c, b.x + 1, b.y + 4, 5, 1.5, '#f472b6');
+    rect(c, b.x - 5, b.y + 6, 4, 1, '#22d3ee');
+  }
+  fill.setAntiAlias(false);
+}
+
 function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, viewH: number): void {
   const camRow = (w.cameraY + viewH * 0.5) / TS;
   const surfaceGuess = w.realm === 'roots' ? 40 : w.realm === 'magnet' ? w.waterRow : 999;
@@ -1675,6 +1942,10 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
   }
   if (w.realm === 'fair') {
     drawFairSky(c, w, viewW, viewH);
+    return;
+  }
+  if (w.realm === 'flipper') {
+    drawFlipperSky(c, w, viewW, viewH);
     return;
   }
   if (w.realm === 'halls') {
@@ -2514,6 +2785,9 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fMallDim = a.frames.get('bg_mall_dim');
   const fFairTent = a.frames.get('bg_fair_tent');
   const fWorks = a.frames.get('bg_works');
+  const fPlayfield = a.frames.get('bg_playfield');
+  const fPlayArrow = a.frames.get('bg_playfield_arrow');
+  const fCabinet = a.frames.get('bg_cabinet');
   // Pared de fondo de huecos cerrados, tapones abiertos y pozos (3.11.1)
   const wallMask = backdropMask(w);
   const fWall =
@@ -2571,6 +2845,13 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           const floor = r + 1 < w.rows && isSolidTile(w.tiles[(r + 1) * w.cols + cc]);
           batch.add(floor ? fHallSkirt : fHallPaper, cc * TS, r * TS);
         }
+        continue;
+      }
+      if (w.realm === 'flipper') {
+        // R-30: the playfield inside the tower, the works of the Tilt
+        // Mechanism under the garden, rock below the rest
+        if (r > 96) batch.add((cc >= 28 && cc <= 119 && r >= 92) ? fCabinet : fStone, cc * TS, r * TS);
+        else if ((cc >= 122 && cc <= 233 && r >= 3) || wallMask[r * w.cols + cc]) batch.add(cc % 5 === 2 && r % 4 === 1 ? fPlayArrow : fPlayfield, cc * TS, r * TS);
         continue;
       }
       if (w.realm === 'fair') {
@@ -2833,6 +3114,20 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       stroke.setAlphaf(1);
     }
   }
+  // R-30: the neon arrows pulse, a glow under the scoreboards' digits
+  if (w.realm === 'flipper') {
+    batch.flush(c);
+    fill.setAntiAlias(true);
+    for (const d of w.decor) {
+      if ((d.kind !== 'neon_arrow' && d.kind !== 'scoreboard') || !inView(d.x, d.y - 30, 80)) continue;
+      const arrow = d.kind === 'neon_arrow';
+      fill.setColor(col(arrow ? '#f472b6' : '#fb923c'));
+      fill.setAlphaf(arrow ? 0.18 + 0.14 * Math.sin(t * 0.12 + d.x * 0.01) : 0.16);
+      c.drawCircle(d.x, d.y - (arrow ? 38 : 26), arrow ? 20 : 22, fill);
+    }
+    fill.setAlphaf(1);
+    fill.setAntiAlias(false);
+  }
   // R-28: the neon signs glow and flicker now and then
   if (w.realm === 'plaza') {
     batch.flush(c);
@@ -2963,6 +3258,10 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     }
   }
   batch.flush(c);
+
+  // R-30: the pinball pieces (bumpers, slingshots, lanes, plungers,
+  // flippers and steel balls)
+  if (w.realm === 'flipper') drawFlipperPieces(c, w, t, inView, font);
 
   // R-18: con los 12 rieles tendidos, el más viejo parpadea (es el próximo en recogerse)
   if (w.realm === 'railway' && w.railsOut >= 12 && w.railOldest.length === 2 && Math.floor(t / 8) % 2 === 0) {
@@ -3196,7 +3495,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         break;
       case 'quest_item':
         batch.center(
-          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : w.realm === 'fair' ? 'o_quest_hoop' : 'o_quest_gear',
+          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : w.realm === 'fair' ? 'o_quest_hoop' : w.realm === 'flipper' ? 'o_quest_lucky_token' : 'o_quest_gear',
           pk.x,
           pk.y + bob
         );
@@ -3576,6 +3875,22 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         // Its stripes turn as it rolls
         fr = Math.floor(e.tick / 5) % 4;
         break;
+      case 'tilt_gremlin':
+        // Scurrying, or twitching a flipper (arms up, sparks)
+        fr = e.state === 1 ? 2 + flap(4) : flap(6);
+        break;
+      case 'pop_bug':
+        // Plodding, or its shell flashing as it pops you away
+        fr = e.state === 1 ? 2 + flap(3) : flap(9);
+        break;
+      case 'rail_roller':
+        // Its band turns as it rolls (fast on the rails)
+        fr = Math.floor(e.tick / (e.state === 1 ? 2 : 5)) % 4;
+        break;
+      case 'score_sprite':
+        // Hovering (its number changes), or swooping with its wings back
+        fr = e.state === 1 ? 2 + flap(4) : flap(20);
+        break;
       case 'runaway_cart':
         // Wheels turning, or tipped over on its side
         fr = e.state === 1 ? 2 : flap(4);
@@ -3668,6 +3983,9 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       e.kind === 'mannequin' ||
       e.kind === 'balloon_hound' ||
       e.kind === 'jack_crate' ||
+      e.kind === 'tilt_gremlin' ||
+      e.kind === 'pop_bug' ||
+      e.kind === 'rail_roller' ||
       (e.kind === 'flicker_tube' && e.state === 1) ||
       (e.kind === 'glyph_hawk' && e.state >= 8) ||
       (e.kind === 'bumblebee' && e.state === 2)
@@ -4478,6 +4796,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     ? `b_marble_bust${g.hurtTimer > 0 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(Math.abs(g.x) / 9) % 2}${(g.vx ?? 1) < 0 ? '_l' : ''}`
                                     : g.kind === 'grand_puff'
                                     ? `b_grand_puff${g.hurtTimer > 0 || g.state === 4 ? 4 : g.state === 1 ? 1 : g.state === 2 ? 2 : g.state === 3 ? 3 : g.state === 5 ? 5 : 0}${w.puffFace < 0 ? '_l' : ''}`
+                                    : g.kind === 'jackpot_warden'
+                                    ? `b_jackpot_warden${g.hurtTimer > 0 ? 2 : w.warden && w.warden.relight > 0 ? 3 : Math.floor(t / 12) % 2}${w.player.x + w.player.w / 2 < gx ? '_l' : ''}`
                                     : 'b_leviathan0';
       if (g.kind === 'magnet_leviathan') {
         c.save();
@@ -4523,6 +4843,34 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       }
     }
     batch.flush(c);
+    if (g.kind === 'jackpot_warden' && w.warden && !g.defeated) {
+      // R-30: its three chest targets (lit, or dimmed by a steel ball) and
+      // the sliding shield in front of them; while they are all dim a ring
+      // counts down to when they light again
+      fill.setAntiAlias(true);
+      for (const tg of w.warden.targets) {
+        if (tg.lit) {
+          fill.setColor(col('#facc15'));
+          fill.setAlphaf(0.3 + 0.15 * Math.sin(t * 0.2 + tg.x));
+          c.drawCircle(tg.x, tg.y, 17, fill);
+          fill.setAlphaf(1);
+        }
+        circle(c, tg.x, tg.y, 11, tg.lit ? '#facc15' : '#334155');
+        circle(c, tg.x, tg.y, 6, tg.lit ? '#fef9c3' : '#1e293b');
+        if (tg.lit) circle(c, tg.x, tg.y, 2.5, '#ef4444');
+      }
+      const ty = w.warden.targets.length ? w.warden.targets[0].y : g.y + g.h - 16;
+      fill.setColor(col('#22d3ee'));
+      fill.setAlphaf(0.45);
+      c.drawRect(Skia.XYWHRect(w.warden.shield - 22, ty - 16, 44, 32), fill);
+      fill.setAlphaf(1);
+      rect(c, w.warden.shield - 22, ty - 16, 44, 3, '#a5f3fc');
+      rect(c, w.warden.shield - 22, ty + 13, 44, 3, '#0e7490');
+      rect(c, w.warden.shield - 22, ty - 16, 3, 32, '#cbd5e1');
+      rect(c, w.warden.shield + 19, ty - 16, 3, 32, '#cbd5e1');
+      if (w.warden.relight > 0) arc(c, gx, g.y + 30, 18, '#facc15', 2.5, (w.warden.relight / 90) * 360);
+      fill.setAntiAlias(false);
+    }
     if (g.kind === 'grand_puff' && g.state === 3 && !g.defeated) {
       // R-29: sitting dazed after a big bounce, its tail valve glows: pump
       // it (X) three times. The pips show the pumps so far
@@ -4956,6 +5304,21 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       circle(c, pr.x, pr.y, 6, '#ff7a12');
       circle(c, pr.x - 1, pr.y - 1, 3.2, '#ffd34d');
       circle(c, pr.x - 2, pr.y - 2, 1.2, '#ffffff');
+    } else if (pr.kind === 'tilt_spark') {
+      // R-30: a tilt spark from the Jackpot Warden: a crackling orange
+      // star with a white-hot core
+      fill.setColor(col('#fb923c'));
+      fill.setAlphaf(0.3);
+      c.drawCircle(pr.x, pr.y, 10, fill);
+      fill.setAlphaf(1);
+      stroke.setColor(col('#facc15'));
+      stroke.setStrokeWidth(2);
+      for (let k = 0; k < 4; k++) {
+        const ang = t * 0.3 + pr.id + (k * Math.PI) / 4;
+        const len = 7 + ((k + Math.floor(t / 3)) % 2) * 3;
+        c.drawLine(pr.x - Math.cos(ang) * len, pr.y - Math.sin(ang) * len, pr.x + Math.cos(ang) * len, pr.y + Math.sin(ang) * len, stroke);
+      }
+      circle(c, pr.x, pr.y, 3.5, '#ffffff');
     } else if (pr.kind === 'confetti') {
       // R-29: a puff of confetti from Grand Puff's fury: little paper squares
       // in every colour, tumbling
@@ -5899,6 +6262,24 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
     }
     return;
   }
+  if (w.realm === 'flipper') {
+    // R-30: a violet neon haze over the cabinet (none in the works), and
+    // sparks of light drifting up like dust in an arcade's lamps
+    if (prow > 99) return;
+    fill.setColor(col('#7c3aed'));
+    fill.setAlphaf(0.07);
+    c.drawRect(Skia.XYWHRect(0, 0, viewW, viewH), fill);
+    const cols = ['#22d3ee', '#f472b6', '#facc15'];
+    for (let i = 0; i < 18; i++) {
+      const x = (((i * 97 + Math.sin(t * 0.015 + i) * 24 - w.cameraX * 0.3) % viewW) + viewW) % viewW;
+      const y = (((i * 53 - t * (0.3 + (i % 3) * 0.1)) % viewH) + viewH) % viewH;
+      fill.setColor(col(cols[i % cols.length]));
+      fill.setAlphaf(0.35 + 0.25 * Math.sin(t * 0.1 + i));
+      c.drawRect(Skia.XYWHRect(x, y, 2, 2), fill);
+    }
+    fill.setAlphaf(1);
+    return;
+  }
   if (w.realm === 'fair') {
     // R-29: a warm dusk glow that cools to a deep blue as night falls, and
     // flecks of confetti drifting down over the fair (none in the works)
@@ -6657,6 +7038,51 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
       if (on) rect(c, tx + 28 + k * 9, 23, 7, 2, '#a5f3fc');
     }
     if (w.bytePasteCool > 0) arc(c, tx + 40, 26, 9, '#94a3b8', 2, (1 - w.bytePasteCool / 14) * 360);
+  } else if (w.realm === 'flipper') {
+    // The two flipper buttons (X left, Y right), lit while held; the lane
+    // letters (T-O-P and W-I-N) lit so far; the banks of drop targets down
+    for (const [k, side] of [[0, -1], [1, 1]] as const) {
+      const bx = tx + 6 + k * 20;
+      const held = w.flipHeld[k];
+      const dir = -side;
+      const ang = held ? -0.42 : 0.42;
+      const x0 = bx + (side < 0 ? 0 : 14);
+      const path = Skia.PathBuilder.Make();
+      path.moveTo(x0, 16);
+      path.lineTo(x0 + dir * 14 * Math.cos(ang), 16 + 14 * Math.sin(ang));
+      path.lineTo(x0 + dir * 14 * Math.cos(ang), 19 + 14 * Math.sin(ang));
+      path.lineTo(x0, 22);
+      path.close();
+      fill.setAntiAlias(true);
+      fill.setColor(col(held ? '#a5f3fc' : '#e2e8f0'));
+      c.drawPath(path.build(), fill);
+      fill.setAntiAlias(false);
+      circle(c, x0, 19, 3, held ? '#22d3ee' : '#64748b');
+      text(c, font, side < 0 ? 'X' : 'Y', bx + 4, 31, held ? '#a5f3fc' : '#64748b', 0.28);
+    }
+    const lanes = w.lanes.filter((l) => l.group !== 255);
+    let row = 0;
+    let colN = 0;
+    let lastGroup = lanes.length ? lanes[0].group : 0;
+    for (const l of lanes) {
+      if (l.group !== lastGroup) {
+        row++;
+        colN = 0;
+        lastGroup = l.group;
+      }
+      const lx = tx + 46 + colN * 10;
+      const ly = 5 + row * 13;
+      rect(c, lx, ly, 9, 11, l.lit ? '#facc15' : '#1e1b4b');
+      if (l.lit) rect(c, lx, ly, 9, 2, '#fef9c3');
+      text(c, font, l.letter, lx + 1.5, ly + 9, l.lit ? '#422006' : '#64748b', 0.3, false);
+      colN++;
+    }
+    const kx = tx + 79;
+    for (let k = 0; k < w.banksTotal; k++) {
+      const down = k < w.banksDown;
+      rect(c, kx + k * 6, down ? 23 : 11, 4, down ? 3 : 15, down ? '#be185d' : '#f472b6');
+      rect(c, kx + k * 6 - 1, 26, 6, 2, '#94a3b8');
+    }
   } else if (w.realm === 'fair') {
     // A hand pump (X) and a valve (Y), then what they work on now and its
     // air: three cells for flat, puffy and taut (or Grand Puff's tail valve
