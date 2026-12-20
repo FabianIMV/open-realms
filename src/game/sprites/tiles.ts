@@ -3290,6 +3290,83 @@ export function buildTileArt(): TileArt[] {
       add('bg_cabinet', pc);
     }
   }
+  // R-31 WINDMILL HIGHLANDS: meadow grass with clover and daisies, the
+  // sail-bridges (striped sailcloth on a wooden spar: red for the west wind,
+  // blue for the east wind) and their folded outline, and the iron grate of
+  // an updraft vent glowing with warm air
+  {
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      speckle(pc, 751 + v, hex('#8b6a3f'), hex('#6b4f2c'), hex('#a9875a'), 0.12, 0.08);
+      for (let x = 0; x < S; x++) {
+        const depth = 3 + Math.floor(hash2(x, v, 753) * 3);
+        for (let y = 0; y < depth; y++) {
+          pc.set(x, y, y === 0 ? (hash2(x, 0, 755 + v) > 0.55 ? hex('#a3e635') : hex('#65d26e')) : y === depth - 1 ? hex('#2f7d32') : hex('#43a047'));
+        }
+      }
+      // A daisy, or a clover leaf
+      if (v === 0) {
+        pc.set(5, 0, hex('#ffffff'));
+        pc.set(4, 1, hex('#ffffff'));
+        pc.set(6, 1, hex('#ffffff'));
+        pc.set(5, 1, hex('#facc15'));
+      } else {
+        pc.set(10, 1, hex('#166534'));
+        pc.set(11, 1, hex('#15803d'));
+        pc.set(10, 2, hex('#15803d'));
+      }
+      add(`t_grass_meadow_${v}`, pc);
+    }
+    for (const [side, stripe, stripeD] of [
+      ['west', hex('#dc2626'), hex('#991b1b')],
+      ['east', hex('#0ea5e9'), hex('#0369a1')],
+    ] as Array<[string, RGBA, RGBA]>) {
+      // Lowered: a taut deck of sailcloth on a spar
+      const pc = canvas();
+      for (let x = 0; x < S; x++) {
+        pc.set(x, 0, hex('#b07a40'));
+        pc.set(x, 1, hex('#8a5a2b'));
+        for (let y = 2; y < 6; y++) {
+          const st = Math.floor((x + (side === 'west' ? 0 : 2)) / 4) % 2 === 0;
+          pc.set(x, y, st ? (y === 5 ? stripeD : stripe) : y === 5 ? hex('#d6d3d1') : hex('#f5f5f4'));
+        }
+        pc.set(x, 6, hex('#57534e'));
+      }
+      // Rope ties at both ends
+      pc.rect(0, 7, 1, 2, hex('#d4c08a'));
+      pc.rect(15, 7, 1, 2, hex('#d4c08a'));
+      add(`t_sail_${side}`, pc);
+      // Folded: a faint dashed outline where the deck will come down, and
+      // little arrows of the wind that lowers it
+      const up = canvas();
+      const pale = mix(stripe, hex('#ffffff'), 0.3);
+      for (let x = 0; x < S; x++) if (x % 4 < 2) up.set(x, 1, [pale[0], pale[1], pale[2], 150]);
+      for (let x = 0; x < S; x++) if (x % 4 >= 2) up.set(x, 5, [pale[0], pale[1], pale[2], 110]);
+      const ax = side === 'west' ? 5 : 10;
+      const d = side === 'west' ? 1 : -1;
+      up.set(ax, 3, hex('#ffffff', 140));
+      up.set(ax + d, 2, hex('#ffffff', 140));
+      up.set(ax + d, 4, hex('#ffffff', 140));
+      up.set(ax + 3 * d, 3, hex('#ffffff', 90));
+      add(`t_sail_${side}_up`, up);
+    }
+    // UPDRAFT: an iron grate set in stone; warm light glows through its
+    // slots (two frames)
+    for (let f = 0; f < 2; f++) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const frame = y < 2 || x === 0 || x === S - 1;
+          if (frame) pc.set(x, y, y === 0 ? hex('#9ca3af') : hex('#4b5563'));
+          else if (y < 8 && x % 3 === 1) pc.set(x, y, (x + f) % 2 === 0 ? hex('#fdba74') : hex('#fb923c'));
+          else if (y < 8) pc.set(x, y, hex('#374151'));
+          else pc.set(x, y, hash2(x, y, 761) > 0.85 ? hex('#6b7280') : hex('#57534e'));
+        }
+      }
+      pc.rect(1, 8, S - 2, 1, hex('#1f2937'));
+      add(`t_updraft_${f}`, pc);
+    }
+  }
   // CLOUD_SEA (2 cuadros) + superficie: mar de nubes espesas
   for (let f = 0; f < 2; f++) {
     const pc = canvas();

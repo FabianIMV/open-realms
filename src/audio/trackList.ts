@@ -48,6 +48,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   { id: 'plaza', name: 'Plaza at Dusk', desc: 'R-28: slow lo-fi elevator music for an empty mall at sunset, with lazy seventh chords and a chime that echoes down the atrium', icon: '🌴' },
   { id: 'fair', name: 'Air Pump Polka', desc: 'R-29: a bouncy fairground polka in 2/4, with an oompah bass, off-beat chord stabs and a whistling lead', icon: '🎈' },
   { id: 'flipper', name: 'Extra Ball', desc: 'R-30: a fast, bright chiptune of rolling arpeggios and a punchy bass, with a little jackpot fanfare every few bars', icon: '🕹️' },
+  { id: 'highlands', name: 'Over the Windmill Hills', desc: 'R-31: a whistling tin flute and a bouncy accordion in a breezy jig, with the sails of the windmills turning in the bass', icon: '🌾' },
   { id: 'power', name: 'Prism Rush', desc: 'Invincible with the Prism Star!', icon: '🌈' },
   { id: 'boss', name: 'Guardian', desc: 'The battle against the bosses', icon: '🔥' },
 ];

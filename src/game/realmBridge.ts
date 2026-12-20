@@ -357,6 +357,16 @@ interface StepDelta {
   bonusLaneFound?: boolean;
   banksDown?: number;
   banksTotal?: number;
+  wind?: number;
+  windCool?: number;
+  glider?: boolean;
+  onUpdraft?: boolean;
+  kiteDir?: number;
+  windTurns?: number;
+  gliderOpens?: number;
+  updraftRides?: number;
+  ramStops?: number;
+  kiteDrops?: number;
   veinsBroken?: number;
   gemsBroken?: number;
   cold?: number;
@@ -773,6 +783,16 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     bonusLaneFound: false,
     banksDown: 0,
     banksTotal: 0,
+    wind: 0,
+    windCool: 0,
+    glider: false,
+    onUpdraft: false,
+    kiteDir: -1,
+    windTurns: 0,
+    gliderOpens: 0,
+    updraftRides: 0,
+    ramStops: 0,
+    kiteDrops: 0,
     veinsBroken: 0,
     gemsBroken: 0,
     cold: 0,
@@ -1155,6 +1175,16 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.bonusLaneFound = d.bonusLaneFound ?? false;
   w.banksDown = d.banksDown ?? 0;
   w.banksTotal = d.banksTotal ?? 0;
+  w.wind = d.wind ?? 0;
+  w.windCool = d.windCool ?? 0;
+  w.glider = d.glider ?? false;
+  w.onUpdraft = d.onUpdraft ?? false;
+  w.kiteDir = d.kiteDir ?? -1;
+  w.windTurns = d.windTurns ?? 0;
+  w.gliderOpens = d.gliderOpens ?? 0;
+  w.updraftRides = d.updraftRides ?? 0;
+  w.ramStops = d.ramStops ?? 0;
+  w.kiteDrops = d.kiteDrops ?? 0;
   w.veinsBroken = d.veinsBroken ?? 0;
   w.gemsBroken = d.gemsBroken ?? 0;
   w.cold = d.cold ?? 0;

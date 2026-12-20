@@ -139,6 +139,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'tiro_al_cielo', title: 'Sky Shot', desc: 'Rise 12 rows in a single flipper launch' },
   { id: 'banco_completo', title: 'Clean Sweep', desc: 'Knock down every bank of drop targets in Flipper Heights' },
   { id: 'carril_bonus', title: 'Bonus Round', desc: 'Find the hidden bonus lane in Flipper Heights' },
+  { id: 'veleta', title: 'Weathervane', desc: 'Turn the wind 40 times' },
+  { id: 'termica', title: 'Thermal Rider', desc: 'Ride 25 updrafts with the pinwheel glider' },
+  { id: 'contraviento', title: 'Headwind', desc: 'Stop 10 charging rams with a headwind in the Windmill Highlands' },
+  { id: 'volantin', title: 'Cut the String', desc: 'Defeat the Tempest Kite' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -234,6 +238,8 @@ interface Snapshot {
   houndPops: number;
   flips: number;
   bumperPops: number;
+  winds: number;
+  updrafts: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -332,6 +338,8 @@ function snap(w: RealmView): Snapshot {
     houndPops: w.houndPops ?? 0,
     flips: w.flips ?? 0,
     bumperPops: w.bumperPops ?? 0,
+    winds: w.windTurns ?? 0,
+    updrafts: w.updraftRides ?? 0,
   };
 }
 
@@ -441,6 +449,8 @@ export class AchievementTracker {
     add('houndPops', now.houndPops - b.houndPops);
     add('flips', now.flips - b.flips);
     add('bumperPops', now.bumperPops - b.bumperPops);
+    add('winds', now.winds - b.winds);
+    add('updrafts', now.updrafts - b.updrafts);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -597,6 +607,10 @@ export class AchievementTracker {
       tiro_al_cielo: w.realm === 'flipper' && w.flipBestRise >= 120,
       banco_completo: w.realm === 'flipper' && w.banksTotal > 0 && w.banksDown === w.banksTotal,
       carril_bonus: w.realm === 'flipper' && w.bonusLaneFound,
+      veleta: stats.winds >= 40,
+      termica: stats.updrafts >= 25,
+      contraviento: w.realm === 'highlands' && w.ramStops >= 10,
+      volantin: w.realm === 'highlands' && w.guardian?.defeated === true,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

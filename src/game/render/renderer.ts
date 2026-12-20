@@ -254,6 +254,7 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       if (w.realm === 'bamboo') return `t_grass_moss_${v % 2}`;
       if (w.realm === 'manor') return `t_grass_dead_${v % 2}`;
       if (w.realm === 'temple') return `t_grass_oasis_${v % 2}`;
+      if (w.realm === 'highlands') return `t_grass_meadow_${v % 2}`;
       if (w.realm === 'reverie') return `t_grass_pastel_${v % 2}`;
       return `t_grass_${v % 2}`;
     case T.STONE:
@@ -540,6 +541,17 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       const right = c + 1 < w.cols ? w.tiles[r * w.cols + c + 1] : T.AIR;
       return left !== T.CROWN ? 't_crown_l' : right !== T.CROWN ? 't_crown_r' : 't_crown_m';
     }
+    case T.SAIL_WEST:
+      return 't_sail_west';
+    case T.SAIL_EAST:
+      return 't_sail_east';
+    case T.SAIL_WEST_UP:
+      return 't_sail_west_up';
+    case T.SAIL_EAST_UP:
+      return 't_sail_east_up';
+    case T.UPDRAFT:
+      // R-31: the vent grate breathes, its slats flicker
+      return `t_updraft_${(Math.floor(frame / 10) + c) % 2}`;
     case T.FOSSIL:
       return 't_fossil';
     case T.CHECKER:
@@ -1062,6 +1074,9 @@ function drawLanternDark(c: SkCanvas, w: RealmView, viewW: number, viewH: number
 // ---------------------------------------------------------------------------
 // Cielo y fondos
 // ---------------------------------------------------------------------------
+// R-31: how far the highland clouds have blown (they run with the wind)
+let highlandsCloudX = 0;
+
 function skyBands(c: SkCanvas, viewW: number, viewH: number, colors: string[]): void {
   const n = colors.length;
   const bh = Math.ceil(viewH / n);
@@ -2057,6 +2072,28 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
     }
     layer(c, a, 'bg_reverie_far', w.cameraX, 0.14, 132 + parY, 240, viewW);
     rect(c, 0, 132 + parY + 236, viewW, viewH, '#a7ecc0');
+    return;
+  }
+  if (w.realm === 'highlands') {
+    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 66 * TS) * 0.3));
+    if (w.cameraY > 82 * TS) {
+      skyBands(c, viewW, viewH, ['#1c1917', '#221d1a', '#28221d', '#2e2720']);
+      return;
+    }
+    // A bright breezy day: blue sky, a pale sun and clouds that run with the
+    // wind (and barely drift in a calm)
+    skyBands(c, viewW, viewH, ['#3b82c4', '#4b93d1', '#5ea5dc', '#75b7e6', '#8fc8ee', '#aad7f3', '#c6e5f7']);
+    const sx = viewW * 0.74;
+    const sy = 90 + parY * 0.15;
+    fill.setColor(col('#fffbeb'));
+    fill.setAlphaf(0.25);
+    c.drawCircle(sx, sy, 54, fill);
+    fill.setAlphaf(1);
+    circle(c, sx, sy, 30, '#fff7d1');
+    highlandsCloudX += 0.2 + w.wind * 1.6;
+    layer(c, a, 'bg_highlands_clouds', w.cameraX - highlandsCloudX, 0.05, 40 + parY * 0.2, 112, viewW, SC, 0.85);
+    layer(c, a, 'bg_highlands_far', w.cameraX, 0.14, 120 + parY, 240, viewW);
+    rect(c, 0, 120 + parY + 236, viewW, viewH, '#4f9e45');
     return;
   }
   if (w.realm === 'temple') {
@@ -3495,7 +3532,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         break;
       case 'quest_item':
         batch.center(
-          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : w.realm === 'fair' ? 'o_quest_hoop' : w.realm === 'flipper' ? 'o_quest_lucky_token' : 'o_quest_gear',
+          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : w.realm === 'fair' ? 'o_quest_hoop' : w.realm === 'flipper' ? 'o_quest_lucky_token' : w.realm === 'highlands' ? 'o_quest_sheepbell' : 'o_quest_gear',
           pk.x,
           pk.y + bob
         );
@@ -3814,6 +3851,18 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         // Shuffles, lunges with its arms out, or waddles as a little mummy
         fr = e.state === 8 ? 3 + flap(8) : e.state === 1 ? 2 : flap(14);
         break;
+      case 'tumbleweed':
+        // Rolls: faster frames when the wind pushes it
+        fr = Math.floor(e.tick / (w.wind !== 0 ? 3 : 8)) % 4;
+        break;
+      case 'kestrel':
+        // Hovers with quick wingbeats, or dives with its wings folded
+        fr = e.state === 1 ? 2 : flap(5);
+        break;
+      case 'woolly_ram':
+        // Trots, lowers its head, charges, or sits dizzy after a headwind
+        fr = e.state === 3 ? 4 : e.state === 2 ? 3 : e.state === 1 ? 2 : flap(12);
+        break;
       case 'glyph_hawk':
         // Flaps, dives, hops as a chick or hobbles along as an old hawk
         fr = e.state === 8 ? 3 + flap(10) : e.state === 9 ? 5 + flap(14) : e.state === 1 ? 2 : flap(6);
@@ -3988,6 +4037,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       e.kind === 'rail_roller' ||
       (e.kind === 'flicker_tube' && e.state === 1) ||
       (e.kind === 'glyph_hawk' && e.state >= 8) ||
+      e.kind === 'tumbleweed' ||
+      e.kind === 'woolly_ram' ||
       (e.kind === 'bumblebee' && e.state === 2)
     ) {
       batch.foot(name, cx, e.y + e.h + 2);
@@ -4485,6 +4536,18 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         if (g.state === 1 && t % 10 < 6) text(c, font, '!', gx - 3, g.y - 10, '#c4b5fd', 0.9);
       }
     }
+    if (g.kind === 'tempest_kite') {
+      if (g.state === 3) {
+        // Grounded: stars, and the time before it takes off again
+        for (let i = 0; i < 3; i++) {
+          const ang = t * 0.14 + i * 2.1;
+          diamond(c, gx + Math.cos(ang) * 30, g.y + 10 + Math.sin(ang) * 6, 3, '#fde047');
+        }
+        arc(c, gx, g.y - 4, 12, '#7dd3fc', 3, Math.min(1, g.stun / 240) * 360);
+      } else if (g.state === 1 && t % 10 < 6) {
+        text(c, font, '!', gx - 3, g.y - 12, '#f87171', 0.9);
+      }
+    }
     if (g.kind === 'eon_sphinx') {
       if (g.state === 3) {
         // Stuck in the pit: stars and the time before it leaps out
@@ -4798,6 +4861,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     ? `b_grand_puff${g.hurtTimer > 0 || g.state === 4 ? 4 : g.state === 1 ? 1 : g.state === 2 ? 2 : g.state === 3 ? 3 : g.state === 5 ? 5 : 0}${w.puffFace < 0 ? '_l' : ''}`
                                     : g.kind === 'jackpot_warden'
                                     ? `b_jackpot_warden${g.hurtTimer > 0 ? 2 : w.warden && w.warden.relight > 0 ? 3 : Math.floor(t / 12) % 2}${w.player.x + w.player.w / 2 < gx ? '_l' : ''}`
+                                    : g.kind === 'tempest_kite'
+                                    ? `b_kite${g.state === 3 || g.state === 5 ? 4 : g.state === 1 ? 2 : g.state === 2 ? 3 : Math.floor(t / 12) % 2}${w.kiteDir < 0 ? '_l' : ''}`
                                     : 'b_leviathan0';
       if (g.kind === 'magnet_leviathan') {
         c.save();
@@ -5129,7 +5194,9 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       }
     }
     if (!blink) {
-      if (p.gliding) batch.foot(`tool_glider${p.facing < 0 ? '_l' : ''}`, pcx, p.y + 4);
+      // R-31: the pinwheel glider spins over your head while it is open
+      if (w.realm === 'highlands' && w.glider) batch.foot(`tool_pinwheel${Math.floor(t / (p.gliding ? 3 : 8)) % 2}`, pcx + p.facing * 4, p.y + 4);
+      else if (p.gliding) batch.foot(`tool_glider${p.facing < 0 ? '_l' : ''}`, pcx, p.y + 4);
       // R-12: el sprite crece y se encoge con el jugador (20 px = tamaño normal)
       const k = p.w / 20;
       if (w.realm === 'garden' && w.sizeState > 0) {
@@ -5763,6 +5830,27 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     }
   }
   fill.setAlphaf(1);
+  if (w.realm === 'highlands') {
+    // R-31: warm air rises in wisps over every vent in view
+    const c0 = Math.max(1, Math.floor(w.cameraX / TS) - 1);
+    const c1 = Math.min(w.cols - 2, Math.ceil((w.cameraX + viewW) / TS) + 1);
+    const r0 = Math.max(1, Math.floor(w.cameraY / TS) - 1);
+    const r1 = Math.min(w.rows - 1, Math.ceil((w.cameraY + viewH) / TS) + 12);
+    fill.setColor(col('#ffffff'));
+    for (let rr = r0; rr < r1; rr++) {
+      for (let cc = c0; cc <= c1; cc++) {
+        if (w.tiles[rr * w.cols + cc] !== T.UPDRAFT) continue;
+        for (let i = 0; i < 3; i++) {
+          const k = ((t * 1.6 + i * 37 + cc * 23) % 110) / 110;
+          const wx = cc * TS + 8 + i * 8 + Math.sin(t * 0.08 + i + cc) * 4 + w.wind * k * 14;
+          const wy = rr * TS - k * 320;
+          fill.setAlphaf(0.35 * (1 - k));
+          c.drawRect(Skia.XYWHRect(wx, wy, 2, 10), fill);
+        }
+      }
+    }
+    fill.setAlphaf(1);
+  }
   for (const ft of w.floatTexts) {
     const s = 0.5;
     text(c, font, ft.text, ft.x - textWidth(font, ft.text, s) / 2, ft.y, ft.color, s);
@@ -5940,6 +6028,14 @@ function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH:
     y0 = 80 * TS;
     y1 = 89.5 * TS;
     n = 46;
+  } else if (w.realm === 'highlands') {
+    // R-31: trout in the village pond and in the hamlet's pond
+    const west = w.cameraX < 200 * TS;
+    x0 = (west ? 38.3 : 349.3) * TS;
+    x1 = (west ? 42.7 : 354.7) * TS;
+    y0 = (west ? 74.4 : 66.4) * TS;
+    y1 = (west ? 76.6 : 68.6) * TS;
+    n = 4;
   } else if (w.realm === 'temple') {
     // R-24: little golden fish in the two oasis ponds
     const west = w.cameraX < 200 * TS;
@@ -6399,6 +6495,33 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
       c.drawCircle(x, y, 1.2 + (i % 2), fill);
     }
     fill.setAlphaf(1);
+    return;
+  }
+  if (w.realm === 'highlands') {
+    // R-31: streaks of wind sweep across the screen the way it blows; in a
+    // calm only a few seeds drift down
+    if (w.wind !== 0) {
+      stroke.setColor(col('#ffffff'));
+      stroke.setStrokeWidth(1.5);
+      for (let i = 0; i < 14; i++) {
+        const span = viewW + 120;
+        const speed = 7 + (i % 4) * 2;
+        const x = (((i * 211 + t * speed * w.wind - w.cameraX * 0.4) % span) + span) % span - 60;
+        const y = ((i * 97 - w.cameraY * 0.2) % viewH + viewH) % viewH;
+        stroke.setAlphaf(0.18 + (i % 3) * 0.06);
+        c.drawLine(x, y, x - w.wind * (24 + (i % 3) * 10), y, stroke);
+      }
+      stroke.setAlphaf(1);
+    } else {
+      fill.setColor(col('#fef9c3'));
+      for (let i = 0; i < 8; i++) {
+        const x = ((i * 151 + Math.sin(t * 0.02 + i) * 20 - w.cameraX * 0.3) % viewW + viewW) % viewW;
+        const y = ((i * 71 + t * 0.3 - w.cameraY * 0.15) % viewH + viewH) % viewH;
+        fill.setAlphaf(0.5);
+        c.drawCircle(x, y, 1.2, fill);
+      }
+      fill.setAlphaf(1);
+    }
     return;
   }
   if (w.realm === 'temple') {
@@ -7183,6 +7306,35 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
     rect(c, dx - 4, 10, 8, 18, planted ? '#fbcfe8' : '#94a3b8');
     rect(c, dx + 1, 18, 2, 2, planted ? '#f59e0b' : '#475569');
     if (w.doorCool > 0) arc(c, dx, 18, 13, '#94a3b8', 2, (1 - w.doorCool / 24) * 360);
+  } else if (w.realm === 'highlands') {
+    // A weather vane (Y) shows the wind with its cooldown, and a pinwheel (X)
+    // lights up while the glider is open
+    const vx = tx + 12;
+    rect(c, vx - 1, 12, 2, 16, '#94a3b8');
+    rect(c, vx - 5, 27, 10, 2, '#64748b');
+    if (w.wind === 0) {
+      circle(c, vx, 14, 4, '#e2e8f0');
+    } else {
+      const d = w.wind;
+      stroke.setColor(col('#7dd3fc'));
+      stroke.setStrokeWidth(2.5);
+      c.drawLine(vx - d * 8, 14, vx + d * 8, 14, stroke);
+      c.drawLine(vx + d * 8, 14, vx + d * 4, 10, stroke);
+      c.drawLine(vx + d * 8, 14, vx + d * 4, 18, stroke);
+      rect(c, vx - d * 9 - 1, 11, 3, 7, '#facc15');
+    }
+    if (w.windCool > 0) arc(c, vx, 19, 12, '#94a3b8', 2, (1 - w.windCool / 24) * 360);
+    const px = tx + 36;
+    const on = w.glider;
+    const blades = on ? ['#ef4444', '#facc15', '#38bdf8', '#22c55e'] : ['#64748b', '#94a3b8', '#64748b', '#94a3b8'];
+    const spin = on ? w.frame * 0.3 : 0;
+    for (let k = 0; k < 4; k++) {
+      const ang = spin + (k * Math.PI) / 2;
+      circle(c, px + Math.cos(ang) * 4, 17 + Math.sin(ang) * 4, 3, blades[k]);
+    }
+    circle(c, px, 17, 1.5, '#ffffff');
+    rect(c, px - 0.5, 19, 1.5, 9, '#78350f');
+    text(c, font, w.wind < 0 ? 'WEST' : w.wind > 0 ? 'EAST' : 'CALM', tx + 50, 24, w.wind === 0 ? '#e2e8f0' : '#7dd3fc', 0.36);
   } else if (w.realm === 'temple') {
     // Two little hourglasses: rewind (X, the sand climbs back up, sky blue)
     // and age (Y, the sand runs down, amber), each with its cooldown

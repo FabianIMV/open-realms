@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.39 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.40 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 30, '30 reinos');
+check(REALM_COUNT === 31, '31 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -3030,6 +3030,120 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-31 Windmill Highlands (3.40): Y turns the global wind (west, calm,
+// east) and the windmills lower the sail-bridges of that wind. X opens the
+// pinwheel glider: you fall slowly, drift with the wind and rise over warm
+// vents. The Tempest Kite only flies while the wind blows: calm it and the
+// Kite comes down to be stomped
+{
+  const HIGHLANDS = 30;
+  const s = createRealmSession(HIGHLANDS, jsEngine);
+  const w = s.world;
+  check(w.realm === 'highlands' && w.name === 'WINDMILL HIGHLANDS' && w.code === 'R-31', 'R-31: Windmill Highlands');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.UPDRAFT) >= 12, `R-31: warm vents (${count(T.UPDRAFT)})`);
+  check(count(T.SAIL_EAST_UP) >= 26 && count(T.SAIL_WEST_UP) >= 26 && count(T.SAIL_EAST) + count(T.SAIL_WEST) === 0, 'R-31: the sail-bridges start folded');
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.wind === 0, 'R-31: the air starts calm');
+  check(w.guardian?.kind === 'tempest_kite' && w.guardian.name === 'TEMPEST KITE', 'R-31: guardian Tempest Kite');
+  check(w.enemies.filter((e) => e.kind === 'tumbleweed').length >= 5, 'R-31: tumbleweeds');
+  check(w.enemies.filter((e) => e.kind === 'kestrel').length >= 5, 'R-31: kestrels');
+  check(w.enemies.filter((e) => e.kind === 'woolly_ram').length >= 4, 'R-31: woolly rams');
+  check(w.music === 'highlands' && BGM.has('highlands'), `R-31: Over the Windmill Hills plays (${w.music})`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  const walk = (right: boolean, n: number) => {
+    for (let f = 0; f < n; f++) stepRealmSession(s, input(right ? { right: true } : { left: true }), 700, 360);
+  };
+  /** Stands at (c, foot) looking right (or left) */
+  const stand = (c: number, r: number, right = true) => {
+    put(c, r);
+    idle(20);
+    stepRealmSession(s, input(right ? { right: true } : { left: true }), 700, 360);
+    put(c, r);
+    idle(2);
+  };
+  /** Sets the wind at once (debug 26: 0 west, 1 calm, 2 east) */
+  const setWind = (to: number) => {
+    Engine.pe_debug(s.handle, 26, to + 1);
+    idle(1);
+  };
+  const col = () => Math.floor((w.player.x + w.player.w / 2) / REALM_TILE);
+  const foot = () => Math.round((w.player.y + w.player.h) / REALM_TILE);
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  const span = (c0: number, c1: number, t: number) => {
+    for (let c = c0; c <= c1; c++) if (tileAt(c, 66) !== t) return false;
+    return true;
+  };
+  // Y in a calm makes the wind blow the way you face; the east sails come down
+  stand(65, 66);
+  let evs = press({ spin: true });
+  check(sfx(evs, 'wind_turn') && w.wind === 1 && w.windTurns === 1, `R-31: Y makes the wind blow east (${w.wind}, ${w.windTurns})`);
+  check(w.windCool > 0, `R-31: turning the wind has a cooldown (${w.windCool})`);
+  evs = press({ spin: true });
+  check(w.wind === 1, 'R-31: a second press right away does nothing');
+  idle(40);
+  check(span(70, 83, T.SAIL_EAST) && span(96, 108, T.SAIL_WEST_UP), 'R-31: the east sails came down, the west sails stay folded');
+  // Across the lowered sail-bridge of the Millrace Gap
+  stand(66, 66);
+  walk(true, 220);
+  check(col() > 85 && foot() === 66, `R-31: across the sail-bridge (col ${col()}, row ${foot()})`);
+  // Y again calms it and the sails fold up
+  stand(88, 66);
+  evs = press({ spin: true });
+  check(sfx(evs, 'wind_calm') && w.wind === 0, 'R-31: Y calms the wind');
+  idle(40);
+  check(span(70, 83, T.SAIL_EAST_UP), 'R-31: the sails fold up in the calm');
+  // Debug 19 sets the wind and the sails at once
+  setWind(-1);
+  check(w.wind === -1 && span(96, 108, T.SAIL_WEST) && span(216, 229, T.SAIL_WEST) && span(115, 127, T.SAIL_EAST_UP), 'R-31: debug 26 turns the wind west and sets the sails');
+  setWind(0);
+  check(w.wind === 0 && span(96, 108, T.SAIL_WEST_UP), 'R-31: debug 26 calms the wind');
+  // The glider: on the village vent the warm air lifts you up to the loft
+  stand(44, 74);
+  check(tileAt(44, 74) === T.UPDRAFT, 'R-31: a vent by the village pond');
+  evs = press({ fire: true });
+  check(sfx(evs, 'glider_open') && w.glider && w.gliderOpens === 1, 'R-31: X opens the pinwheel glider');
+  idle(150);
+  check(w.updraftRides === 1 && foot() < 65, `R-31: the updraft lifts you (row ${foot()}, rides ${w.updraftRides})`);
+  walk(true, 50);
+  idle(30);
+  check(foot() === 65 && w.player.onGround, `R-31: onto the hayloft (row ${foot()})`);
+  evs = press({ fire: true });
+  check(sfx(evs, 'glider_close') && !w.glider, 'R-31: X folds the glider');
+  // The Tempest Kite: it takes off with the wind; calm it and the Kite falls
+  Engine.pe_debug(s.handle, 3, 0);
+  put(250, 66);
+  idle(120);
+  check(w.wind !== 0, `R-31: the Kite whips up the wind (${w.wind})`);
+  let grounded = false;
+  for (let f = 0; f < 600 && !grounded; f++) {
+    if (f % 60 === 0) {
+      put(250, 66);
+      if (w.wind !== 0) setWind(0);
+    }
+    idle(1);
+    grounded = w.guardian!.state === 3;
+  }
+  check(grounded && w.kiteDrops >= 1, `R-31: no wind, no flight: the Kite is grounded (${w.kiteDrops})`);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-31: you stomp the grounded Kite (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
 // Pesca en todos los reinos
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
@@ -4034,4 +4148,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.39: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.40: TODAS LAS PRUEBAS PASARON 🦀🌍');

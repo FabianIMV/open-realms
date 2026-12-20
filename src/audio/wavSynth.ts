@@ -2505,6 +2505,128 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         [{ wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: midiFreq(60), freqEnd: midiFreq(72), gain: 0.09, decay: false }],
         0.32
       );
+    case 'wind_turn':
+      // R-31: the wind picks up: a rising whoosh with a whistle on top
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.5, freqStart: 500, freqEnd: 2600, gain: 0.08 },
+          { wave: 'triangle', startSec: 0.05, durSec: 0.4, freqStart: midiFreq(79), freqEnd: midiFreq(86), gain: 0.06, decay: true },
+        ],
+        0.55
+      );
+    case 'wind_calm':
+      // R-31: the wind dies down: a falling hush and a soft chime
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.5, freqStart: 2200, freqEnd: 300, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.12, durSec: 0.35, freqStart: midiFreq(81), gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.22, durSec: 0.35, freqStart: midiFreq(74), gain: 0.06, decay: true },
+        ],
+        0.6
+      );
+    case 'glider_open':
+      // R-31: the pinwheel glider snaps open and starts to spin
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.06, freqStart: 3000, gain: 0.08, decay: true },
+          ...[0, 1, 2, 3, 4].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: 0.04 + i * 0.04, durSec: 0.04, freqStart: midiFreq(72 + i * 2), gain: 0.04, decay: true })),
+        ],
+        0.28
+      );
+    case 'glider_close':
+      // R-31: the glider folds up: a quick falling flutter
+      return renderToneEvents(
+        [
+          ...[0, 1, 2].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.04, durSec: 0.04, freqStart: midiFreq(78 - i * 4), gain: 0.04, decay: true })),
+          { wave: 'noise', startSec: 0.1, durSec: 0.05, freqStart: 1800, gain: 0.06, decay: true },
+        ],
+        0.18
+      );
+    case 'sail_creak':
+      // R-31: a windmill turns its sails: a wooden creak
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.25, freqStart: midiFreq(47), freqEnd: midiFreq(52), gain: 0.05 },
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 900, freqEnd: 1400, gain: 0.03, decay: true },
+        ],
+        0.28
+      );
+    case 'bridge_down':
+      // R-31: a sail-bridge locks into place: a wooden thunk
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.14, freqStart: midiFreq(52), freqEnd: midiFreq(45), gain: 0.3, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.06, freqStart: 1600, gain: 0.06, decay: true },
+          { wave: 'triangle', startSec: 0.1, durSec: 0.1, freqStart: midiFreq(64), gain: 0.12, decay: true },
+        ],
+        0.24
+      );
+    case 'ram_charge':
+      // R-31: the ram bleats and thunders off
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.12, freqStart: midiFreq(62), freqEnd: midiFreq(60), gain: 0.06 },
+          { wave: 'pulse25', startSec: 0.12, durSec: 0.12, freqStart: midiFreq(61), freqEnd: midiFreq(57), gain: 0.05, decay: true },
+          ...[0, 1, 2].map((i) => ({ wave: 'triangle' as WaveKind, startSec: 0.18 + i * 0.07, durSec: 0.06, freqStart: midiFreq(38), gain: 0.22, decay: true })),
+        ],
+        0.42
+      );
+    case 'ram_dizzy':
+      // R-31: a headwind stops the ram: a woozy wobble
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3].map((i) => ({ wave: 'pulse25' as WaveKind, startSec: i * 0.08, durSec: 0.08, freqStart: midiFreq(i % 2 === 0 ? 76 : 71), gain: 0.05, decay: true })),
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 2000, freqEnd: 600, gain: 0.04, decay: true },
+        ],
+        0.36
+      );
+    case 'kestrel_dive':
+      // R-31: a kestrel folds its wings and dives: a sharp cry
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.16, freqStart: midiFreq(93), freqEnd: midiFreq(86), gain: 0.05 },
+          { wave: 'noise', startSec: 0.08, durSec: 0.25, freqStart: 1200, freqEnd: 3000, gain: 0.05 },
+        ],
+        0.34
+      );
+    case 'kite_whip':
+      // R-31: the Tempest Kite cracks its tail and the wind howls
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 5000, gain: 0.14, decay: true },
+          { wave: 'noise', startSec: 0.05, durSec: 0.5, freqStart: 400, freqEnd: 2400, gain: 0.09 },
+          { wave: 'triangle', startSec: 0.05, durSec: 0.45, freqStart: midiFreq(67), freqEnd: midiFreq(79), gain: 0.07, decay: true },
+        ],
+        0.6
+      );
+    case 'kite_swoop':
+      // R-31: the Kite swoops down: a falling rush of air
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.4, freqStart: 3200, freqEnd: 600, gain: 0.08 },
+          { wave: 'pulse25', startSec: 0, durSec: 0.3, freqStart: midiFreq(74), freqEnd: midiFreq(62), gain: 0.04, decay: true },
+        ],
+        0.44
+      );
+    case 'kite_fall':
+      // R-31: no wind: the Kite flutters, lost, toward the grass
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3, 4, 5].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.07, durSec: 0.06, freqStart: midiFreq(84 - i * 3), gain: 0.04, decay: true })),
+          { wave: 'noise', startSec: 0, durSec: 0.45, freqStart: 1500, freqEnd: 500, gain: 0.04, decay: true },
+        ],
+        0.5
+      );
+    case 'kite_crash':
+      // R-31: the Kite crumples onto the hill
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.3, freqStart: 1400, freqEnd: 300, gain: 0.12, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: midiFreq(40), freqEnd: midiFreq(28), gain: 0.36, decay: true },
+          { wave: 'pulse25', startSec: 0.08, durSec: 0.15, freqStart: midiFreq(55), freqEnd: midiFreq(50), gain: 0.04, decay: true },
+        ],
+        0.4
+      );
     case 'target_hit':
       // R-30: a steel ball dims one of the Warden's targets: a bright ding
       return renderToneEvents(

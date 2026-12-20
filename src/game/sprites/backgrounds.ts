@@ -1244,6 +1244,47 @@ export function buildBackgrounds(): BgLayer[] {
     out.push({ name: 'bg_reverie_far', pc: far });
     out.push({ name: 'bg_reverie_clouds', pc: cloudStrip(W, 56, 1037, hex('#ffffff', 230), hex('#fbe4f3', 210)) });
   }
+  // R-31 Windmill Highlands: rolling green hills patched with fields, a line
+  // of far windmills, hedgerows and a flock of sheep, and soft white clouds
+  {
+    const far = new PixelCanvas(W, 120);
+    const hillsFar = ridge(W, 120, 4.3, 60, 12, 2);
+    const hills = ridge(W, 120, 7.7, 88, 8, 3);
+    fillRidge(far, hillsFar, hex('#8cc9a0'), hex('#74b48a'));
+    // Far windmills on the hilltops: a tower and four sails
+    for (const mx of [34, 118, 196]) {
+      const base = hillsFar[mx] + 1;
+      far.rect(mx - 2, base - 14, 5, 14, hex('#e7e5e4'));
+      far.rect(mx + 2, base - 14, 1, 14, hex('#a8a29e'));
+      far.rect(mx - 3, base - 16, 7, 2, hex('#b45309'));
+      const hy = base - 15;
+      for (let k = 1; k < 9; k++) {
+        far.set(mx + k, hy - k, hex('#f5f5f4'));
+        far.set(mx - k, hy + k, hex('#f5f5f4'));
+        far.set(mx - k, hy - k, hex('#d6d3d1'));
+        far.set(mx + k, hy + k, hex('#d6d3d1'));
+      }
+    }
+    fillRidge(far, hills, hex('#6fbf5a'), hex('#4f9e45'));
+    // Patchwork fields and hedgerows on the near hills
+    for (let x = 0; x < W; x++) {
+      const top = hills[x];
+      for (let y = top + 3; y < 120; y++) {
+        const band = Math.floor((y - top) / 6) + Math.floor((x + Math.floor(hash2(Math.floor(x / 40), 3, 1021) * 30)) / 40);
+        if (band % 3 === 0) far.set(x, y, hex('#86c95e'));
+        else if (band % 3 === 1 && (y - top) % 6 === 0) far.set(x, y, hex('#3f7f3a'));
+      }
+    }
+    // A little flock of sheep
+    for (let i = 0; i < 7; i++) {
+      const x = Math.floor(60 + i * 9 + hash2(i, 5, 1023) * 6);
+      const y = hills[Math.min(W - 1, x)] + 4 + Math.floor(hash2(i, 6, 1023) * 6);
+      far.rect(x, y, 3, 2, hex('#f8fafc'));
+      far.set(x + 3, y, hex('#3f3f46'));
+    }
+    out.push({ name: 'bg_highlands_far', pc: far });
+    out.push({ name: 'bg_highlands_clouds', pc: cloudStrip(W, 56, 1027, hex('#ffffff', 220), hex('#dbeafe', 190)) });
+  }
   // Estrellas (para cielos nocturnos)
   {
     const stars = new PixelCanvas(W, 128);

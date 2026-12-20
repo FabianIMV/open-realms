@@ -248,6 +248,13 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#22d3ee', R: '#0e7490', w: '#fdf4ff', y: '#fde68a', Y: '#f472b6', b: '#1e1b4b', B: '#0b0820', u: '#a3e635' },
   },
   {
+    id: 'ventolero',
+    name: 'Windrider',
+    realm: 30,
+    how: 'Beat the Tempest Kite (R-31)',
+    colors: { r: '#0ea5e9', R: '#075985', w: '#f8fafc', y: '#fef9c3', Y: '#facc15', b: '#15803d', B: '#14532d', u: '#0c4a6e' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,
