@@ -34,6 +34,7 @@ mod cartridge;
 mod plaza;
 mod fair;
 pub(crate) mod flipper;
+mod highlands;
 
 use crate::types::*;
 
@@ -511,6 +512,18 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         flip_best_rise: 0,
         jackpots: 0,
         bonus_lane_found: false,
+        wind: 0,
+        wind_cool: 0,
+        glider: false,
+        on_updraft: false,
+        sail_spans: Vec::new(),
+        sail_creak: 0,
+        kite_dir: -1.0,
+        wind_turns: 0,
+        glider_opens: 0,
+        updraft_rides: 0,
+        ram_stops: 0,
+        kite_drops: 0,
         home: Home::default(),
         star_kills: 0,
         golden_kills: 0,
@@ -1358,7 +1371,8 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         26 => cartridge::build(),
         27 => plaza::build(),
         28 => fair::build(),
-        _ => flipper::build(),
+        29 => flipper::build(),
+        _ => highlands::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los

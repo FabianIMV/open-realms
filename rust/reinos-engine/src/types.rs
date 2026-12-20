@@ -39,10 +39,11 @@ pub enum RealmId {
     Plaza = 27,
     Fair = 28,
     Flipper = 29,
+    Highlands = 30,
 }
 
-/// Number of realms (R-1 to R-30)
-pub const REALM_COUNT: usize = 30;
+/// Number of realms (R-1 to R-31)
+pub const REALM_COUNT: usize = 31;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -76,7 +77,8 @@ impl RealmId {
             26 => RealmId::Cartridge,
             27 => RealmId::Plaza,
             28 => RealmId::Fair,
-            _ => RealmId::Flipper,
+            29 => RealmId::Flipper,
+            _ => RealmId::Highlands,
         }
     }
 
@@ -112,6 +114,7 @@ impl RealmId {
             RealmId::Plaza => "plaza",
             RealmId::Fair => "fair",
             RealmId::Flipper => "flipper",
+            RealmId::Highlands => "highlands",
         }
     }
 }
@@ -481,7 +484,21 @@ pub mod tile {
     /// Lit gate (R-30): opens for good when its rollover lanes are all lit
     /// or its bank of drop targets is all down
     pub const FLIP_GATE: u8 = 176;
-    pub const COUNT: u8 = 177;
+    /// Sail-bridge of the west wind, lowered (R-31): its windmill lays it
+    /// down while the wind blows west. You stand on it and jump through it
+    /// from below
+    pub const SAIL_WEST: u8 = 177;
+    /// Sail-bridge of the west wind, raised (R-31): just air
+    pub const SAIL_WEST_UP: u8 = 178;
+    /// Sail-bridge of the east wind, lowered (R-31): down while the wind
+    /// blows east
+    pub const SAIL_EAST: u8 = 179;
+    /// Sail-bridge of the east wind, raised (R-31): just air
+    pub const SAIL_EAST_UP: u8 = 180;
+    /// Updraft vent (R-31): a solid grate. While your pinwheel glider is open
+    /// above it, its warm air lifts you
+    pub const UPDRAFT: u8 = 181;
+    pub const COUNT: u8 = 182;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -546,6 +563,10 @@ pub fn is_solid(t: u8) -> bool {
             | tile::TUBE_FLAT
             | tile::BALL_PIT
             | tile::DROP_DOWN
+            | tile::SAIL_WEST
+            | tile::SAIL_WEST_UP
+            | tile::SAIL_EAST
+            | tile::SAIL_EAST_UP
     )
 }
 
@@ -631,6 +652,8 @@ pub fn is_one_way(t: u8, is_night: bool) -> bool {
         || t == tile::PLANKS
         || t == tile::CROWN
         || t == tile::FLIP_RAIL
+        || t == tile::SAIL_WEST
+        || t == tile::SAIL_EAST
         || (t == tile::NIGHT_PLAT && is_night)
 }
 
@@ -984,6 +1007,16 @@ pub enum EnemyKind {
     /// Score sprite (R-30): a flying spark of light that flashes numbers,
     /// swoops at you and snatches your orbs
     ScoreSprite,
+    /// Tumbleweed (R-31): a ball of dry brush the wind rolls along (and off
+    /// ledges). In calm air it just wobbles toward you
+    Tumbleweed,
+    /// Kestrel (R-31): hovers into the wind over the hills and dives at you
+    /// when you pass below
+    Kestrel,
+    /// Woolly ram (R-31): charges at you head down. A headwind stops it in
+    /// its tracks and leaves it dizzy (harmless for a while); a tailwind
+    /// makes it faster
+    WoollyRam,
 }
 
 impl EnemyKind {
@@ -1019,6 +1052,7 @@ impl EnemyKind {
                 | EnemyKind::ScanlineBat
                 | EnemyKind::CourtGull
                 | EnemyKind::ScoreSprite
+                | EnemyKind::Kestrel
         )
     }
 
@@ -1126,6 +1160,9 @@ impl EnemyKind {
             EnemyKind::PopBug => "pop_bug",
             EnemyKind::RailRoller => "rail_roller",
             EnemyKind::ScoreSprite => "score_sprite",
+            EnemyKind::Tumbleweed => "tumbleweed",
+            EnemyKind::Kestrel => "kestrel",
+            EnemyKind::WoollyRam => "woolly_ram",
         }
     }
 
@@ -1228,6 +1265,9 @@ impl EnemyKind {
             EnemyKind::PopBug => (28.0, 22.0, 2),
             EnemyKind::RailRoller => (24.0, 22.0, 1),
             EnemyKind::ScoreSprite => (24.0, 20.0, 1),
+            EnemyKind::Tumbleweed => (24.0, 24.0, 1),
+            EnemyKind::Kestrel => (28.0, 20.0, 1),
+            EnemyKind::WoollyRam => (30.0, 26.0, 2),
         }
     }
 
@@ -1417,6 +1457,10 @@ pub enum GuardianKind {
     /// flippers below and dim all three targets for one hit. It throws tilt
     /// sparks; in its fury the targets move and the hoppers give multiball
     JackpotWarden,
+    /// Tempest Kite (R-31): a giant living kite that only flies while the
+    /// wind blows. Calm the wind (Y) and it flutters down to the grass, where
+    /// it can be stomped; when it takes off again it whips the wind back up
+    TempestKite,
 }
 
 impl GuardianKind {
@@ -1452,6 +1496,7 @@ impl GuardianKind {
             GuardianKind::MarbleBust => "marble_bust",
             GuardianKind::GrandPuff => "grand_puff",
             GuardianKind::JackpotWarden => "jackpot_warden",
+            GuardianKind::TempestKite => "tempest_kite",
         }
     }
 }
@@ -1915,6 +1960,9 @@ pub enum DecorKind {
     Scoreboard,
     GearSpring,
     ArcadeStool,
+    /// Windmill and hay bale of the Windmill Highlands (R-31)
+    Windmill,
+    HayBale,
 }
 
 impl DecorKind {
@@ -2012,6 +2060,8 @@ impl DecorKind {
             DecorKind::Scoreboard => "scoreboard",
             DecorKind::GearSpring => "gear_spring",
             DecorKind::ArcadeStool => "arcade_stool",
+            DecorKind::Windmill => "windmill",
+            DecorKind::HayBale => "hay_bale",
         }
     }
 }
@@ -3208,6 +3258,27 @@ pub struct RealmWorld {
     pub flip_best_rise: i32,
     pub jackpots: i32,
     pub bonus_lane_found: bool,
+    /// R-31: the wind (-1 blows west, 0 calm, 1 blows east) and the cooldown
+    /// of turning it (Y)
+    pub wind: i32,
+    pub wind_cool: i32,
+    /// R-31: the pinwheel glider is open (X), and you are riding an updraft
+    /// right now (not saved)
+    pub glider: bool,
+    pub on_updraft: bool,
+    /// R-31: sail-bridge spans [first col, last col, row, wind side] (rebuilt
+    /// from the tiles; not saved) and the frames they still creak
+    pub sail_spans: Vec<[i32; 4]>,
+    pub sail_creak: i32,
+    /// R-31: the Tempest Kite faces this way (not saved)
+    pub kite_dir: f32,
+    /// R-31: times you turned the wind, opened the glider, rode an updraft,
+    /// stopped a ram with a headwind and grounded the Kite
+    pub wind_turns: i32,
+    pub glider_opens: i32,
+    pub updraft_rides: i32,
+    pub ram_stops: i32,
+    pub kite_drops: i32,
     /// 3.32: the little houses you can walk into and decorate (R-1 has two,
     /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,

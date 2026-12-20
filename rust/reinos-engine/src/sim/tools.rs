@@ -282,6 +282,14 @@ impl RealmWorld {
                 // X: the left flippers; Y: the right flippers
                 self.flipper_tool(events, input, fire_pressed, spin_pressed);
             }
+            RealmId::Highlands => {
+                // X: opens or folds the glider; Y: turns the wind
+                if fire_pressed {
+                    self.glider_tool(events);
+                } else if spin_pressed {
+                    self.wind_tool(events);
+                }
+            }
             RealmId::Fair => {
                 // X: the pump; Y: the valve
                 if fire_pressed {
@@ -911,6 +919,10 @@ impl RealmWorld {
             RealmId::Flipper => {
                 self.fx(fxk::RING, cx, fy, fxc::CYAN, 18);
                 self.fx(fxk::SPARKLE, cx, fy, fxc::MAGENTA, 12);
+            }
+            RealmId::Highlands => {
+                self.fx(fxk::RING, cx, fy, fxc::SKY, 18);
+                self.fx(fxk::DUST, cx, fy, fxc::GREEN, 12);
             }
         }
 

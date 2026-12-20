@@ -68,6 +68,7 @@ fn realm_veins(realm: RealmId) -> RealmVeins {
         RealmId::Manor => ("MINER ONYX", "I'm Onyx, a miner. Under the manor there are onyx veins, black as a moonless night."),
         RealmId::Temple => ("MINER AMBER", "I'm Amber, a miner. Under the temple there are amber veins with bugs older than the Sphinx inside."),
         RealmId::Flipper => ("MINER TOKEN", "I'm Token, a miner. Under the cabinet there are veins of neon glass, and coins that rolled down the slot years ago."),
+        RealmId::Highlands => ("MINER FLINT", "I'm Flint, a miner. Under the highlands there are flint veins: the shepherds strike them to light their lamps."),
         RealmId::Fair => ("MINER CONFETTI", "I'm Confetti, a miner. Under the fair there are veins of candy-striped rock, and prize tokens that fell through the boardwalk."),
         RealmId::Plaza => ("MINER ROSE", "I'm Rose, a miner. Under the mall there are veins of pink terrazzo, and coins that slipped out of the wishing fountains."),
         RealmId::Cartridge => ("MINER BITSY", "I'm Bitsy, a miner. Under the cartridge there are veins of solder and gold contacts. Shiny, and a little bit warm."),
@@ -148,6 +149,10 @@ fn walkable_eventually(t: u8) -> bool {
                 | tile::TUBE_TAUT
                 | tile::DROP_TARGET
                 | tile::FLIP_GATE
+                | tile::SAIL_WEST
+                | tile::SAIL_WEST_UP
+                | tile::SAIL_EAST
+                | tile::SAIL_EAST_UP
         )
 }
 

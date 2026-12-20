@@ -34,6 +34,7 @@ pub(crate) mod cartridge;
 pub(crate) mod plaza;
 pub(crate) mod fair;
 pub(crate) mod flipper;
+pub(crate) mod highlands;
 pub mod home;
 mod fishing;
 mod interact;
@@ -280,6 +281,13 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "flipper"
             }
         }
+        RealmId::Highlands => {
+            if pr > 80 {
+                "caves"
+            } else {
+                "highlands"
+            }
+        }
     }
 }
 
@@ -401,6 +409,7 @@ impl RealmWorld {
         self.plaza_reset();
         self.fair_reset();
         self.flipper_reset();
+        self.highlands_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
         self.player.vx = 0.0;
@@ -434,6 +443,7 @@ impl RealmWorld {
         self.plaza_reset();
         self.fair_reset();
         self.flipper_reset();
+        self.highlands_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
         self.player.y = s.y - self.player.h;
@@ -749,6 +759,7 @@ impl RealmWorld {
         self.update_plaza(&mut events);
         self.update_fair(&mut events);
         self.update_flipper(&mut events, input);
+        self.update_highlands(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
         self.update_symphony(&mut events);
@@ -1008,6 +1019,10 @@ impl RealmWorld {
                 let drift = if on_ice { globe::DRIFT_ICE } else { globe::DRIFT };
                 target_vx += self.tilt as f32 * drift;
             }
+            // R-31: with the glider open the wind carries you
+            if let Some(v) = self.glide_target_vx(dir_x) {
+                target_vx = v;
+            }
             let p = &mut self.player;
             if (p.vx - target_vx).abs() <= accel {
                 p.vx = target_vx;
@@ -1066,6 +1081,8 @@ impl RealmWorld {
                 let p = &mut self.player;
                 p.gliding = false;
                 p.vy = (p.vy - GRAVITY).max(-MAX_FALL);
+            } else if self.highlands_float() {
+                // R-31: the pinwheel glider (and the warm air of the vents)
             } else if self.manor_float(input) {
                 // R-23: a ghost floats down and a possessed bat flies
             } else {

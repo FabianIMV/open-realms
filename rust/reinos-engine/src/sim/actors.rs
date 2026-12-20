@@ -1201,6 +1201,10 @@ impl RealmWorld {
                     EnemyKind::PopBug => self.pop_bug_step(idx),
                     EnemyKind::RailRoller => self.rail_roller_step(idx),
                     EnemyKind::ScoreSprite => self.score_sprite_step(idx, dx, dy),
+                    // R-31: the Windmill Highlands
+                    EnemyKind::Tumbleweed => self.tumbleweed_step(idx, dx, dy),
+                    EnemyKind::Kestrel => self.kestrel_step(events, idx, dx, dy),
+                    EnemyKind::WoollyRam => self.woolly_ram_step(events, idx, dx, dy),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1350,6 +1354,10 @@ impl RealmWorld {
                 }
                 // R-30: pop bugs knock you back, score sprites steal orbs
                 if self.flipper_contact(events, idx) {
+                    continue;
+                }
+                // R-31: a ram dizzy from a headwind is harmless
+                if self.highlands_contact(idx) {
                     continue;
                 }
                 let e = &self.enemies[idx];
@@ -1659,6 +1667,13 @@ impl RealmWorld {
                 return;
             }
             g.stun = 0;
+        } else if g.kind == GuardianKind::TempestKite {
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "CALM THE WIND (Y) TO GROUND IT!", fxc::SKY);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = (g.stun - 60).max(1);
         } else if g.kind == GuardianKind::JackpotWarden {
             // R-30: only a jackpot (all three chest targets dimmed by steel
             // balls, which sets `stun` for that one hit) hurts it
@@ -2350,6 +2365,9 @@ impl RealmWorld {
                 GuardianKind::JackpotWarden => {
                     // R-30: moves in update_flipper (hovers, throws sparks)
                 }
+                GuardianKind::TempestKite => {
+                    // R-31: moves in update_highlands (flies on the wind, swoops and falls when it's calm)
+                }
                 GuardianKind::ArmoredBeetle => {
                     // Camina hacia ti, escarba y embiste de lado a lado; en la
                     // fase 2 también salta (temblor al caer). Sólo un gigante lo
@@ -2585,6 +2603,7 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::JadeMantis && g.stun > 0)
                 || (g.kind == GuardianKind::PhantomDuke && g.stun > 0)
                 || (g.kind == GuardianKind::EonSphinx && g.stun > 0)
+                || (g.kind == GuardianKind::TempestKite && g.stun > 0)
                 || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE))
                 || (g.kind == GuardianKind::MarbleBust
                     && (g.state == super::plaza::BUST_FALL || g.state == super::plaza::BUST_SURFACE));

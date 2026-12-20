@@ -947,6 +947,13 @@ impl RealmWorld {
             j.kint("domeChain", self.dome_chain as i64);
             j.kf("puffFace", self.puff_face);
         }
+        if self.realm == RealmId::Highlands {
+            j.kint("wind", self.wind as i64);
+            j.kint("windCool", self.wind_cool as i64);
+            j.kb("glider", self.glider);
+            j.kb("onUpdraft", self.on_updraft);
+            j.kint("kiteDir", if self.kite_dir < 0.0 { -1 } else { 1 });
+        }
         if self.realm == RealmId::Flipper {
             fn flat(j: &mut Json, key: &str, vals: &[f32]) {
                 j.key(key);
@@ -1160,6 +1167,11 @@ impl RealmWorld {
         j.kint("flipBestRise", self.flip_best_rise as i64);
         j.kint("jackpots", self.jackpots as i64);
         j.kb("bonusLaneFound", self.bonus_lane_found);
+        j.kint("windTurns", self.wind_turns as i64);
+        j.kint("gliderOpens", self.glider_opens as i64);
+        j.kint("updraftRides", self.updraft_rides as i64);
+        j.kint("ramStops", self.ram_stops as i64);
+        j.kint("kiteDrops", self.kite_drops as i64);
         let (banks_down, banks_total) = self.banks_down();
         j.kint("banksDown", banks_down as i64);
         j.kint("banksTotal", banks_total as i64);

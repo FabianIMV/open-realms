@@ -46,7 +46,8 @@ impl RealmWorld {
             | RealmId::Cartridge
             | RealmId::Plaza
             | RealmId::Fair
-            | RealmId::Flipper => tile::BUILT,
+            | RealmId::Flipper
+            | RealmId::Highlands => tile::BUILT,
             RealmId::Magnet => {
                 if self.player.polarity == 1 {
                     tile::MAGNET_BLUE
@@ -161,7 +162,8 @@ impl RealmWorld {
             | RealmId::Cartridge
             | RealmId::Plaza
             | RealmId::Fair
-            | RealmId::Flipper => fxc::ORANGE,
+            | RealmId::Flipper
+            | RealmId::Highlands => fxc::ORANGE,
             RealmId::Magnet => {
                 if t == tile::MAGNET_RED {
                     fxc::RED
@@ -255,6 +257,9 @@ impl RealmWorld {
                 }
                 RealmId::Flipper => {
                     "Coin crate! Steel balls bounce off it like a wall • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Highlands => {
+                    "Hay crate! The wind can't budge it • B (Dash) or ▼ in the air takes it back"
                 }
             };
             self.show_hint(tip, 300);
