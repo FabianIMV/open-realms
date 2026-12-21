@@ -1215,6 +1215,11 @@ impl RealmWorld {
                     EnemyKind::CogCrab => self.cog_crab_step(idx),
                     EnemyKind::SteamImp => self.steam_imp_step(idx, dx, dy),
                     EnemyKind::RivetBat => self.rivet_bat_step(idx, dx, dy),
+                    // R-34: the Boomerang Savanna
+                    EnemyKind::Meerkat => self.meerkat_step(idx, dx, dy),
+                    EnemyKind::Hornbill => self.hornbill_step(idx, dx, dy),
+                    EnemyKind::Warthog => self.warthog_step(events, idx, dx, dy),
+                    EnemyKind::TermiteSoldier => self.termite_step(idx),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1684,6 +1689,13 @@ impl RealmWorld {
         } else if g.kind == GuardianKind::TempestKite {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "CALM THE WIND (Y) TO GROUND IT!", fxc::SKY);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = (g.stun - 60).max(1);
+        } else if g.kind == GuardianKind::ThunderRhino {
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "DROP A LOG ON IT!", fxc::YELLOW);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
@@ -2393,6 +2405,9 @@ impl RealmWorld {
                 GuardianKind::JackpotWarden => {
                     // R-30: moves in update_flipper (hovers, throws sparks)
                 }
+                GuardianKind::ThunderRhino => {
+                    // R-34: moves in update_savanna (trots, paws, charges, sits dizzy)
+                }
                 GuardianKind::BrassColossus => {
                     // R-33: moves in update_foundry (stomps, vents rivets, sits dazed)
                 }
@@ -2640,6 +2655,7 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::TempestKite && g.stun > 0)
                 || (g.kind == GuardianKind::GrandMarionette && g.stun > 0)
                 || (g.kind == GuardianKind::BrassColossus && g.stun > 0)
+                || (g.kind == GuardianKind::ThunderRhino && g.stun > 0)
                 || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE))
                 || (g.kind == GuardianKind::MarbleBust
                     && (g.state == super::plaza::BUST_FALL || g.state == super::plaza::BUST_SURFACE));

@@ -306,6 +306,14 @@ impl RealmWorld {
                     self.gear_tool(events, 1);
                 }
             }
+            RealmId::Savanna => {
+                // X: throw the boomerang forward; Y: throw it up
+                if fire_pressed {
+                    self.boomerang_tool(events, false);
+                } else if spin_pressed {
+                    self.boomerang_tool(events, true);
+                }
+            }
             RealmId::Fair => {
                 // X: the pump; Y: the valve
                 if fire_pressed {
@@ -947,6 +955,10 @@ impl RealmWorld {
             RealmId::Foundry => {
                 self.fx(fxk::RING, cx, fy, fxc::ORANGE, 18);
                 self.fx(fxk::SPARKLE, cx, fy, fxc::YELLOW, 12);
+            }
+            RealmId::Savanna => {
+                self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
+                self.fx(fxk::DUST, cx, fy, fxc::ORANGE, 12);
             }
         }
 

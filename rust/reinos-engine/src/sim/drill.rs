@@ -66,6 +66,7 @@ pub fn vein_fx(realm: RealmId) -> u8 {
         RealmId::Highlands => fxc::CREAM,
         RealmId::Theater => fxc::PURPLE,
         RealmId::Foundry => fxc::ORANGE,
+        RealmId::Savanna => fxc::YELLOW,
     }
 }
 

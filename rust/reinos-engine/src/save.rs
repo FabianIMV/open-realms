@@ -199,6 +199,26 @@ impl RealmWorld {
                 }
             }
         }
+        // R-34: the ropes over the Rhino's plain grow back: they're saved whole
+        if self.realm == RealmId::Savanna {
+            for l in &self.links {
+                if l.kind != crate::sim::savanna::LINK_LOG {
+                    continue;
+                }
+                let mut r = l.r;
+                while r >= 0 && self.pristine_tiles.get(r as usize * self.cols + l.c as usize) == Some(&tile::ROPE) {
+                    let i = r as usize * self.cols + l.c as usize;
+                    tiles[i] = tile::ROPE;
+                    r -= 1;
+                }
+                let mut r = l.r + 1;
+                while (r as usize) < self.rows && self.pristine_tiles.get(r as usize * self.cols + l.c as usize) == Some(&tile::ROPE) {
+                    let i = r as usize * self.cols + l.c as usize;
+                    tiles[i] = tile::ROPE;
+                    r += 1;
+                }
+            }
+        }
         // R-29: the air in the inflatables isn't saved
         for (i, t) in tiles.iter_mut().enumerate() {
             if let Some(&p) = self.pristine_tiles.get(i) {
@@ -530,6 +550,17 @@ impl RealmWorld {
             kv(
                 "fundicion",
                 format!("{},{},{},{}", dirs, self.rotor_turns, self.rotor_jams, self.colossus_bonks),
+            );
+        }
+        // R-34 (3.44): throws, totems lit, ropes cut, logs on the Rhino and
+        // orbs fetched (the totems, gates and bridges are saved as tiles)
+        if self.realm == RealmId::Savanna {
+            kv(
+                "sabana",
+                format!(
+                    "{},{},{},{},{}",
+                    self.boomerang_throws, self.totems_lit, self.ropes_cut, self.rhino_drops, self.boomerang_orbs
+                ),
             );
         }
         kv(
@@ -1045,6 +1076,17 @@ impl RealmWorld {
         }
         if self.realm == RealmId::Foundry {
             self.set_arms_now();
+        }
+        // R-34 Boomerang Savanna (3.44): optional, older saves don't have it
+        if let Some(v) = map.get("sabana") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 5 {
+                self.boomerang_throws = f[0].max(0);
+                self.totems_lit = f[1].max(0);
+                self.ropes_cut = f[2].max(0);
+                self.rhino_drops = f[3].max(0);
+                self.boomerang_orbs = f[4].max(0);
+            }
         }
         // Wonders (3.41): optional, older saves don't have it
         if let Some(v) = map.get("maravillas") {

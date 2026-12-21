@@ -49,7 +49,8 @@ impl RealmWorld {
             | RealmId::Flipper
             | RealmId::Highlands
             | RealmId::Theater
-            | RealmId::Foundry => tile::BUILT,
+            | RealmId::Foundry
+            | RealmId::Savanna => tile::BUILT,
             RealmId::Magnet => {
                 if self.player.polarity == 1 {
                     tile::MAGNET_BLUE
@@ -167,7 +168,8 @@ impl RealmWorld {
             | RealmId::Flipper
             | RealmId::Highlands
             | RealmId::Theater
-            | RealmId::Foundry => fxc::ORANGE,
+            | RealmId::Foundry
+            | RealmId::Savanna => fxc::ORANGE,
             RealmId::Magnet => {
                 if t == tile::MAGNET_RED {
                     fxc::RED
@@ -270,6 +272,9 @@ impl RealmWorld {
                 }
                 RealmId::Foundry => {
                     "Iron crate! A gear arm jams against it • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Savanna => {
+                    "Grass crate! The boomerang bounces off it • B (Dash) or ▼ in the air takes it back"
                 }
             };
             self.show_hint(tip, 300);

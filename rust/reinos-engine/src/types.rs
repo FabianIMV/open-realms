@@ -42,10 +42,11 @@ pub enum RealmId {
     Highlands = 30,
     Theater = 31,
     Foundry = 32,
+    Savanna = 33,
 }
 
-/// Number of realms (R-1 to R-33)
-pub const REALM_COUNT: usize = 33;
+/// Number of realms (R-1 to R-34)
+pub const REALM_COUNT: usize = 34;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -82,7 +83,8 @@ impl RealmId {
             29 => RealmId::Flipper,
             30 => RealmId::Highlands,
             31 => RealmId::Theater,
-            _ => RealmId::Foundry,
+            32 => RealmId::Foundry,
+            _ => RealmId::Savanna,
         }
     }
 
@@ -121,6 +123,7 @@ impl RealmId {
             RealmId::Highlands => "highlands",
             RealmId::Theater => "theater",
             RealmId::Foundry => "foundry",
+            RealmId::Savanna => "savanna",
         }
     }
 }
@@ -528,7 +531,22 @@ pub mod tile {
     /// Gear arm (R-33): a solid iron arm. X and Y turn every arm a quarter
     /// turn around its hub
     pub const ARM: u8 = 192;
-    pub const COUNT: u8 = 193;
+    /// Golden savanna grass and red earth (R-34)
+    pub const SAVANNA_GRASS: u8 = 193;
+    pub const SAVANNA_DIRT: u8 = 194;
+    /// Sun totem (R-34): solid. The boomerang lights it, and it opens its
+    /// reed gates for good
+    pub const TOTEM: u8 = 195;
+    pub const TOTEM_LIT: u8 = 196;
+    /// Reed gate (R-34): a solid fence of reeds, opened by its totem
+    pub const REED_GATE: u8 = 197;
+    /// Rope (R-34): you pass through it; the boomerang cuts it, and what it
+    /// held comes down
+    pub const ROPE: u8 = 198;
+    /// Drawbridge deck (R-34): let down by cutting its rope. You stand on it
+    /// and jump through it from below
+    pub const DECK: u8 = 199;
+    pub const COUNT: u8 = 200;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -538,6 +556,8 @@ pub fn is_solid(t: u8) -> bool {
             | tile::SHADOW
             | tile::SHADOW_FILL
             | tile::SCREEN_DARK
+            | tile::ROPE
+            | tile::DECK
             | tile::VINE
             | tile::WATER
             | tile::KELP
@@ -659,6 +679,8 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::STAGE_WALL
             | tile::FOUNDRY_FLOOR
             | tile::FOUNDRY_WALL
+            | tile::SAVANNA_GRASS
+            | tile::SAVANNA_DIRT
     )
 }
 
@@ -692,6 +714,7 @@ pub fn is_one_way(t: u8, is_night: bool) -> bool {
         || t == tile::SAIL_WEST
         || t == tile::SAIL_EAST
         || t == tile::SHADOW
+        || t == tile::DECK
         || (t == tile::NIGHT_PLAT && is_night)
 }
 
@@ -1073,6 +1096,14 @@ pub enum EnemyKind {
     SteamImp,
     /// Rivet bat (R-33): hangs from the girders and swoops below
     RivetBat,
+    /// Meerkat (R-34): pops up to look around, then scampers and hops at you
+    Meerkat,
+    /// Hornbill (R-34): glides over the grass and swoops from above
+    Hornbill,
+    /// Warthog (R-34): trots, lowers its tusks and charges
+    Warthog,
+    /// Termite soldier (R-34): a slow, big-jawed termite (two hits)
+    TermiteSoldier,
 }
 
 impl EnemyKind {
@@ -1113,6 +1144,7 @@ impl EnemyKind {
                 | EnemyKind::SpotlightMoth
                 | EnemyKind::SteamImp
                 | EnemyKind::RivetBat
+                | EnemyKind::Hornbill
         )
     }
 
@@ -1231,6 +1263,10 @@ impl EnemyKind {
             EnemyKind::CogCrab => "cog_crab",
             EnemyKind::SteamImp => "steam_imp",
             EnemyKind::RivetBat => "rivet_bat",
+            EnemyKind::Meerkat => "meerkat",
+            EnemyKind::Hornbill => "hornbill",
+            EnemyKind::Warthog => "warthog",
+            EnemyKind::TermiteSoldier => "termite_soldier",
         }
     }
 
@@ -1344,6 +1380,10 @@ impl EnemyKind {
             EnemyKind::CogCrab => (28.0, 20.0, 2),
             EnemyKind::SteamImp => (24.0, 24.0, 1),
             EnemyKind::RivetBat => (26.0, 18.0, 1),
+            EnemyKind::Meerkat => (16.0, 22.0, 1),
+            EnemyKind::Hornbill => (30.0, 20.0, 1),
+            EnemyKind::Warthog => (30.0, 22.0, 2),
+            EnemyKind::TermiteSoldier => (24.0, 18.0, 2),
         }
     }
 
@@ -1545,6 +1585,10 @@ pub enum GuardianKind {
     /// forge and spits rivets. Stomps clang off it; swing the great gear arm
     /// down onto its head and it sits dazed, open to stomps
     BrassColossus,
+    /// Thunder Rhino (R-34): paws the ground and charges across its plain.
+    /// Stomps bounce off its hide; cut a rope over it and the falling log
+    /// leaves it dizzy, open to stomps
+    ThunderRhino,
 }
 
 impl GuardianKind {
@@ -1583,6 +1627,7 @@ impl GuardianKind {
             GuardianKind::TempestKite => "tempest_kite",
             GuardianKind::GrandMarionette => "grand_marionette",
             GuardianKind::BrassColossus => "brass_colossus",
+            GuardianKind::ThunderRhino => "thunder_rhino",
         }
     }
 }
@@ -2059,6 +2104,11 @@ pub enum DecorKind {
     /// and anvils are the ones of the Ember Volcano)
     GearPile,
     SteamPipe,
+    /// Acacia tree, termite mound and talking drum of the Boomerang Savanna
+    /// (R-34)
+    Acacia,
+    TermiteMound,
+    TalkingDrum,
 }
 
 impl DecorKind {
@@ -2164,6 +2214,9 @@ impl DecorKind {
             DecorKind::PromptBox => "prompt_box",
             DecorKind::GearPile => "gear_pile",
             DecorKind::SteamPipe => "steam_pipe",
+            DecorKind::Acacia => "acacia",
+            DecorKind::TermiteMound => "termite_mound",
+            DecorKind::TalkingDrum => "talking_drum",
         }
     }
 }
@@ -2457,6 +2510,39 @@ pub struct Rotor {
     pub r: i32,
     pub len: i32,
     pub dir: u8,
+}
+
+/// R-34: the boomerang in flight (`back` once it turned for your hand)
+#[derive(Clone, Copy, Debug)]
+pub struct Boomerang {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub t: i32,
+    pub back: bool,
+}
+
+/// R-34: what a totem or a rope does when the boomerang hits it (c, r):
+/// open the reed gates, lay the drawbridge or drop a log, in the cells
+/// c0..=c1 x r0..=r1 (see `sim/savanna.rs`)
+#[derive(Clone, Copy, Debug)]
+pub struct Link {
+    pub c: i32,
+    pub r: i32,
+    pub c0: i32,
+    pub r0: i32,
+    pub c1: i32,
+    pub r1: i32,
+    pub kind: u8,
+}
+
+/// R-34: a log falling from a cut rope
+#[derive(Clone, Copy, Debug)]
+pub struct FallingLog {
+    pub x: f32,
+    pub y: f32,
+    pub vy: f32,
 }
 
 /// Rayo: aviso en la columna `x` y luego impacto.
@@ -3452,6 +3538,24 @@ pub struct RealmWorld {
     pub rotor_turns: i32,
     pub rotor_jams: i32,
     pub colossus_bonks: i32,
+    /// R-34: the boomerang in flight, the cooldown between throws, what the
+    /// totems and ropes do, the falling logs, the ropes over the plain that
+    /// grow back (col, top row, bottom row, frames left) and the way the
+    /// Thunder Rhino faces (none of it saved: gates and bridges stay as
+    /// tiles)
+    pub boomerang: Option<Boomerang>,
+    pub boom_cool: i32,
+    pub links: Vec<Link>,
+    pub logs: Vec<FallingLog>,
+    pub rope_regrow: Vec<(i32, i32, i32, i32)>,
+    pub rhino_dir: f32,
+    /// R-34: throws, totems lit, ropes cut, logs dropped on the Rhino and
+    /// orbs the boomerang fetched
+    pub boomerang_throws: i32,
+    pub totems_lit: i32,
+    pub ropes_cut: i32,
+    pub rhino_drops: i32,
+    pub boomerang_orbs: i32,
     /// 3.41 Wonders (every realm): the wonder going on (0 none) and its
     /// frames left, the frames before the next one can start, how far you
     /// walked since the last one (and your x last frame), the orbs of an

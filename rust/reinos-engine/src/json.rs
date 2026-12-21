@@ -1013,6 +1013,57 @@ impl RealmWorld {
             j.kint("rotorCool", self.rotor_cool as i64);
             j.kint("colossusDir", if self.colossus_dir < 0.0 { -1 } else { 1 });
         }
+        if self.realm == RealmId::Savanna {
+            j.kint("boomCool", self.boom_cool as i64);
+            j.kint("rhinoDir", if self.rhino_dir < 0.0 { -1 } else { 1 });
+            j.key("boomerang");
+            match self.boomerang {
+                Some(b) => {
+                    j.ch('[');
+                    j.f1(b.x);
+                    j.ch(',');
+                    j.f1(b.y);
+                    j.ch(',');
+                    j.int(b.back as i64);
+                    j.ch(',');
+                    j.int(b.t as i64);
+                    j.raw("],");
+                }
+                None => j.raw("null,"),
+            }
+            j.key("logs");
+            j.ch('[');
+            for (k, l) in self.logs.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(l.x);
+                j.ch(',');
+                j.f1(l.y);
+            }
+            j.raw("],");
+            // The logs that still hang over the plain: [col, row under the rope]
+            j.key("ropeLogs");
+            j.ch('[');
+            let mut first = true;
+            for l in &self.links {
+                if l.kind != crate::sim::savanna::LINK_LOG || self.tile_at(l.c, l.r) != tile::ROPE {
+                    continue;
+                }
+                let mut rb = l.r;
+                while self.tile_at(l.c, rb + 1) == tile::ROPE {
+                    rb += 1;
+                }
+                if !first {
+                    j.ch(',');
+                }
+                first = false;
+                j.int(l.c as i64);
+                j.ch(',');
+                j.int((rb + 1) as i64);
+            }
+            j.raw("],");
+        }
         if self.realm == RealmId::Flipper {
             fn flat(j: &mut Json, key: &str, vals: &[f32]) {
                 j.key(key);
@@ -1236,6 +1287,11 @@ impl RealmWorld {
         j.kint("rotorTurns", self.rotor_turns as i64);
         j.kint("rotorJams", self.rotor_jams as i64);
         j.kint("colossusBonks", self.colossus_bonks as i64);
+        j.kint("boomerangThrows", self.boomerang_throws as i64);
+        j.kint("totemsLit", self.totems_lit as i64);
+        j.kint("ropesCut", self.ropes_cut as i64);
+        j.kint("rhinoDrops", self.rhino_drops as i64);
+        j.kint("boomerangOrbs", self.boomerang_orbs as i64);
         j.kint("wondersSeen", self.wonders_seen as i64);
         j.kint("showerOrbs", self.shower_orbs as i64);
         j.kint("wishStars", self.wish_stars as i64);

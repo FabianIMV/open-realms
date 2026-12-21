@@ -32,9 +32,9 @@ fn worlds() -> &'static Mutex<HashMap<u32, RealmWorld>> {
     WORLDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub const VERSION: &str = "reinos-abiertos-rust 3.43.0";
+pub const VERSION: &str = "reinos-abiertos-rust 3.44.0";
 #[cfg(not(target_arch = "wasm32"))]
-static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.43.0\0";
+static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.44.0\0";
 
 fn create(level_index: u32) -> u32 {
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
@@ -315,6 +315,8 @@ pub extern "C" fn pe_load(handle: u32, len: u32) -> u32 {
 /// cmd 29: the gears of the Gearwork Foundry (R-33): `arg` 0 turns them all
 /// left, 1 right (as X or Y, with jams and no cooldown); 2..5 points every
 /// rotor north, east, south or west at once, unchecked.
+/// cmd 30: throws the boomerang of the Boomerang Savanna (R-34) at once:
+/// `arg` 0 forward, 1 up (even if one is already in the air).
 /// Returns 1 if it worked.
 #[no_mangle]
 pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
@@ -410,6 +412,10 @@ pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
                         return 1;
                     }
                     return w.start_wonder(&mut ev, arg as u8) as u32;
+                }
+                30 => {
+                    // 3.44 (R-34): throws the boomerang at once
+                    return w.debug_throw(arg) as u32;
                 }
                 29 => {
                     // 3.43 (R-33): turns or sets the gears at once

@@ -37,6 +37,7 @@ pub(crate) mod flipper;
 mod highlands;
 mod theater;
 mod foundry;
+mod savanna;
 
 use crate::types::*;
 
@@ -541,6 +542,17 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         rotor_turns: 0,
         rotor_jams: 0,
         colossus_bonks: 0,
+        boomerang: None,
+        boom_cool: 0,
+        links: Vec::new(),
+        logs: Vec::new(),
+        rope_regrow: Vec::new(),
+        rhino_dir: -1.0,
+        boomerang_throws: 0,
+        totems_lit: 0,
+        ropes_cut: 0,
+        rhino_drops: 0,
+        boomerang_orbs: 0,
         wonder: 0,
         wonder_timer: 0,
         wonder_wait: crate::sim::wonders::FIRST_WAIT,
@@ -1402,7 +1414,8 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         29 => flipper::build(),
         30 => highlands::build(),
         31 => theater::build(),
-        _ => foundry::build(),
+        32 => foundry::build(),
+        _ => savanna::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los
