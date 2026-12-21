@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.39 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.44 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 30, '30 reinos');
+check(REALM_COUNT === 34, '34 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -3030,6 +3030,424 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-31 Windmill Highlands (3.40): Y turns the global wind (west, calm,
+// east) and the windmills lower the sail-bridges of that wind. X opens the
+// pinwheel glider: you fall slowly, drift with the wind and rise over warm
+// vents. The Tempest Kite only flies while the wind blows: calm it and the
+// Kite comes down to be stomped
+{
+  const HIGHLANDS = 30;
+  const s = createRealmSession(HIGHLANDS, jsEngine);
+  const w = s.world;
+  check(w.realm === 'highlands' && w.name === 'WINDMILL HIGHLANDS' && w.code === 'R-31', 'R-31: Windmill Highlands');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.UPDRAFT) >= 12, `R-31: warm vents (${count(T.UPDRAFT)})`);
+  check(count(T.SAIL_EAST_UP) >= 26 && count(T.SAIL_WEST_UP) >= 26 && count(T.SAIL_EAST) + count(T.SAIL_WEST) === 0, 'R-31: the sail-bridges start folded');
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.wind === 0, 'R-31: the air starts calm');
+  check(w.guardian?.kind === 'tempest_kite' && w.guardian.name === 'TEMPEST KITE', 'R-31: guardian Tempest Kite');
+  check(w.enemies.filter((e) => e.kind === 'tumbleweed').length >= 5, 'R-31: tumbleweeds');
+  check(w.enemies.filter((e) => e.kind === 'kestrel').length >= 5, 'R-31: kestrels');
+  check(w.enemies.filter((e) => e.kind === 'woolly_ram').length >= 4, 'R-31: woolly rams');
+  check(w.music === 'highlands' && BGM.has('highlands'), `R-31: Over the Windmill Hills plays (${w.music})`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  const walk = (right: boolean, n: number) => {
+    for (let f = 0; f < n; f++) stepRealmSession(s, input(right ? { right: true } : { left: true }), 700, 360);
+  };
+  /** Stands at (c, foot) looking right (or left) */
+  const stand = (c: number, r: number, right = true) => {
+    put(c, r);
+    idle(20);
+    stepRealmSession(s, input(right ? { right: true } : { left: true }), 700, 360);
+    put(c, r);
+    idle(2);
+  };
+  /** Sets the wind at once (debug 26: 0 west, 1 calm, 2 east) */
+  const setWind = (to: number) => {
+    Engine.pe_debug(s.handle, 26, to + 1);
+    idle(1);
+  };
+  const col = () => Math.floor((w.player.x + w.player.w / 2) / REALM_TILE);
+  const foot = () => Math.round((w.player.y + w.player.h) / REALM_TILE);
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  const span = (c0: number, c1: number, t: number) => {
+    for (let c = c0; c <= c1; c++) if (tileAt(c, 66) !== t) return false;
+    return true;
+  };
+  // Y in a calm makes the wind blow the way you face; the east sails come down
+  stand(65, 66);
+  let evs = press({ spin: true });
+  check(sfx(evs, 'wind_turn') && w.wind === 1 && w.windTurns === 1, `R-31: Y makes the wind blow east (${w.wind}, ${w.windTurns})`);
+  check(w.windCool > 0, `R-31: turning the wind has a cooldown (${w.windCool})`);
+  evs = press({ spin: true });
+  check(w.wind === 1, 'R-31: a second press right away does nothing');
+  idle(40);
+  check(span(70, 83, T.SAIL_EAST) && span(96, 108, T.SAIL_WEST_UP), 'R-31: the east sails came down, the west sails stay folded');
+  // Across the lowered sail-bridge of the Millrace Gap
+  stand(66, 66);
+  walk(true, 220);
+  check(col() > 85 && foot() === 66, `R-31: across the sail-bridge (col ${col()}, row ${foot()})`);
+  // Y again calms it and the sails fold up
+  stand(88, 66);
+  evs = press({ spin: true });
+  check(sfx(evs, 'wind_calm') && w.wind === 0, 'R-31: Y calms the wind');
+  idle(40);
+  check(span(70, 83, T.SAIL_EAST_UP), 'R-31: the sails fold up in the calm');
+  // Debug 19 sets the wind and the sails at once
+  setWind(-1);
+  check(w.wind === -1 && span(96, 108, T.SAIL_WEST) && span(216, 229, T.SAIL_WEST) && span(115, 127, T.SAIL_EAST_UP), 'R-31: debug 26 turns the wind west and sets the sails');
+  setWind(0);
+  check(w.wind === 0 && span(96, 108, T.SAIL_WEST_UP), 'R-31: debug 26 calms the wind');
+  // The glider: on the village vent the warm air lifts you up to the loft
+  stand(44, 74);
+  check(tileAt(44, 74) === T.UPDRAFT, 'R-31: a vent by the village pond');
+  evs = press({ fire: true });
+  check(sfx(evs, 'glider_open') && w.glider && w.gliderOpens === 1, 'R-31: X opens the pinwheel glider');
+  idle(150);
+  check(w.updraftRides === 1 && foot() < 65, `R-31: the updraft lifts you (row ${foot()}, rides ${w.updraftRides})`);
+  walk(true, 50);
+  idle(30);
+  check(foot() === 65 && w.player.onGround, `R-31: onto the hayloft (row ${foot()})`);
+  evs = press({ fire: true });
+  check(sfx(evs, 'glider_close') && !w.glider, 'R-31: X folds the glider');
+  // The Tempest Kite: it takes off with the wind; calm it and the Kite falls
+  Engine.pe_debug(s.handle, 3, 0);
+  put(250, 66);
+  idle(120);
+  check(w.wind !== 0, `R-31: the Kite whips up the wind (${w.wind})`);
+  let grounded = false;
+  for (let f = 0; f < 600 && !grounded; f++) {
+    if (f % 60 === 0) {
+      put(250, 66);
+      if (w.wind !== 0) setWind(0);
+    }
+    idle(1);
+    grounded = w.guardian!.state === 3;
+  }
+  check(grounded && w.kiteDrops >= 1, `R-31: no wind, no flight: the Kite is grounded (${w.kiteDrops})`);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-31: you stomp the grounded Kite (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
+// R-32 Shadow Playhouse (3.42): X lights the left lamp, Y the right one (the
+// same again brings the house lights up). Every cardboard prop casts its
+// shadow away from the lamp: you stand on its top edge, and a paper screen
+// in shadow lets you through. The Grand Marionette only takes stomps once a
+// shadow makes its strings go slack
+{
+  const THEATER = 31;
+  const s = createRealmSession(THEATER, jsEngine);
+  const w = s.world;
+  check(w.realm === 'theater' && w.name === 'SHADOW PLAYHOUSE' && w.code === 'R-32', 'R-32: Shadow Playhouse');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.PROP) >= 30 && count(T.SCREEN) >= 20, `R-32: props and paper screens (${count(T.PROP)}, ${count(T.SCREEN)})`);
+  check(count(T.SHADOW) + count(T.SHADOW_FILL) + count(T.SCREEN_DARK) === 0, 'R-32: no shadows under the house lights');
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.lamp === 0, 'R-32: the house lights are up at the start');
+  check(w.guardian?.kind === 'grand_marionette' && w.guardian.name === 'GRAND MARIONETTE', 'R-32: guardian Grand Marionette');
+  for (const k of ['shadow_hound', 'stage_rat', 'marionette', 'spotlight_moth'] as const) check(w.enemies.some((e) => e.kind === k), `R-32: ${k}`);
+  check(w.music === 'theater' && BGM.has('theater'), `R-32: Waltz of the Strings plays (${w.music})`);
+  for (const id of ['lamp_click', 'house_lights', 'shadow_stretch', 'puppet_drop', 'puppet_windup', 'puppet_stamp', 'puppet_rise', 'puppet_slump']) check(SFX.has(id), `R-32: sound ${id}`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  const walk = (right: boolean, n: number) => {
+    for (let f = 0; f < n; f++) stepRealmSession(s, input(right ? { right: true } : { left: true }), 700, 360);
+  };
+  const col = () => Math.floor((w.player.x + w.player.w / 2) / REALM_TILE);
+  const foot = () => Math.round((w.player.y + w.player.h) / REALM_TILE);
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // X lights the left lamp: the wave's shadow bridges the orchestra pit
+  put(60, 74);
+  idle(20);
+  let evs = press({ fire: true });
+  check(sfx(evs, 'lamp_click') && w.lamp === -1 && w.lampTurns === 1, `R-32: X lights the left lamp (${w.lamp})`);
+  check(w.lampCool > 0, 'R-32: switching lamps has a cooldown');
+  idle(40);
+  check(tileAt(64, 72) === T.SHADOW && tileAt(75, 72) === T.SHADOW && tileAt(70, 73) === T.SHADOW_FILL, 'R-32: the shadow bridges the pit');
+  put(63, 72);
+  idle(5);
+  walk(true, 150);
+  check(col() > 75 && foot() === 74 && w.player.hp === w.player.maxHp, `R-32: across the pit on the shadow (col ${col()}, row ${foot()})`);
+  // The paper screen is a wall until the right lamp darkens it
+  put(82, 74);
+  idle(10);
+  walk(true, 40);
+  check(col() < 84, `R-32: the lit screen is a wall (col ${col()})`);
+  evs = press({ spin: true });
+  check(sfx(evs, 'lamp_click') && w.lamp === 1, 'R-32: Y lights the right lamp');
+  idle(50);
+  check(tileAt(84, 73) === T.SCREEN_DARK && tileAt(84, 70) === T.SCREEN, 'R-32: the screen darkens in shadow');
+  check(tileAt(70, 72) === T.AIR, 'R-32: the pit bridge is gone');
+  walk(true, 40);
+  check(col() > 84, `R-32: through the dark screen (col ${col()})`);
+  // The same lamp again: house lights, no shadows
+  idle(20);
+  evs = press({ spin: true });
+  check(sfx(evs, 'house_lights') && w.lamp === 0, 'R-32: Y again brings the house lights up');
+  idle(60);
+  check(count(T.SHADOW) + count(T.SHADOW_FILL) === 0, 'R-32: no shadows under the house lights');
+  // Debug 28 sets the lamp and every shadow at once
+  Engine.pe_debug(s.handle, 28, 0);
+  idle(1);
+  check(w.lamp === -1 && tileAt(75, 72) === T.SHADOW, 'R-32: debug 28 lights the left lamp');
+  Engine.pe_debug(s.handle, 28, 1);
+  idle(1);
+  check(w.lamp === 0 && count(T.SHADOW) === 0, 'R-32: debug 28 brings the house lights up');
+  // The Grand Marionette: lit, stomps bounce off; in a shadow it slumps
+  Engine.pe_debug(s.handle, 3, 0);
+  put(250, 74);
+  idle(60);
+  let slumped = false;
+  for (let f = 0; f < 900 && !slumped; f++) {
+    if (f % 30 === 0) {
+      put(243, 74);
+      if (w.lamp !== -1) Engine.pe_debug(s.handle, 28, 0);
+    }
+    idle(1);
+    slumped = w.guardian!.state === 3;
+  }
+  check(slumped && w.puppetSlumps >= 1, `R-32: in the shadow its strings go slack (${w.puppetSlumps})`);
+  idle(20);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-32: you stomp the slumped Marionette (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
+// R-33 Gearwork Foundry (3.43): X turns every gear a quarter turn left, Y
+// right. Arms are solid; one that can't swing (you, the floor, a wall in
+// its way) jams while the others turn. The great arm over the forge bonks
+// the Brass Colossus, and only then does it take stomps
+{
+  const FOUNDRY = 32;
+  const s = createRealmSession(FOUNDRY, jsEngine);
+  const w = s.world;
+  check(w.realm === 'foundry' && w.name === 'GEARWORK FOUNDRY' && w.code === 'R-33', 'R-33: Gearwork Foundry');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.HUB) >= 10 && count(T.ARM) >= 40, `R-33: gear hubs and arms (${count(T.HUB)}, ${count(T.ARM)})`);
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'brass_colossus' && w.guardian.name === 'BRASS COLOSSUS', 'R-33: guardian Brass Colossus');
+  for (const k of ['spark_mite', 'cog_crab', 'steam_imp', 'rivet_bat'] as const) check(w.enemies.some((e) => e.kind === k), `R-33: ${k}`);
+  check(w.music === 'foundry' && BGM.has('foundry'), `R-33: Anvil Shuffle plays (${w.music})`);
+  for (const id of ['gear_turn', 'gear_jam', 'colossus_step', 'colossus_vent', 'colossus_bonk', 'colossus_wake']) check(SFX.has(id), `R-33: sound ${id}`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(16));
+    return evs;
+  };
+  const col = () => Math.floor((w.player.x + w.player.w / 2) / REALM_TILE);
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // The gear gate at the end of Smelter's Row swings open
+  put(50, 74);
+  idle(20);
+  check(tileAt(56, 72) === T.ARM, 'R-33: the gear gate is shut');
+  let evs = press({ spin: true });
+  check(sfx(evs, 'gear_turn') && w.rotorTurns === 1 && tileAt(56, 72) === T.AIR && tileAt(55, 70) === T.ARM, 'R-33: Y swings the gate west');
+  // The Molten Gap: hold the west hub and turn left twice
+  put(65, 73);
+  idle(10);
+  const jams = w.rotorJams;
+  evs = press({ fire: true });
+  check(sfx(evs, 'gear_jam') && w.rotorJams > jams, 'R-33: standing on a hub jams its arm');
+  press({ fire: true });
+  let bridge = true;
+  for (let c = 66; c <= 77; c++) if (tileAt(c, 73) !== T.ARM) bridge = false;
+  check(bridge, 'R-33: the Molten Gap is bridged');
+  for (let f = 0; f < 150; f++) stepRealmSession(s, input({ right: true }), 700, 360);
+  check(col() > 78 && w.player.hp === w.player.maxHp, `R-33: across the Molten Gap (col ${col()})`);
+  // Debug 29 points every gear east at once
+  Engine.pe_debug(s.handle, 29, 3);
+  idle(1);
+  check(tileAt(115, 71) === T.ARM && tileAt(66, 73) === T.ARM, 'R-33: debug 29 points every gear east');
+  // The great arm bonks the Colossus; then a stomp lands
+  Engine.pe_debug(s.handle, 3, 0);
+  put(262, 74);
+  idle(10);
+  let bonked = false;
+  for (let f = 0; f < 1500 && !bonked; f++) {
+    idle(1);
+    const g = w.guardian!;
+    if (Math.abs(g.x + g.w / 2 - 279.5 * REALM_TILE) < 10) {
+      Engine.pe_debug(s.handle, 29, 3);
+      press({ spin: true });
+      bonked = w.guardian!.state === 3;
+    }
+  }
+  check(bonked && w.colossusBonks >= 1, `R-33: the great arm bonks the Colossus (${w.colossusBonks})`);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-33: you stomp the dazed Colossus (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
+// R-34 Boomerang Savanna (3.44): X throws the boomerang forward, Y straight
+// up. It lights sun totems (their reed gates open for good), cuts ropes
+// (drawbridges come down) and fetches orbs. A log dropped on the Thunder
+// Rhino leaves it dizzy, open to stomps
+{
+  const SAVANNA = 33;
+  const s = createRealmSession(SAVANNA, jsEngine);
+  const w = s.world;
+  check(w.realm === 'savanna' && w.name === 'BOOMERANG SAVANNA' && w.code === 'R-34', 'R-34: Boomerang Savanna');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.TOTEM) >= 3 && count(T.REED_GATE) >= 20 && count(T.ROPE) >= 20, `R-34: totems, reed gates and ropes (${count(T.TOTEM)}, ${count(T.REED_GATE)}, ${count(T.ROPE)})`);
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'thunder_rhino' && w.guardian.name === 'THUNDER RHINO', 'R-34: guardian Thunder Rhino');
+  for (const k of ['meerkat', 'hornbill', 'warthog', 'termite_soldier'] as const) check(w.enemies.some((e) => e.kind === k), `R-34: ${k}`);
+  check(w.music === 'savanna' && BGM.has('savanna'), `R-34: Sun on the Grass plays (${w.music})`);
+  for (const id of ['boomerang_throw', 'boomerang_whirr', 'boomerang_catch', 'boomerang_tink', 'totem_lit', 'rope_cut', 'bridge_drop', 'rope_regrow', 'log_thud', 'warthog_snort', 'rhino_paw', 'rhino_charge', 'rhino_crash', 'rhino_dazed', 'rhino_shake']) check(SFX.has(id), `R-34: sound ${id}`);
+  check(w.ropeLogs.length === 4, `R-34: two logs hang over the plain (${w.ropeLogs.length / 2})`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // Y throws it straight up at the high totem: the reed gate opens
+  put(64, 74);
+  idle(20);
+  let evs = stepRealmSession(s, input({ spin: true }), 700, 360);
+  check(sfx(evs, 'boomerang_throw') && w.boomerang !== null, 'R-34: Y throws the boomerang up');
+  evs.push(...idle(60));
+  check(sfx(evs, 'totem_lit') && tileAt(64, 67) === T.TOTEM_LIT && tileAt(68, 70) === T.AIR, 'R-34: the totem lights and its reed gate opens');
+  check(sfx(evs, 'boomerang_catch') && w.boomerang === null, 'R-34: the boomerang comes back to your hand');
+  // X throws it forward at a rope: the drawbridge comes down
+  put(106, 74);
+  idle(20);
+  evs = stepRealmSession(s, input({ right: true }), 700, 360);
+  put(106, 74);
+  idle(2);
+  evs = stepRealmSession(s, input({ fire: true }), 700, 360);
+  evs.push(...idle(60));
+  check(sfx(evs, 'rope_cut') && sfx(evs, 'bridge_drop') && tileAt(115, 74) === T.DECK, 'R-34: cutting the rope lets the drawbridge down');
+  // Debug 30 throws at once
+  check(Engine.pe_debug(s.handle, 30, 0) === 1 && w.boomerang === null, 'R-34: debug 30 throws');
+  idle(1);
+  check(w.boomerang !== null, 'R-34: the boomerang flies');
+  idle(80);
+  // The Rhino: a log on its head, then a stomp
+  Engine.pe_debug(s.handle, 3, 0);
+  put(250, 74);
+  idle(10);
+  let dazed = false;
+  for (let f = 0; f < 3000 && !dazed; f++) {
+    put(262, 74);
+    const g = w.guardian!;
+    const gx = g.x + g.w / 2;
+    if (g.state === 2 && Math.abs(gx - 262.5 * REALM_TILE) < 230 && Math.abs(gx - 262.5 * REALM_TILE) > 170 && w.boomerang === null && w.ropeLogs.includes(262)) {
+      Engine.pe_debug(s.handle, 30, 1);
+    }
+    idle(1);
+    dazed = w.guardian!.state === 3;
+  }
+  check(dazed && w.rhinoDrops >= 1, `R-34: a log knocks the Rhino dizzy (${w.rhinoDrops})`);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-34: you stomp the dizzy Rhino (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
+// Wonders (3.41): every now and then something wonderful happens in any
+// realm (pe_debug 27 starts one at once): an Orb Shower, Moon Hop, a
+// Guiding Wisp, Lucky Hour or a Wishing Star. None of it is saved
+{
+  const s = createRealmSession(0, jsEngine);
+  const w = s.world;
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  idle(10);
+  check(w.wonder.kind === 0 && w.wondersSeen === 0, 'Wonders: none at the start');
+  for (const id of ['wonder', 'wonder_end', 'wish_star_fall', 'wish_star_land', 'wisp_chime']) check(SFX.has(id), `Wonders: sound ${id}`);
+  // Orb Shower
+  Engine.pe_debug(s.handle, 27, 1);
+  let evs = idle(240);
+  check(w.wonder.kind === 1 && w.wondersSeen === 1, `Wonders: Orb Shower (${w.wonder.kind})`);
+  check(w.wonderOrbs.length > 0 && w.wonderOrbs.length <= 24, `Wonders: the orbs fall (${w.wonderOrbs.length})`);
+  // Moon Hop: you jump far higher
+  const jump = () => {
+    const y0 = w.player.y;
+    let top = y0;
+    for (let f = 0; f < 120; f++) {
+      stepRealmSession(s, input({ jump: true }), 700, 360);
+      top = Math.min(top, w.player.y);
+    }
+    idle(120);
+    return y0 - top;
+  };
+  Engine.pe_debug(s.handle, 27, 0);
+  idle(3);
+  const normal = jump();
+  Engine.pe_debug(s.handle, 27, 2);
+  idle(1);
+  check(w.wonder.kind === 2, 'Wonders: Moon Hop');
+  const moon = jump();
+  check(moon > normal * 1.6, `Wonders: you jump far higher (${Math.round(moon)} vs ${Math.round(normal)})`);
+  // Guiding Wisp
+  Engine.pe_debug(s.handle, 27, 3);
+  idle(60);
+  check(w.wonder.kind === 3 && w.wisp !== null, 'Wonders: a Guiding Wisp');
+  // Wishing Star: it lands, and catching it grants the Prism Star
+  Engine.pe_debug(s.handle, 27, 5);
+  evs = idle(2);
+  check(w.wishStar !== null && !w.wishStar.landed, 'Wonders: a Wishing Star falls');
+  let landed = false;
+  for (let f = 0; f < 400 && !landed; f++) {
+    evs.push(...idle(1));
+    landed = w.wishStar?.landed ?? false;
+  }
+  check(landed && sfx(evs, 'wish_star_land'), 'Wonders: the star lands');
+  const st = w.wishStar!;
+  Engine.pe_debug(s.handle, 5, (Math.floor(st.x / REALM_TILE) << 16) | Math.round((st.y + 12) / REALM_TILE));
+  idle(4);
+  check(w.wishStars === 1 && w.player.starTimer > 0, `Wonders: wish granted, Prism Star (${w.wishStars})`);
+  check(w.wondersSeen === 4, `Wonders: four seen (${w.wondersSeen})`);
+  destroyRealmSession(s);
+}
+
 // Pesca en todos los reinos
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
@@ -4034,4 +4452,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.39: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.44: TODAS LAS PRUEBAS PASARON 🦀🌍');

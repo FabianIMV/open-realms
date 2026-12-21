@@ -49,6 +49,10 @@ export const HOUSE_THEMES: Record<string, HouseTheme> = {
   cartridge: { wall: '#c4b5fd', roof: '#d946ef', door: '#1e1b4b', sky: '#3b0764', land: '#22d3ee', backdrop: '#0a0612' },
   plaza: { wall: '#fbcfe8', roof: '#2dd4bf', door: '#7c3aed', sky: '#f9a8d4', land: '#e2e8f0', backdrop: '#1e1b4b' },
   flipper: { wall: '#1e1b4b', roof: '#22d3ee', door: '#f472b6', sky: '#0f172a', land: '#7c3aed', backdrop: '#05030f' },
+  savanna: { wall: '#fef3c7', roof: '#a16207', door: '#7c4a26', sky: '#f59e0b', land: '#eab308', backdrop: '#2a160c' },
+  foundry: { wall: '#e7e5e4', roof: '#7c3a14', door: '#d4a017', sky: '#3a2316', land: '#6b7280', backdrop: '#140c0a' },
+  theater: { wall: '#fecdd3', roof: '#9f1239', door: '#d4a017', sky: '#3b0d1f', land: '#a0693a', backdrop: '#12060c' },
+  highlands: { wall: '#fef3c7', roof: '#b45309', door: '#15803d', sky: '#7dd3fc', land: '#65a30d', backdrop: '#1c1917' },
   fair: { wall: '#fff7ed', roof: '#ef4444', door: '#2563eb', sky: '#7e22ce', land: '#c08457', backdrop: '#1e1b5c' },
 };
 

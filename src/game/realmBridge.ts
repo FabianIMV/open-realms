@@ -357,6 +357,43 @@ interface StepDelta {
   bonusLaneFound?: boolean;
   banksDown?: number;
   banksTotal?: number;
+  wind?: number;
+  windCool?: number;
+  glider?: boolean;
+  onUpdraft?: boolean;
+  kiteDir?: number;
+  windTurns?: number;
+  gliderOpens?: number;
+  updraftRides?: number;
+  ramStops?: number;
+  kiteDrops?: number;
+  lamp?: number;
+  lampCool?: number;
+  puppetDir?: number;
+  lampTurns?: number;
+  puppetSlumps?: number;
+  rotorCool?: number;
+  colossusDir?: number;
+  rotorTurns?: number;
+  rotorJams?: number;
+  colossusBonks?: number;
+  boomCool?: number;
+  rhinoDir?: number;
+  boomerang?: number[] | null;
+  logs?: number[];
+  ropeLogs?: number[];
+  boomerangThrows?: number;
+  totemsLit?: number;
+  ropesCut?: number;
+  rhinoDrops?: number;
+  boomerangOrbs?: number;
+  wonder?: number[];
+  wonderOrbs?: number[];
+  wisp?: number[];
+  wishStar?: number[];
+  wondersSeen?: number;
+  showerOrbs?: number;
+  wishStars?: number;
   veinsBroken?: number;
   gemsBroken?: number;
   cold?: number;
@@ -773,6 +810,43 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     bonusLaneFound: false,
     banksDown: 0,
     banksTotal: 0,
+    wind: 0,
+    windCool: 0,
+    glider: false,
+    onUpdraft: false,
+    kiteDir: -1,
+    windTurns: 0,
+    gliderOpens: 0,
+    updraftRides: 0,
+    ramStops: 0,
+    kiteDrops: 0,
+    lamp: 0,
+    lampCool: 0,
+    puppetDir: -1,
+    lampTurns: 0,
+    puppetSlumps: 0,
+    rotorCool: 0,
+    colossusDir: -1,
+    rotorTurns: 0,
+    rotorJams: 0,
+    colossusBonks: 0,
+    boomCool: 0,
+    rhinoDir: -1,
+    boomerang: null,
+    logs: [],
+    ropeLogs: [],
+    boomerangThrows: 0,
+    totemsLit: 0,
+    ropesCut: 0,
+    rhinoDrops: 0,
+    boomerangOrbs: 0,
+    wonder: { kind: 0, timer: 0, total: 0 },
+    wonderOrbs: [],
+    wisp: null,
+    wishStar: null,
+    wondersSeen: 0,
+    showerOrbs: 0,
+    wishStars: 0,
     veinsBroken: 0,
     gemsBroken: 0,
     cold: 0,
@@ -1155,6 +1229,53 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.bonusLaneFound = d.bonusLaneFound ?? false;
   w.banksDown = d.banksDown ?? 0;
   w.banksTotal = d.banksTotal ?? 0;
+  w.wind = d.wind ?? 0;
+  w.windCool = d.windCool ?? 0;
+  w.glider = d.glider ?? false;
+  w.onUpdraft = d.onUpdraft ?? false;
+  w.kiteDir = d.kiteDir ?? -1;
+  w.windTurns = d.windTurns ?? 0;
+  w.gliderOpens = d.gliderOpens ?? 0;
+  w.updraftRides = d.updraftRides ?? 0;
+  w.ramStops = d.ramStops ?? 0;
+  w.kiteDrops = d.kiteDrops ?? 0;
+  w.lamp = d.lamp ?? 0;
+  w.lampCool = d.lampCool ?? 0;
+  w.puppetDir = d.puppetDir ?? -1;
+  w.lampTurns = d.lampTurns ?? 0;
+  w.puppetSlumps = d.puppetSlumps ?? 0;
+  w.rotorCool = d.rotorCool ?? 0;
+  w.colossusDir = d.colossusDir ?? -1;
+  w.rotorTurns = d.rotorTurns ?? 0;
+  w.rotorJams = d.rotorJams ?? 0;
+  w.colossusBonks = d.colossusBonks ?? 0;
+  w.boomCool = d.boomCool ?? 0;
+  w.rhinoDir = d.rhinoDir ?? -1;
+  const bm = d.boomerang;
+  w.boomerang = bm && bm.length >= 4 ? { x: bm[0], y: bm[1], back: bm[2] === 1, t: bm[3] } : null;
+  w.logs = d.logs ?? [];
+  w.ropeLogs = d.ropeLogs ?? [];
+  w.boomerangThrows = d.boomerangThrows ?? 0;
+  w.totemsLit = d.totemsLit ?? 0;
+  w.ropesCut = d.ropesCut ?? 0;
+  w.rhinoDrops = d.rhinoDrops ?? 0;
+  w.boomerangOrbs = d.boomerangOrbs ?? 0;
+  {
+    // 3.41 Wonders
+    const wd = d.wonder ?? [];
+    w.wonder = { kind: wd[0] ?? 0, timer: wd[1] ?? 0, total: wd[2] ?? 0 };
+    const wo = d.wonderOrbs ?? [];
+    const orbs: RealmView['wonderOrbs'] = [];
+    for (let i = 0; i + 2 < wo.length; i += 3) orbs.push({ x: wo[i], y: wo[i + 1], life: wo[i + 2] });
+    w.wonderOrbs = orbs;
+    const ws = d.wisp;
+    w.wisp = ws && ws.length >= 4 ? { x: ws[0], y: ws[1], tx: ws[2], ty: ws[3] } : null;
+    const st = d.wishStar;
+    w.wishStar = st && st.length >= 4 ? { x: st[0], y: st[1], landed: st[2] > 0, life: st[3] } : null;
+  }
+  w.wondersSeen = d.wondersSeen ?? 0;
+  w.showerOrbs = d.showerOrbs ?? 0;
+  w.wishStars = d.wishStars ?? 0;
   w.veinsBroken = d.veinsBroken ?? 0;
   w.gemsBroken = d.gemsBroken ?? 0;
   w.cold = d.cold ?? 0;

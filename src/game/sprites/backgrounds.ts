@@ -1244,6 +1244,128 @@ export function buildBackgrounds(): BgLayer[] {
     out.push({ name: 'bg_reverie_far', pc: far });
     out.push({ name: 'bg_reverie_clouds', pc: cloudStrip(W, 56, 1037, hex('#ffffff', 230), hex('#fbe4f3', 210)) });
   }
+  // R-34 Boomerang Savanna: far flat-topped mesas, a line of acacias and
+  // a herd of giraffes against the golden grass
+  {
+    const far = new PixelCanvas(W, 120);
+    const mesas = ridge(W, 120, 3.1, 50, 16, 2);
+    for (let x = 0; x < W; x++) {
+      const top = Math.round(mesas[x] / 8) * 8;
+      for (let y = top; y < 120; y++) far.set(x, y, y < top + 2 ? hex('#e0a060') : hex('#c98a4b'));
+    }
+    const grass = ridge(W, 120, 6.3, 86, 4, 3);
+    fillRidge(far, grass, hex('#e7b545'), hex('#d29b2e'));
+    for (const ax of [28, 92, 150, 214]) {
+      const base = grass[ax];
+      far.rect(ax, base - 12, 1, 12, hex('#5b3416'));
+      far.rect(ax - 7, base - 15, 15, 3, hex('#4d7c0f'));
+      far.rect(ax - 5, base - 16, 11, 1, hex('#65a30d'));
+    }
+    for (const gx of [60, 70, 180]) {
+      const base = grass[gx];
+      far.rect(gx, base - 8, 5, 3, hex('#c2410c'));
+      far.rect(gx + 4, base - 14, 1, 7, hex('#c2410c'));
+      far.rect(gx + 4, base - 15, 2, 1, hex('#9a3412'));
+      far.rect(gx, base - 5, 1, 5, hex('#9a3412'));
+      far.rect(gx + 4, base - 5, 1, 5, hex('#9a3412'));
+    }
+    out.push({ name: 'bg_savanna_far', pc: far });
+  }
+  // R-33 Gearwork Foundry: a long brick hall with furnace mouths glowing
+  // orange, pipes along the walls and chains hanging from the girders
+  {
+    const far = new PixelCanvas(W, 120);
+    for (let y = 0; y < 120; y++) {
+      for (let x = 0; x < W; x++) {
+        const brick = (y % 6 === 5) || ((x + (Math.floor(y / 6) % 2) * 6) % 12 === 0);
+        far.set(x, y, brick ? hex('#22140f') : hash2(x, y, 1041) > 0.92 ? hex('#3a241b') : hex('#2e1d16'));
+      }
+    }
+    // Furnace mouths
+    for (let x = 20; x < W; x += 64) {
+      far.rect(x, 70, 22, 30, hex('#1a0e0a'));
+      for (let y = 74; y < 100; y++) far.rect(x + 3, y, 16, 1, y < 82 ? hex('#fb923c') : y < 90 ? hex('#f97316') : hex('#c2410c'));
+      far.rect(x + 2, 68, 18, 2, hex('#57534e'));
+    }
+    // Pipes and chains
+    far.rect(0, 30, W, 3, hex('#7c3a14'));
+    far.rect(0, 30, W, 1, hex('#c2662d'));
+    for (let x = 50; x < W; x += 64) for (let y = 0; y < 60; y += 3) far.set(x + (y % 6 === 0 ? 0 : 1), y, hex('#6b7280'));
+    out.push({ name: 'bg_foundry_far', pc: far });
+  }
+  // R-32 Shadow Playhouse: the auditorium in the dark, two tiers of gilded
+  // balconies with little lamps, and rows of red seats in front
+  {
+    const far = new PixelCanvas(W, 120);
+    // Balcony fronts with gold rails and boxes
+    for (const [y0, hgt] of [
+      [18, 10],
+      [48, 10],
+    ]) {
+      for (let x = 0; x < W; x++) {
+        for (let y = y0; y < y0 + hgt; y++) {
+          const rail = y === y0 || y === y0 + hgt - 1;
+          far.set(x, y, rail ? hex('#d4a017') : (x + y) % 9 === 0 ? hex('#7f1d1d') : hex('#5f1220'));
+        }
+        if (x % 32 === 0) far.rect(x, y0 - 6, 2, hgt + 6, hex('#b45309'));
+      }
+      for (let x = 8; x < W; x += 32) {
+        far.rect(x, y0 - 4, 3, 3, hex('#fde68a'));
+        far.set(x + 1, y0 - 5, hex('#fff7d6'));
+      }
+    }
+    // Rows of seats, backs catching a little light
+    for (let row = 0; row < 5; row++) {
+      const y = 78 + row * 8;
+      for (let x = (row % 2) * 4; x < W; x += 8) {
+        far.rect(x, y, 6, 5, hex('#991b1b'));
+        far.rect(x, y, 6, 1, hex('#dc2626'));
+        far.rect(x + 1, y + 5, 4, 2, hex('#3f0a12'));
+      }
+    }
+    out.push({ name: 'bg_theater_far', pc: far });
+  }
+  // R-31 Windmill Highlands: rolling green hills patched with fields, a line
+  // of far windmills, hedgerows and a flock of sheep, and soft white clouds
+  {
+    const far = new PixelCanvas(W, 120);
+    const hillsFar = ridge(W, 120, 4.3, 60, 12, 2);
+    const hills = ridge(W, 120, 7.7, 88, 8, 3);
+    fillRidge(far, hillsFar, hex('#8cc9a0'), hex('#74b48a'));
+    // Far windmills on the hilltops: a tower and four sails
+    for (const mx of [34, 118, 196]) {
+      const base = hillsFar[mx] + 1;
+      far.rect(mx - 2, base - 14, 5, 14, hex('#e7e5e4'));
+      far.rect(mx + 2, base - 14, 1, 14, hex('#a8a29e'));
+      far.rect(mx - 3, base - 16, 7, 2, hex('#b45309'));
+      const hy = base - 15;
+      for (let k = 1; k < 9; k++) {
+        far.set(mx + k, hy - k, hex('#f5f5f4'));
+        far.set(mx - k, hy + k, hex('#f5f5f4'));
+        far.set(mx - k, hy - k, hex('#d6d3d1'));
+        far.set(mx + k, hy + k, hex('#d6d3d1'));
+      }
+    }
+    fillRidge(far, hills, hex('#6fbf5a'), hex('#4f9e45'));
+    // Patchwork fields and hedgerows on the near hills
+    for (let x = 0; x < W; x++) {
+      const top = hills[x];
+      for (let y = top + 3; y < 120; y++) {
+        const band = Math.floor((y - top) / 6) + Math.floor((x + Math.floor(hash2(Math.floor(x / 40), 3, 1021) * 30)) / 40);
+        if (band % 3 === 0) far.set(x, y, hex('#86c95e'));
+        else if (band % 3 === 1 && (y - top) % 6 === 0) far.set(x, y, hex('#3f7f3a'));
+      }
+    }
+    // A little flock of sheep
+    for (let i = 0; i < 7; i++) {
+      const x = Math.floor(60 + i * 9 + hash2(i, 5, 1023) * 6);
+      const y = hills[Math.min(W - 1, x)] + 4 + Math.floor(hash2(i, 6, 1023) * 6);
+      far.rect(x, y, 3, 2, hex('#f8fafc'));
+      far.set(x + 3, y, hex('#3f3f46'));
+    }
+    out.push({ name: 'bg_highlands_far', pc: far });
+    out.push({ name: 'bg_highlands_clouds', pc: cloudStrip(W, 56, 1027, hex('#ffffff', 220), hex('#dbeafe', 190)) });
+  }
   // Estrellas (para cielos nocturnos)
   {
     const stars = new PixelCanvas(W, 128);

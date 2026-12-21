@@ -179,6 +179,46 @@ impl RealmWorld {
                 tiles[i] = self.pristine_tiles.get(i).copied().unwrap_or(tiles[i]);
             }
         }
+        // R-32: shadows aren't saved (the lamp is: they're cast again on load)
+        if self.realm == RealmId::Theater {
+            for t in tiles.iter_mut() {
+                match *t {
+                    tile::SHADOW | tile::SHADOW_FILL => *t = tile::AIR,
+                    tile::SCREEN_DARK => *t = tile::SCREEN,
+                    _ => {}
+                }
+            }
+        }
+        // R-33: the gear arms are saved as they were built (the rotors'
+        // directions are saved apart and the arms laid again on load)
+        if self.realm == RealmId::Foundry {
+            for (i, t) in tiles.iter_mut().enumerate() {
+                let p = self.pristine_tiles.get(i).copied().unwrap_or(*t);
+                if *t == tile::ARM || p == tile::ARM {
+                    *t = p;
+                }
+            }
+        }
+        // R-34: the ropes over the Rhino's plain grow back: they're saved whole
+        if self.realm == RealmId::Savanna {
+            for l in &self.links {
+                if l.kind != crate::sim::savanna::LINK_LOG {
+                    continue;
+                }
+                let mut r = l.r;
+                while r >= 0 && self.pristine_tiles.get(r as usize * self.cols + l.c as usize) == Some(&tile::ROPE) {
+                    let i = r as usize * self.cols + l.c as usize;
+                    tiles[i] = tile::ROPE;
+                    r -= 1;
+                }
+                let mut r = l.r + 1;
+                while (r as usize) < self.rows && self.pristine_tiles.get(r as usize * self.cols + l.c as usize) == Some(&tile::ROPE) {
+                    let i = r as usize * self.cols + l.c as usize;
+                    tiles[i] = tile::ROPE;
+                    r += 1;
+                }
+            }
+        }
         // R-29: the air in the inflatables isn't saved
         for (i, t) in tiles.iter_mut().enumerate() {
             if let Some(&p) = self.pristine_tiles.get(i) {
@@ -479,6 +519,47 @@ impl RealmWorld {
                     self.flip_best_rise,
                     self.jackpots,
                     self.bonus_lane_found as i32
+                ),
+            );
+        }
+        // R-31 (3.40): the wind, times it was turned, glider opens, updrafts
+        // ridden, rams stopped by a headwind and times the Kite was grounded.
+        // The sail-bridges follow the wind when the game loads.
+        // 3.41 Wonders: seen, shower orbs caught and Wishing Stars caught
+        if self.wonders_seen > 0 {
+            kv("maravillas", format!("{},{},{}", self.wonders_seen, self.shower_orbs, self.wish_stars));
+        }
+        if self.realm == RealmId::Highlands {
+            kv(
+                "altos",
+                format!(
+                    "{},{},{},{},{},{}",
+                    self.wind, self.wind_turns, self.glider_opens, self.updraft_rides, self.ram_stops, self.kite_drops
+                ),
+            );
+        }
+        // R-32 (3.42): the lamp, lamps switched and times the Marionette's
+        // strings went slack. The shadows are cast again when the game loads.
+        if self.realm == RealmId::Theater {
+            kv("teatro", format!("{},{},{}", self.lamp, self.lamp_turns, self.puppet_slumps));
+        }
+        // R-33 (3.43): the rotors' directions (one digit each), gear turns,
+        // jams and bonks on the Colossus
+        if self.realm == RealmId::Foundry {
+            let dirs: String = self.rotors.iter().map(|r| char::from(b'0' + r.dir % 4)).collect();
+            kv(
+                "fundicion",
+                format!("{},{},{},{}", dirs, self.rotor_turns, self.rotor_jams, self.colossus_bonks),
+            );
+        }
+        // R-34 (3.44): throws, totems lit, ropes cut, logs on the Rhino and
+        // orbs fetched (the totems, gates and bridges are saved as tiles)
+        if self.realm == RealmId::Savanna {
+            kv(
+                "sabana",
+                format!(
+                    "{},{},{},{},{}",
+                    self.boomerang_throws, self.totems_lit, self.ropes_cut, self.rhino_drops, self.boomerang_orbs
                 ),
             );
         }
@@ -947,6 +1028,73 @@ impl RealmWorld {
                 self.flip_best_rise = f[3].max(0);
                 self.jackpots = f[4].max(0);
                 self.bonus_lane_found = f[5] == 1;
+            }
+        }
+        // R-31 Windmill Highlands (3.40): optional, older saves don't have it
+        if let Some(v) = map.get("altos") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 6 {
+                self.wind = f[0].clamp(-1, 1);
+                self.wind_turns = f[1].max(0);
+                self.glider_opens = f[2].max(0);
+                self.updraft_rides = f[3].max(0);
+                self.ram_stops = f[4].max(0);
+                self.kite_drops = f[5].max(0);
+            }
+        }
+        if self.realm == RealmId::Highlands {
+            self.set_sails_now();
+        }
+        // R-32 Shadow Playhouse (3.42): optional, older saves don't have it
+        if let Some(v) = map.get("teatro") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 3 {
+                self.lamp = f[0].clamp(-1, 1);
+                self.lamp_turns = f[1].max(0);
+                self.puppet_slumps = f[2].max(0);
+            }
+        }
+        if self.realm == RealmId::Theater {
+            self.reset_shadows();
+        }
+        // R-33 Gearwork Foundry (3.43): optional, older saves don't have it
+        if let Some(v) = map.get("fundicion") {
+            let f: Vec<&str> = v.split(',').collect();
+            if f.len() == 4 {
+                let dirs = f[0].as_bytes();
+                if dirs.len() == self.rotors.len() {
+                    for (k, &d) in dirs.iter().enumerate() {
+                        if d.is_ascii_digit() {
+                            self.rotors[k].dir = (d - b'0') % 4;
+                        }
+                    }
+                }
+                self.rotor_turns = f[1].parse::<i32>().unwrap_or(0).max(0);
+                self.rotor_jams = f[2].parse::<i32>().unwrap_or(0).max(0);
+                self.colossus_bonks = f[3].parse::<i32>().unwrap_or(0).max(0);
+            }
+        }
+        if self.realm == RealmId::Foundry {
+            self.set_arms_now();
+        }
+        // R-34 Boomerang Savanna (3.44): optional, older saves don't have it
+        if let Some(v) = map.get("sabana") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 5 {
+                self.boomerang_throws = f[0].max(0);
+                self.totems_lit = f[1].max(0);
+                self.ropes_cut = f[2].max(0);
+                self.rhino_drops = f[3].max(0);
+                self.boomerang_orbs = f[4].max(0);
+            }
+        }
+        // Wonders (3.41): optional, older saves don't have it
+        if let Some(v) = map.get("maravillas") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 3 {
+                self.wonders_seen = f[0].max(0);
+                self.shower_orbs = f[1].max(0);
+                self.wish_stars = f[2].max(0);
             }
         }
         if let Some(v) = map.get("portapapeles") {

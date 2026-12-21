@@ -3290,6 +3290,287 @@ export function buildTileArt(): TileArt[] {
       add('bg_cabinet', pc);
     }
   }
+  // R-34 BOOMERANG SAVANNA: golden grass over red earth, the carved sun
+  // totems (dark, and glowing once lit), reed gates, ropes and the planks of
+  // a drawbridge deck
+  {
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      speckle(pc, 821 + v, hex('#b45309'), hex('#92400e'), hex('#c2410c'), 0.12, 0.08);
+      for (let x = 0; x < S; x++) {
+        const h = 3 + Math.floor(hash2(x, v, 823) * 3);
+        for (let y = 0; y < h; y++) pc.set(x, y, y === 0 ? hex('#fde68a') : y === h - 1 ? hex('#a16207') : hex('#eab308'));
+        if (hash2(x, v, 827) > 0.8) pc.set(x, 0, hex('#fef3c7'));
+      }
+      add(`t_savanna_grass_${v}`, pc);
+    }
+    {
+      const pc = canvas();
+      speckle(pc, 831, hex('#b45309'), hex('#92400e'), hex('#c2410c'), 0.14, 0.1);
+      add('t_savanna_dirt', pc);
+    }
+    const totem = (lit: number) => {
+      // A carved wooden head with a sun on its brow
+      const pc = canvas();
+      for (let y = 0; y < S; y++) for (let x = 2; x < 14; x++) pc.set(x, y, (x + y) % 7 === 0 ? hex('#5b3416') : hex('#7c4a26'));
+      pc.rect(2, 0, 12, 1, hex('#a0693a'));
+      const sun = lit < 0 ? hex('#57534e') : lit === 0 ? hex('#facc15') : hex('#fde68a');
+      pc.rect(6, 2, 4, 4, sun);
+      if (lit >= 0) for (const [x, y] of [[5, 1], [10, 1], [5, 6], [10, 6], [4, 3], [11, 4]]) pc.set(x, y, sun);
+      pc.rect(4, 9, 3, 2, lit < 0 ? hex('#1c1917') : hex('#fef3c7'));
+      pc.rect(9, 9, 3, 2, lit < 0 ? hex('#1c1917') : hex('#fef3c7'));
+      pc.rect(5, 13, 6, 1, hex('#1c1917'));
+      return pc;
+    };
+    add('t_totem', totem(-1));
+    add('t_totem_lit_0', totem(0));
+    add('t_totem_lit_1', totem(1));
+    {
+      const pc = canvas();
+      for (let x = 0; x < S; x++) for (let y = 0; y < S; y++) if (x % 3 !== 2) pc.set(x, y, (x + Math.floor(y / 5)) % 2 === 0 ? hex('#a3a34a') : hex('#84843a'));
+      pc.rect(0, 5, S, 1, hex('#5b3416'));
+      pc.rect(0, 11, S, 1, hex('#5b3416'));
+      add('t_reed_gate', pc);
+    }
+    {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        pc.set(7 + ((y >> 1) % 2), y, hex('#d4b483'));
+        pc.set(8 - ((y >> 1) % 2), y, hex('#9c7c4f'));
+      }
+      add('t_rope', pc);
+    }
+    {
+      const pc = canvas();
+      for (let x = 0; x < S; x++) {
+        for (let y = 0; y < 6; y++) pc.set(x, y, y === 0 ? hex('#c08457') : x % 4 === 3 ? hex('#5b3416') : hex('#a0693a'));
+      }
+      pc.rect(0, 6, S, 1, hex('#d4b483'));
+      add('t_deck', pc);
+    }
+  }
+  // R-33 GEARWORK FOUNDRY: riveted iron floor plates, soot-black brick, the
+  // brass hub of a gear and its iron arm (lying flat or standing up)
+  {
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const plate = (x + v * 8) % 16 === 0 || y === S - 1;
+          let c = plate ? hex('#1f2937') : hash2(x, y, 801 + v) > 0.88 ? hex('#4b5563') : hex('#565e6b');
+          if (y === 0) c = hex('#9ca3af');
+          if (y === 1 && !plate) c = hex('#6b7280');
+          pc.set(x, y, c);
+        }
+      }
+      pc.set(3 + v * 8, 3, hex('#d1d5db'));
+      pc.set(12 - v * 8 + 8 * v, 3, hex('#d1d5db'));
+      add(`t_foundry_floor_${v}`, pc);
+    }
+    {
+      const pc = canvas();
+      cobble(pc, 811, hex('#3f2a24'), hex('#1c1210'), hex('#5b3a30'), 4);
+      for (let x = 0; x < S; x++) if (hash2(x, 3, 813) > 0.75) pc.set(x, 15, hex('#f97316', 120));
+      add('t_foundry_wall', pc);
+    }
+    for (let f = 0; f < 2; f++) {
+      // The hub: a brass cog with an axle (its teeth turn a little)
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const dx = x - 7.5;
+          const dy = y - 7.5;
+          const d = Math.hypot(dx, dy);
+          const a = Math.atan2(dy, dx) + f * 0.4;
+          const tooth = Math.cos(a * 8) > 0.3;
+          if (d < 4.5) pc.set(x, y, d < 2 ? hex('#374151') : hex('#facc15'));
+          else if (d < 6.5) pc.set(x, y, hex('#d4a017'));
+          else if (d < 8 && tooth) pc.set(x, y, hex('#92600a'));
+        }
+      }
+      add(`t_hub_${f}`, pc);
+    }
+    for (const vert of [false, true]) {
+      // The arm: an iron girder with rivets and a brass edge
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          // Flat arms sit flush with the top of their cells (you stand on
+          // them); standing arms are centred
+          const a = vert ? x : y;
+          const b = vert ? y : x;
+          const lo = vert ? 2 : 0;
+          const hi = vert ? 13 : 12;
+          if (a < lo || a > hi) continue;
+          let c = a === lo ? hex('#d4a017') : a === hi ? hex('#92600a') : hex('#6b7280');
+          if (a > lo + 1 && a < hi - 1 && b % 8 === 3 && (a === lo + 2 || a === hi - 2)) c = hex('#d1d5db');
+          pc.set(x, y, c);
+        }
+      }
+      add(vert ? 't_arm_v' : 't_arm_h', pc);
+    }
+  }
+  // R-32 SHADOW PLAYHOUSE: worn stage boards, the painted black walls of the
+  // wings, cardboard flats, the shadows they cast (a crisp violet edge you
+  // stand on over a soft body of darkness) and the paper screens, lit and in
+  // shadow
+  {
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const seam = (x + (Math.floor(y / 4) % 2) * 8 + v * 4) % 16 === 0;
+          const grain = hash2(x, y, 771 + v) > 0.82;
+          let c = y % 4 === 3 ? hex('#5b3416') : seam ? hex('#4a2a12') : grain ? hex('#8a5a2e') : hex('#a0693a');
+          if (y === 0) c = hex('#d9a066');
+          if (y === 1 && !seam) c = hex('#b97d45');
+          pc.set(x, y, c);
+        }
+      }
+      pc.set(3 + v * 7, 2, hex('#2b1608'));
+      add(`t_stage_floor_${v}`, pc);
+    }
+    {
+      const pc = canvas();
+      speckle(pc, 781, hex('#1f1b24'), hex('#15121a'), hex('#2c2733'), 0.12, 0.08);
+      for (let x = 0; x < S; x++) if (hash2(x, 0, 783) > 0.7) pc.set(x, 7, hex('#2c2733'));
+      add('t_stage_wall', pc);
+    }
+    for (let v = 0; v < 2; v++) {
+      // Cardboard painted on its face: corrugated edges and a brush stroke
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const flute = (x + y * 0) % 3 === 0;
+          pc.set(x, y, flute ? hex('#c8a46a') : hex('#d8b77d'));
+        }
+      }
+      const paint = v === 0 ? hex('#4f7fb8') : hex('#c7553f');
+      for (let x = 2; x < 14; x++) {
+        const y0 = 4 + Math.round(Math.sin((x + v * 3) * 0.6) * 2);
+        for (let y = y0; y < y0 + 4; y++) pc.set(x, y, hash2(x, y, 787 + v) > 0.2 ? paint : shade(paint, 0.8));
+      }
+      pc.rect(0, 0, S, 1, hex('#efd9a8'));
+      pc.rect(0, S - 1, S, 1, hex('#8c6a3a'));
+      pc.rect(0, 0, 1, S, hex('#b08a52'));
+      pc.rect(S - 1, 0, 1, S, hex('#8c6a3a'));
+      add(`t_prop_${v}`, pc);
+    }
+    {
+      // The edge of a shadow: solid dark violet with a faint lit rim on top
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const a = y === 0 ? 255 : y === 1 ? 240 : 205;
+          const c = y === 0 ? hex('#a78bfa') : y === 1 ? hex('#4c3d78') : hex('#1a1530');
+          pc.set(x, y, [c[0], c[1], c[2], a]);
+        }
+      }
+      for (let x = 0; x < S; x += 4) pc.set(x + 1, 0, hex('#ddd6fe'));
+      add('t_shadow', pc);
+      // The body of a shadow: see-through darkness
+      const body = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const n = hash2(x, y, 791) > 0.92 ? 175 : 150;
+          body.set(x, y, [20, 16, 38, n]);
+        }
+      }
+      add('t_shadow_fill', body);
+    }
+    for (const dark of [false, true]) {
+      // A paper screen in a wooden lattice: glowing cream while lit, a dim
+      // violet you can walk through in shadow
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const frame = x === 0 || x === S - 1 || y % 8 === 0;
+          const bar = x === 8;
+          if (frame || bar) pc.set(x, y, dark ? hex('#3b2a1c', 220) : hex('#7c5a3a'));
+          else if (dark) pc.set(x, y, hex('#2e2550', 120));
+          else pc.set(x, y, hash2(x, y, 797) > 0.9 ? hex('#fde68a') : hex('#fff7d6'));
+        }
+      }
+      add(dark ? 't_screen_dark' : 't_screen', pc);
+    }
+  }
+  // R-31 WINDMILL HIGHLANDS: meadow grass with clover and daisies, the
+  // sail-bridges (striped sailcloth on a wooden spar: red for the west wind,
+  // blue for the east wind) and their folded outline, and the iron grate of
+  // an updraft vent glowing with warm air
+  {
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      speckle(pc, 751 + v, hex('#8b6a3f'), hex('#6b4f2c'), hex('#a9875a'), 0.12, 0.08);
+      for (let x = 0; x < S; x++) {
+        const depth = 3 + Math.floor(hash2(x, v, 753) * 3);
+        for (let y = 0; y < depth; y++) {
+          pc.set(x, y, y === 0 ? (hash2(x, 0, 755 + v) > 0.55 ? hex('#a3e635') : hex('#65d26e')) : y === depth - 1 ? hex('#2f7d32') : hex('#43a047'));
+        }
+      }
+      // A daisy, or a clover leaf
+      if (v === 0) {
+        pc.set(5, 0, hex('#ffffff'));
+        pc.set(4, 1, hex('#ffffff'));
+        pc.set(6, 1, hex('#ffffff'));
+        pc.set(5, 1, hex('#facc15'));
+      } else {
+        pc.set(10, 1, hex('#166534'));
+        pc.set(11, 1, hex('#15803d'));
+        pc.set(10, 2, hex('#15803d'));
+      }
+      add(`t_grass_meadow_${v}`, pc);
+    }
+    for (const [side, stripe, stripeD] of [
+      ['west', hex('#dc2626'), hex('#991b1b')],
+      ['east', hex('#0ea5e9'), hex('#0369a1')],
+    ] as Array<[string, RGBA, RGBA]>) {
+      // Lowered: a taut deck of sailcloth on a spar
+      const pc = canvas();
+      for (let x = 0; x < S; x++) {
+        pc.set(x, 0, hex('#b07a40'));
+        pc.set(x, 1, hex('#8a5a2b'));
+        for (let y = 2; y < 6; y++) {
+          const st = Math.floor((x + (side === 'west' ? 0 : 2)) / 4) % 2 === 0;
+          pc.set(x, y, st ? (y === 5 ? stripeD : stripe) : y === 5 ? hex('#d6d3d1') : hex('#f5f5f4'));
+        }
+        pc.set(x, 6, hex('#57534e'));
+      }
+      // Rope ties at both ends
+      pc.rect(0, 7, 1, 2, hex('#d4c08a'));
+      pc.rect(15, 7, 1, 2, hex('#d4c08a'));
+      add(`t_sail_${side}`, pc);
+      // Folded: a faint dashed outline where the deck will come down, and
+      // little arrows of the wind that lowers it
+      const up = canvas();
+      const pale = mix(stripe, hex('#ffffff'), 0.3);
+      for (let x = 0; x < S; x++) if (x % 4 < 2) up.set(x, 1, [pale[0], pale[1], pale[2], 150]);
+      for (let x = 0; x < S; x++) if (x % 4 >= 2) up.set(x, 5, [pale[0], pale[1], pale[2], 110]);
+      const ax = side === 'west' ? 5 : 10;
+      const d = side === 'west' ? 1 : -1;
+      up.set(ax, 3, hex('#ffffff', 140));
+      up.set(ax + d, 2, hex('#ffffff', 140));
+      up.set(ax + d, 4, hex('#ffffff', 140));
+      up.set(ax + 3 * d, 3, hex('#ffffff', 90));
+      add(`t_sail_${side}_up`, up);
+    }
+    // UPDRAFT: an iron grate set in stone; warm light glows through its
+    // slots (two frames)
+    for (let f = 0; f < 2; f++) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const frame = y < 2 || x === 0 || x === S - 1;
+          if (frame) pc.set(x, y, y === 0 ? hex('#9ca3af') : hex('#4b5563'));
+          else if (y < 8 && x % 3 === 1) pc.set(x, y, (x + f) % 2 === 0 ? hex('#fdba74') : hex('#fb923c'));
+          else if (y < 8) pc.set(x, y, hex('#374151'));
+          else pc.set(x, y, hash2(x, y, 761) > 0.85 ? hex('#6b7280') : hex('#57534e'));
+        }
+      }
+      pc.rect(1, 8, S - 2, 1, hex('#1f2937'));
+      add(`t_updraft_${f}`, pc);
+    }
+  }
   // CLOUD_SEA (2 cuadros) + superficie: mar de nubes espesas
   for (let f = 0; f < 2; f++) {
     const pc = canvas();

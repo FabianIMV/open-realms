@@ -32,9 +32,9 @@ fn worlds() -> &'static Mutex<HashMap<u32, RealmWorld>> {
     WORLDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub const VERSION: &str = "reinos-abiertos-rust 3.39.0";
+pub const VERSION: &str = "reinos-abiertos-rust 3.44.0";
 #[cfg(not(target_arch = "wasm32"))]
-static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.39.0\0";
+static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.44.0\0";
 
 fn create(level_index: u32) -> u32 {
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
@@ -306,6 +306,17 @@ pub extern "C" fn pe_load(handle: u32, len: u32) -> u32 {
 /// whole inflatable at that cell to that stage, at once (even into you).
 /// cmd 25: swings the flippers of Flipper Heights (R-30): `arg` 1 the left
 /// ones, 2 the right ones, 3 both (as a tap of X, Y or both).
+/// cmd 26: sets the wind of the Windmill Highlands (R-31) at once: `arg` 0
+/// west, 1 calm, 2 east; the sail-bridges go where it wants them.
+/// cmd 27: starts a wonder at once (3.41, any realm): `arg` 1 Orb Shower, 2
+/// Moon Hop, 3 Guiding Wisp, 4 Lucky Hour, 5 Wishing Star; 0 ends it.
+/// cmd 28: sets the lamp of the Shadow Playhouse (R-32) at once: `arg` 0
+/// left, 1 house lights, 2 right; every shadow goes where it wants to be.
+/// cmd 29: the gears of the Gearwork Foundry (R-33): `arg` 0 turns them all
+/// left, 1 right (as X or Y, with jams and no cooldown); 2..5 points every
+/// rotor north, east, south or west at once, unchecked.
+/// cmd 30: throws the boomerang of the Boomerang Savanna (R-34) at once:
+/// `arg` 0 forward, 1 up (even if one is already in the air).
 /// Returns 1 if it worked.
 #[no_mangle]
 pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
@@ -392,6 +403,37 @@ pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
                 25 => {
                     // 3.39 (R-30): swings the flippers
                     return w.debug_swing(arg) as u32;
+                }
+                27 => {
+                    // 3.41: starts (or with 0 ends) a wonder at once
+                    let mut ev = Vec::new();
+                    if arg == 0 {
+                        w.wonder_timer = w.wonder_timer.min(1);
+                        return 1;
+                    }
+                    return w.start_wonder(&mut ev, arg as u8) as u32;
+                }
+                30 => {
+                    // 3.44 (R-34): throws the boomerang at once
+                    return w.debug_throw(arg) as u32;
+                }
+                29 => {
+                    // 3.43 (R-33): turns or sets the gears at once
+                    return w.debug_gears(arg) as u32;
+                }
+                28 => {
+                    // 3.42 (R-32): sets the lamp at once, shadows included
+                    return w.debug_lamp(arg) as u32;
+                }
+                26 => {
+                    // 3.40 (R-31): sets the wind at once, sails included
+                    if w.realm == types::RealmId::Highlands && arg <= 2 {
+                        w.wind = arg as i32 - 1;
+                        w.wind_cool = 0;
+                        w.set_sails_now();
+                        return 1;
+                    }
+                    return 0;
                 }
                 24 => {
                     // 3.38 (R-29): sets the air in an inflatable

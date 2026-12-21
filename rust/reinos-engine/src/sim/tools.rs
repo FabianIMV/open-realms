@@ -282,6 +282,38 @@ impl RealmWorld {
                 // X: the left flippers; Y: the right flippers
                 self.flipper_tool(events, input, fire_pressed, spin_pressed);
             }
+            RealmId::Highlands => {
+                // X: opens or folds the glider; Y: turns the wind
+                if fire_pressed {
+                    self.glider_tool(events);
+                } else if spin_pressed {
+                    self.wind_tool(events);
+                }
+            }
+            RealmId::Theater => {
+                // X: the left lamp; Y: the right lamp (the same again: house lights)
+                if fire_pressed {
+                    self.lamp_tool(events, -1);
+                } else if spin_pressed {
+                    self.lamp_tool(events, 1);
+                }
+            }
+            RealmId::Foundry => {
+                // X: every gear a quarter turn left; Y: right
+                if fire_pressed {
+                    self.gear_tool(events, -1);
+                } else if spin_pressed {
+                    self.gear_tool(events, 1);
+                }
+            }
+            RealmId::Savanna => {
+                // X: throw the boomerang forward; Y: throw it up
+                if fire_pressed {
+                    self.boomerang_tool(events, false);
+                } else if spin_pressed {
+                    self.boomerang_tool(events, true);
+                }
+            }
             RealmId::Fair => {
                 // X: the pump; Y: the valve
                 if fire_pressed {
@@ -911,6 +943,22 @@ impl RealmWorld {
             RealmId::Flipper => {
                 self.fx(fxk::RING, cx, fy, fxc::CYAN, 18);
                 self.fx(fxk::SPARKLE, cx, fy, fxc::MAGENTA, 12);
+            }
+            RealmId::Highlands => {
+                self.fx(fxk::RING, cx, fy, fxc::SKY, 18);
+                self.fx(fxk::DUST, cx, fy, fxc::GREEN, 12);
+            }
+            RealmId::Theater => {
+                self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::PURPLE, 12);
+            }
+            RealmId::Foundry => {
+                self.fx(fxk::RING, cx, fy, fxc::ORANGE, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::YELLOW, 12);
+            }
+            RealmId::Savanna => {
+                self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
+                self.fx(fxk::DUST, cx, fy, fxc::ORANGE, 12);
             }
         }
 

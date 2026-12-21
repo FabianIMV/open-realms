@@ -139,6 +139,22 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'tiro_al_cielo', title: 'Sky Shot', desc: 'Rise 12 rows in a single flipper launch' },
   { id: 'banco_completo', title: 'Clean Sweep', desc: 'Knock down every bank of drop targets in Flipper Heights' },
   { id: 'carril_bonus', title: 'Bonus Round', desc: 'Find the hidden bonus lane in Flipper Heights' },
+  { id: 'veleta', title: 'Weathervane', desc: 'Turn the wind 40 times' },
+  { id: 'termica', title: 'Thermal Rider', desc: 'Ride 25 updrafts with the pinwheel glider' },
+  { id: 'contraviento', title: 'Headwind', desc: 'Stop 10 charging rams with a headwind in the Windmill Highlands' },
+  { id: 'volantin', title: 'Cut the String', desc: 'Defeat the Tempest Kite' },
+  { id: 'maravillado', title: 'Wonderstruck', desc: 'Witness 10 wonders in your travels' },
+  { id: 'lluvia_dorada', title: 'Golden Rain', desc: 'Catch 100 orbs from Orb Showers' },
+  { id: 'deseo_cumplido', title: 'Make a Wish', desc: 'Catch a Wishing Star before it fades' },
+  { id: 'tramoyista', title: 'Stagehand', desc: 'Switch the stage lamps 50 times' },
+  { id: 'hilos_flojos', title: 'Slack Strings', desc: 'Make the Grand Marionette slump in the shadows 6 times' },
+  { id: 'telon', title: 'Curtain Call', desc: 'Defeat the Grand Marionette' },
+  { id: 'engranaje', title: 'Cogwheel', desc: 'Turn the gears 60 times' },
+  { id: 'atasco', title: 'Spanner in the Works', desc: 'Jam a gear arm 25 times' },
+  { id: 'chatarra', title: 'Scrap Metal', desc: 'Defeat the Brass Colossus' },
+  { id: 'vuelve', title: 'It Always Comes Back', desc: 'Throw the boomerang 80 times' },
+  { id: 'recogedor', title: 'Fetch!', desc: 'Let the boomerang fetch 50 orbs' },
+  { id: 'estampida', title: 'Stampede Stopper', desc: 'Defeat the Thunder Rhino' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -234,6 +250,16 @@ interface Snapshot {
   houndPops: number;
   flips: number;
   bumperPops: number;
+  winds: number;
+  updrafts: number;
+  wonders: number;
+  showerOrbs: number;
+  wishStars: number;
+  lamps: number;
+  gearTurns: number;
+  gearJams: number;
+  throws: number;
+  fetched: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -332,6 +358,16 @@ function snap(w: RealmView): Snapshot {
     houndPops: w.houndPops ?? 0,
     flips: w.flips ?? 0,
     bumperPops: w.bumperPops ?? 0,
+    winds: w.windTurns ?? 0,
+    updrafts: w.updraftRides ?? 0,
+    wonders: w.wondersSeen ?? 0,
+    showerOrbs: w.showerOrbs ?? 0,
+    wishStars: w.wishStars ?? 0,
+    lamps: w.lampTurns ?? 0,
+    gearTurns: w.rotorTurns ?? 0,
+    gearJams: w.rotorJams ?? 0,
+    throws: w.boomerangThrows ?? 0,
+    fetched: w.boomerangOrbs ?? 0,
   };
 }
 
@@ -441,6 +477,16 @@ export class AchievementTracker {
     add('houndPops', now.houndPops - b.houndPops);
     add('flips', now.flips - b.flips);
     add('bumperPops', now.bumperPops - b.bumperPops);
+    add('winds', now.winds - b.winds);
+    add('updrafts', now.updrafts - b.updrafts);
+    add('wonders', now.wonders - b.wonders);
+    add('showerOrbs', now.showerOrbs - b.showerOrbs);
+    add('wishStars', now.wishStars - b.wishStars);
+    add('lamps', now.lamps - b.lamps);
+    add('gearTurns', now.gearTurns - b.gearTurns);
+    add('gearJams', now.gearJams - b.gearJams);
+    add('throws', now.throws - b.throws);
+    add('fetched', now.fetched - b.fetched);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -597,6 +643,22 @@ export class AchievementTracker {
       tiro_al_cielo: w.realm === 'flipper' && w.flipBestRise >= 120,
       banco_completo: w.realm === 'flipper' && w.banksTotal > 0 && w.banksDown === w.banksTotal,
       carril_bonus: w.realm === 'flipper' && w.bonusLaneFound,
+      veleta: stats.winds >= 40,
+      termica: stats.updrafts >= 25,
+      contraviento: w.realm === 'highlands' && w.ramStops >= 10,
+      volantin: w.realm === 'highlands' && w.guardian?.defeated === true,
+      maravillado: stats.wonders >= 10,
+      lluvia_dorada: stats.showerOrbs >= 100,
+      deseo_cumplido: stats.wishStars >= 1,
+      tramoyista: stats.lamps >= 50,
+      hilos_flojos: w.realm === 'theater' && w.puppetSlumps >= 6,
+      telon: w.realm === 'theater' && w.guardian?.defeated === true,
+      engranaje: stats.gearTurns >= 60,
+      atasco: stats.gearJams >= 25,
+      chatarra: w.realm === 'foundry' && w.guardian?.defeated === true,
+      vuelve: stats.throws >= 80,
+      recogedor: stats.fetched >= 50,
+      estampida: w.realm === 'savanna' && w.guardian?.defeated === true,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

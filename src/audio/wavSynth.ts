@@ -2505,6 +2505,403 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         [{ wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: midiFreq(60), freqEnd: midiFreq(72), gain: 0.09, decay: false }],
         0.32
       );
+    case 'wind_turn':
+      // R-31: the wind picks up: a rising whoosh with a whistle on top
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.5, freqStart: 500, freqEnd: 2600, gain: 0.08 },
+          { wave: 'triangle', startSec: 0.05, durSec: 0.4, freqStart: midiFreq(79), freqEnd: midiFreq(86), gain: 0.06, decay: true },
+        ],
+        0.55
+      );
+    case 'wind_calm':
+      // R-31: the wind dies down: a falling hush and a soft chime
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.5, freqStart: 2200, freqEnd: 300, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.12, durSec: 0.35, freqStart: midiFreq(81), gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.22, durSec: 0.35, freqStart: midiFreq(74), gain: 0.06, decay: true },
+        ],
+        0.6
+      );
+    case 'glider_open':
+      // R-31: the pinwheel glider snaps open and starts to spin
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.06, freqStart: 3000, gain: 0.08, decay: true },
+          ...[0, 1, 2, 3, 4].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: 0.04 + i * 0.04, durSec: 0.04, freqStart: midiFreq(72 + i * 2), gain: 0.04, decay: true })),
+        ],
+        0.28
+      );
+    case 'glider_close':
+      // R-31: the glider folds up: a quick falling flutter
+      return renderToneEvents(
+        [
+          ...[0, 1, 2].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.04, durSec: 0.04, freqStart: midiFreq(78 - i * 4), gain: 0.04, decay: true })),
+          { wave: 'noise', startSec: 0.1, durSec: 0.05, freqStart: 1800, gain: 0.06, decay: true },
+        ],
+        0.18
+      );
+    case 'sail_creak':
+      // R-31: a windmill turns its sails: a wooden creak
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.25, freqStart: midiFreq(47), freqEnd: midiFreq(52), gain: 0.05 },
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 900, freqEnd: 1400, gain: 0.03, decay: true },
+        ],
+        0.28
+      );
+    case 'bridge_down':
+      // R-31: a sail-bridge locks into place: a wooden thunk
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.14, freqStart: midiFreq(52), freqEnd: midiFreq(45), gain: 0.3, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.06, freqStart: 1600, gain: 0.06, decay: true },
+          { wave: 'triangle', startSec: 0.1, durSec: 0.1, freqStart: midiFreq(64), gain: 0.12, decay: true },
+        ],
+        0.24
+      );
+    case 'ram_charge':
+      // R-31: the ram bleats and thunders off
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.12, freqStart: midiFreq(62), freqEnd: midiFreq(60), gain: 0.06 },
+          { wave: 'pulse25', startSec: 0.12, durSec: 0.12, freqStart: midiFreq(61), freqEnd: midiFreq(57), gain: 0.05, decay: true },
+          ...[0, 1, 2].map((i) => ({ wave: 'triangle' as WaveKind, startSec: 0.18 + i * 0.07, durSec: 0.06, freqStart: midiFreq(38), gain: 0.22, decay: true })),
+        ],
+        0.42
+      );
+    case 'ram_dizzy':
+      // R-31: a headwind stops the ram: a woozy wobble
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3].map((i) => ({ wave: 'pulse25' as WaveKind, startSec: i * 0.08, durSec: 0.08, freqStart: midiFreq(i % 2 === 0 ? 76 : 71), gain: 0.05, decay: true })),
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 2000, freqEnd: 600, gain: 0.04, decay: true },
+        ],
+        0.36
+      );
+    case 'kestrel_dive':
+      // R-31: a kestrel folds its wings and dives: a sharp cry
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.16, freqStart: midiFreq(93), freqEnd: midiFreq(86), gain: 0.05 },
+          { wave: 'noise', startSec: 0.08, durSec: 0.25, freqStart: 1200, freqEnd: 3000, gain: 0.05 },
+        ],
+        0.34
+      );
+    case 'kite_whip':
+      // R-31: the Tempest Kite cracks its tail and the wind howls
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 5000, gain: 0.14, decay: true },
+          { wave: 'noise', startSec: 0.05, durSec: 0.5, freqStart: 400, freqEnd: 2400, gain: 0.09 },
+          { wave: 'triangle', startSec: 0.05, durSec: 0.45, freqStart: midiFreq(67), freqEnd: midiFreq(79), gain: 0.07, decay: true },
+        ],
+        0.6
+      );
+    case 'kite_swoop':
+      // R-31: the Kite swoops down: a falling rush of air
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.4, freqStart: 3200, freqEnd: 600, gain: 0.08 },
+          { wave: 'pulse25', startSec: 0, durSec: 0.3, freqStart: midiFreq(74), freqEnd: midiFreq(62), gain: 0.04, decay: true },
+        ],
+        0.44
+      );
+    case 'kite_fall':
+      // R-31: no wind: the Kite flutters, lost, toward the grass
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3, 4, 5].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: i * 0.07, durSec: 0.06, freqStart: midiFreq(84 - i * 3), gain: 0.04, decay: true })),
+          { wave: 'noise', startSec: 0, durSec: 0.45, freqStart: 1500, freqEnd: 500, gain: 0.04, decay: true },
+        ],
+        0.5
+      );
+    case 'kite_crash':
+      // R-31: the Kite crumples onto the hill
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.3, freqStart: 1400, freqEnd: 300, gain: 0.12, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: midiFreq(40), freqEnd: midiFreq(28), gain: 0.36, decay: true },
+          { wave: 'pulse25', startSec: 0.08, durSec: 0.15, freqStart: midiFreq(55), freqEnd: midiFreq(50), gain: 0.04, decay: true },
+        ],
+        0.4
+      );
+    case 'wonder':
+      // 3.41: a wonder begins: a sparkling rising arpeggio with a soft shimmer
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.12, freqStart: midiFreq(76), gain: 0.09, decay: true },
+          { wave: 'triangle', startSec: 0.09, durSec: 0.12, freqStart: midiFreq(80), gain: 0.09, decay: true },
+          { wave: 'triangle', startSec: 0.18, durSec: 0.12, freqStart: midiFreq(83), gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.27, durSec: 0.45, freqStart: midiFreq(88), gain: 0.06, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.6, freqStart: 6000, freqEnd: 9000, gain: 0.025, decay: true },
+        ],
+        0.75
+      );
+    case 'wonder_end':
+      // 3.41: the wonder fades: two soft falling notes
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.16, freqStart: midiFreq(81), gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.12, durSec: 0.24, freqStart: midiFreq(76), gain: 0.06, decay: true },
+        ],
+        0.4
+      );
+    case 'wish_star_fall':
+      // 3.41: a star streaks down the sky: a long falling whistle
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.7, freqStart: midiFreq(96), freqEnd: midiFreq(79), gain: 0.06, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.7, freqStart: 7000, freqEnd: 3000, gain: 0.02, decay: true },
+        ],
+        0.75
+      );
+    case 'wish_star_land':
+      // 3.41: the star lands: a bright twinkling chime
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.2, freqStart: midiFreq(91), gain: 0.06, decay: true },
+          { wave: 'triangle', startSec: 0.06, durSec: 0.3, freqStart: midiFreq(86), gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.14, durSec: 0.3, freqStart: midiFreq(95), gain: 0.05, decay: true },
+        ],
+        0.5
+      );
+    case 'wisp_chime':
+      // 3.41: the Guiding Wisp is close to what it found: a little bell
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.25, freqStart: midiFreq(93), gain: 0.05, decay: true },
+          { wave: 'triangle', startSec: 0.08, durSec: 0.25, freqStart: midiFreq(88), gain: 0.04, decay: true },
+        ],
+        0.35
+      );
+    case 'lamp_click':
+      // R-32: a stage lamp clicks on and its carbon arc hums to life
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.03, freqStart: 4000, gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.03, durSec: 0.22, freqStart: midiFreq(43), freqEnd: midiFreq(45), gain: 0.04, decay: true },
+          { wave: 'triangle', startSec: 0.04, durSec: 0.2, freqStart: midiFreq(84), gain: 0.04, decay: true },
+        ],
+        0.28
+      );
+    case 'house_lights':
+      // R-32: the house lights come up: a soft rising shimmer
+      return renderToneEvents(
+        [0, 1, 2, 3].map((i) => ({ wave: 'triangle' as WaveKind, startSec: i * 0.06, durSec: 0.3, freqStart: midiFreq(69 + [0, 4, 7, 12][i]), gain: 0.045, decay: true })),
+        0.5
+      );
+    case 'shadow_stretch':
+      // R-32: shadows slide across the boards: a low, breathy swish
+      return renderToneEvents([{ wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 300, freqEnd: 700, gain: 0.025, decay: true }], 0.14);
+    case 'puppet_drop':
+      // R-32: a marionette drops on its string: a whizz and a wooden clack
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.18, freqStart: midiFreq(84), freqEnd: midiFreq(60), gain: 0.04 },
+          { wave: 'noise', startSec: 0.18, durSec: 0.05, freqStart: 2500, gain: 0.08, decay: true },
+        ],
+        0.26
+      );
+    case 'puppet_windup':
+      // R-32: the Grand Marionette is hoisted: strings creak upward
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.4, freqStart: midiFreq(50), freqEnd: midiFreq(62), gain: 0.04 },
+          { wave: 'triangle', startSec: 0.1, durSec: 0.3, freqStart: midiFreq(86), freqEnd: midiFreq(90), gain: 0.03, decay: true },
+        ],
+        0.45
+      );
+    case 'puppet_stamp':
+      // R-32: it stamps the boards: a heavy thud and a spray of sparks
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.25, freqStart: midiFreq(40), freqEnd: midiFreq(28), gain: 0.14, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 1200, freqEnd: 300, gain: 0.08, decay: true },
+          { wave: 'pulse12', startSec: 0.05, durSec: 0.1, freqStart: midiFreq(96), gain: 0.03, decay: true },
+        ],
+        0.3
+      );
+    case 'puppet_rise':
+      // R-32: pulled back up on its strings
+      return renderToneEvents(
+        [0, 1, 2].map((i) => ({ wave: 'pulse25' as WaveKind, startSec: i * 0.07, durSec: 0.08, freqStart: midiFreq(60 + i * 5), gain: 0.04, decay: true })),
+        0.3
+      );
+    case 'puppet_slump':
+      // R-32: its strings go slack and it crumples: a falling sigh of strings
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.45, freqStart: midiFreq(79), freqEnd: midiFreq(55), gain: 0.06, decay: true },
+          { wave: 'noise', startSec: 0.35, durSec: 0.12, freqStart: 900, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.4, durSec: 0.15, freqStart: midiFreq(36), gain: 0.1, decay: true },
+        ],
+        0.6
+      );
+    case 'gear_turn':
+      // R-33: every gear clanks a quarter turn: a ratchet and a heavy clunk
+      return renderToneEvents(
+        [
+          ...[0, 1, 2, 3].map((i) => ({ wave: 'noise' as WaveKind, startSec: i * 0.03, durSec: 0.02, freqStart: 3200 - i * 300, gain: 0.06, decay: true })),
+          { wave: 'triangle', startSec: 0.12, durSec: 0.15, freqStart: midiFreq(43), freqEnd: midiFreq(38), gain: 0.12, decay: true },
+          { wave: 'pulse25', startSec: 0.12, durSec: 0.08, freqStart: midiFreq(67), gain: 0.03, decay: true },
+        ],
+        0.3
+      );
+    case 'gear_jam':
+      // R-33: an arm jams: a grinding screech that stops dead
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.18, freqStart: midiFreq(78), freqEnd: midiFreq(72), gain: 0.04 },
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 2400, freqEnd: 1600, gain: 0.05 },
+          { wave: 'triangle', startSec: 0.18, durSec: 0.08, freqStart: midiFreq(40), gain: 0.1, decay: true },
+        ],
+        0.28
+      );
+    case 'colossus_step':
+      // R-33: the Brass Colossus stomps: a deep thud with a hiss of steam
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.2, freqStart: midiFreq(33), freqEnd: midiFreq(28), gain: 0.14, decay: true },
+          { wave: 'noise', startSec: 0.05, durSec: 0.12, freqStart: 4000, gain: 0.02, decay: true },
+        ],
+        0.24
+      );
+    case 'colossus_vent':
+      // R-33: it vents steam from its chimney: a whistle and a long hiss
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.4, freqStart: midiFreq(86), freqEnd: midiFreq(84), gain: 0.05 },
+          { wave: 'noise', startSec: 0.05, durSec: 0.5, freqStart: 5000, freqEnd: 2500, gain: 0.05, decay: true },
+        ],
+        0.6
+      );
+    case 'colossus_bonk':
+      // R-33: the great arm clangs onto its head: a big bell-like bonk
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.6, freqStart: midiFreq(55), gain: 0.14, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.5, freqStart: midiFreq(66), gain: 0.07, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.06, freqStart: 3000, gain: 0.08, decay: true },
+          ...[0, 1, 2].map((i) => ({ wave: 'pulse12' as WaveKind, startSec: 0.25 + i * 0.08, durSec: 0.06, freqStart: midiFreq(84 + i * 3), gain: 0.03, decay: true })),
+        ],
+        0.65
+      );
+    case 'colossus_wake':
+      // R-33: it shakes off the daze: a rising rattle of gears
+      return renderToneEvents(
+        [0, 1, 2, 3].map((i) => ({ wave: 'pulse25' as WaveKind, startSec: i * 0.05, durSec: 0.06, freqStart: midiFreq(48 + i * 4), gain: 0.05, decay: true })),
+        0.3
+      );
+    case 'boomerang_throw':
+      // R-34: the boomerang leaves your hand: a whip of air
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.15, freqStart: 1200, freqEnd: 3500, gain: 0.06, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.12, freqStart: midiFreq(72), freqEnd: midiFreq(79), gain: 0.04, decay: true },
+        ],
+        0.18
+      );
+    case 'boomerang_whirr':
+      // R-34: it spins through the air: a soft wobbling whirr
+      return renderToneEvents([{ wave: 'noise', startSec: 0, durSec: 0.08, freqStart: 900, freqEnd: 1300, gain: 0.02, decay: true }], 0.1);
+    case 'boomerang_catch':
+      // R-34: back in your hand: a wooden clack
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.03, freqStart: 2500, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.08, freqStart: midiFreq(67), gain: 0.06, decay: true },
+        ],
+        0.12
+      );
+    case 'boomerang_tink':
+      // R-34: it glances off something hard
+      return renderToneEvents([{ wave: 'pulse12', startSec: 0, durSec: 0.06, freqStart: midiFreq(88), gain: 0.04, decay: true }], 0.08);
+    case 'totem_lit':
+      // R-34: a sun totem wakes: a warm rising chord on a kalimba
+      return renderToneEvents(
+        [65, 69, 72, 77].map((m, i) => ({ wave: 'triangle' as WaveKind, startSec: i * 0.06, durSec: 0.35, freqStart: midiFreq(m), gain: 0.06, decay: true })),
+        0.6
+      );
+    case 'rope_cut':
+      // R-34: the rope snaps
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 3500, gain: 0.08, decay: true },
+          { wave: 'pulse25', startSec: 0, durSec: 0.12, freqStart: midiFreq(70), freqEnd: midiFreq(58), gain: 0.04, decay: true },
+        ],
+        0.16
+      );
+    case 'bridge_drop':
+      // R-34: the drawbridge thumps down
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 600, freqEnd: 200, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.12, durSec: 0.2, freqStart: midiFreq(38), freqEnd: midiFreq(33), gain: 0.13, decay: true },
+        ],
+        0.36
+      );
+    case 'rope_regrow':
+      // R-34: a new rope and log are hung over the plain
+      return renderToneEvents(
+        [0, 1].map((i) => ({ wave: 'triangle' as WaveKind, startSec: i * 0.08, durSec: 0.12, freqStart: midiFreq(62 + i * 5), gain: 0.04, decay: true })),
+        0.22
+      );
+    case 'log_thud':
+      // R-34: a log hits the ground
+      return renderToneEvents([{ wave: 'triangle', startSec: 0, durSec: 0.2, freqStart: midiFreq(40), freqEnd: midiFreq(31), gain: 0.13, decay: true }], 0.22);
+    case 'warthog_snort':
+      // R-34: a warthog snorts and charges
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 400, freqEnd: 250, gain: 0.08, decay: true },
+          { wave: 'pulse50', startSec: 0.02, durSec: 0.1, freqStart: midiFreq(41), gain: 0.04, decay: true },
+        ],
+        0.15
+      );
+    case 'rhino_paw':
+      // R-34: the Rhino paws the ground: dry scrapes
+      return renderToneEvents(
+        [0, 1, 2].map((i) => ({ wave: 'noise' as WaveKind, startSec: i * 0.12, durSec: 0.07, freqStart: 700, freqEnd: 400, gain: 0.06, decay: true })),
+        0.4
+      );
+    case 'rhino_charge':
+      // R-34: it charges: thunder rolls under a bellow
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.4, freqStart: midiFreq(36), freqEnd: midiFreq(41), gain: 0.07 },
+          { wave: 'noise', startSec: 0, durSec: 0.5, freqStart: 300, freqEnd: 150, gain: 0.08, decay: true },
+        ],
+        0.55
+      );
+    case 'rhino_crash':
+      // R-34: it slams into the edge of the plain
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.25, freqStart: midiFreq(34), freqEnd: midiFreq(26), gain: 0.15, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 900, freqEnd: 200, gain: 0.08, decay: true },
+        ],
+        0.3
+      );
+    case 'rhino_dazed':
+      // R-34: the log knocks it dizzy: a hollow thunk and little bird tweets
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: midiFreq(45), freqEnd: midiFreq(38), gain: 0.14, decay: true },
+          ...[0, 1, 2].map((i) => ({ wave: 'triangle' as WaveKind, startSec: 0.3 + i * 0.1, durSec: 0.06, freqStart: midiFreq(91 + (i % 2) * 3), gain: 0.03, decay: true })),
+        ],
+        0.65
+      );
+    case 'rhino_shake':
+      // R-34: it shakes off the daze with a snort
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.15, freqStart: 500, freqEnd: 300, gain: 0.07, decay: true },
+          { wave: 'pulse25', startSec: 0.05, durSec: 0.15, freqStart: midiFreq(45), freqEnd: midiFreq(50), gain: 0.04, decay: true },
+        ],
+        0.22
+      );
     case 'target_hit':
       // R-30: a steel ball dims one of the Warden's targets: a bright ding
       return renderToneEvents(

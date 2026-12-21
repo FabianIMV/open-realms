@@ -39,10 +39,14 @@ pub enum RealmId {
     Plaza = 27,
     Fair = 28,
     Flipper = 29,
+    Highlands = 30,
+    Theater = 31,
+    Foundry = 32,
+    Savanna = 33,
 }
 
-/// Number of realms (R-1 to R-30)
-pub const REALM_COUNT: usize = 30;
+/// Number of realms (R-1 to R-34)
+pub const REALM_COUNT: usize = 34;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -76,7 +80,11 @@ impl RealmId {
             26 => RealmId::Cartridge,
             27 => RealmId::Plaza,
             28 => RealmId::Fair,
-            _ => RealmId::Flipper,
+            29 => RealmId::Flipper,
+            30 => RealmId::Highlands,
+            31 => RealmId::Theater,
+            32 => RealmId::Foundry,
+            _ => RealmId::Savanna,
         }
     }
 
@@ -112,6 +120,10 @@ impl RealmId {
             RealmId::Plaza => "plaza",
             RealmId::Fair => "fair",
             RealmId::Flipper => "flipper",
+            RealmId::Highlands => "highlands",
+            RealmId::Theater => "theater",
+            RealmId::Foundry => "foundry",
+            RealmId::Savanna => "savanna",
         }
     }
 }
@@ -481,13 +493,71 @@ pub mod tile {
     /// Lit gate (R-30): opens for good when its rollover lanes are all lit
     /// or its bank of drop targets is all down
     pub const FLIP_GATE: u8 = 176;
-    pub const COUNT: u8 = 177;
+    /// Sail-bridge of the west wind, lowered (R-31): its windmill lays it
+    /// down while the wind blows west. You stand on it and jump through it
+    /// from below
+    pub const SAIL_WEST: u8 = 177;
+    /// Sail-bridge of the west wind, raised (R-31): just air
+    pub const SAIL_WEST_UP: u8 = 178;
+    /// Sail-bridge of the east wind, lowered (R-31): down while the wind
+    /// blows east
+    pub const SAIL_EAST: u8 = 179;
+    /// Sail-bridge of the east wind, raised (R-31): just air
+    pub const SAIL_EAST_UP: u8 = 180;
+    /// Updraft vent (R-31): a solid grate. While your pinwheel glider is open
+    /// above it, its warm air lifts you
+    pub const UPDRAFT: u8 = 181;
+    /// Stage boards and the walls of the Shadow Playhouse (R-32)
+    pub const STAGE_FLOOR: u8 = 182;
+    pub const STAGE_WALL: u8 = 183;
+    /// Cardboard prop (R-32): a solid flat of painted scenery. While a lamp
+    /// burns it casts a shadow away from it
+    pub const PROP: u8 = 184;
+    /// Shadow edge (R-32): the top row of a prop's shadow. You stand on it
+    /// and jump through it from below; it comes and goes with the lamp
+    pub const SHADOW: u8 = 185;
+    /// Paper screen, lit (R-32): a wall
+    pub const SCREEN: u8 = 186;
+    /// Paper screen in shadow (R-32): dark, you walk right through it
+    pub const SCREEN_DARK: u8 = 187;
+    /// Shadow body (R-32): the rest of a prop's shadow, under its edge. Just
+    /// darkness: you move through it
+    pub const SHADOW_FILL: u8 = 188;
+    /// Foundry floor plates and brick walls (R-33)
+    pub const FOUNDRY_FLOOR: u8 = 189;
+    pub const FOUNDRY_WALL: u8 = 190;
+    /// Gear hub (R-33): a solid brass hub; its rotor's arm turns around it
+    pub const HUB: u8 = 191;
+    /// Gear arm (R-33): a solid iron arm. X and Y turn every arm a quarter
+    /// turn around its hub
+    pub const ARM: u8 = 192;
+    /// Golden savanna grass and red earth (R-34)
+    pub const SAVANNA_GRASS: u8 = 193;
+    pub const SAVANNA_DIRT: u8 = 194;
+    /// Sun totem (R-34): solid. The boomerang lights it, and it opens its
+    /// reed gates for good
+    pub const TOTEM: u8 = 195;
+    pub const TOTEM_LIT: u8 = 196;
+    /// Reed gate (R-34): a solid fence of reeds, opened by its totem
+    pub const REED_GATE: u8 = 197;
+    /// Rope (R-34): you pass through it; the boomerang cuts it, and what it
+    /// held comes down
+    pub const ROPE: u8 = 198;
+    /// Drawbridge deck (R-34): let down by cutting its rope. You stand on it
+    /// and jump through it from below
+    pub const DECK: u8 = 199;
+    pub const COUNT: u8 = 200;
 }
 
 pub fn is_solid(t: u8) -> bool {
     !matches!(
         t,
         tile::AIR
+            | tile::SHADOW
+            | tile::SHADOW_FILL
+            | tile::SCREEN_DARK
+            | tile::ROPE
+            | tile::DECK
             | tile::VINE
             | tile::WATER
             | tile::KELP
@@ -546,6 +616,10 @@ pub fn is_solid(t: u8) -> bool {
             | tile::TUBE_FLAT
             | tile::BALL_PIT
             | tile::DROP_DOWN
+            | tile::SAIL_WEST
+            | tile::SAIL_WEST_UP
+            | tile::SAIL_EAST
+            | tile::SAIL_EAST_UP
     )
 }
 
@@ -601,6 +675,12 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::FLIP_FLOOR
             | tile::FLIP_WALL
             | tile::FLIP_RAIL
+            | tile::STAGE_FLOOR
+            | tile::STAGE_WALL
+            | tile::FOUNDRY_FLOOR
+            | tile::FOUNDRY_WALL
+            | tile::SAVANNA_GRASS
+            | tile::SAVANNA_DIRT
     )
 }
 
@@ -631,6 +711,10 @@ pub fn is_one_way(t: u8, is_night: bool) -> bool {
         || t == tile::PLANKS
         || t == tile::CROWN
         || t == tile::FLIP_RAIL
+        || t == tile::SAIL_WEST
+        || t == tile::SAIL_EAST
+        || t == tile::SHADOW
+        || t == tile::DECK
         || (t == tile::NIGHT_PLAT && is_night)
 }
 
@@ -984,6 +1068,42 @@ pub enum EnemyKind {
     /// Score sprite (R-30): a flying spark of light that flashes numbers,
     /// swoops at you and snatches your orbs
     ScoreSprite,
+    /// Tumbleweed (R-31): a ball of dry brush the wind rolls along (and off
+    /// ledges). In calm air it just wobbles toward you
+    Tumbleweed,
+    /// Kestrel (R-31): hovers into the wind over the hills and dives at you
+    /// when you pass below
+    Kestrel,
+    /// Woolly ram (R-31): charges at you head down. A headwind stops it in
+    /// its tracks and leaves it dizzy (harmless for a while); a tailwind
+    /// makes it faster
+    WoollyRam,
+    /// Shadow hound (R-32): a hand-shadow dog that runs at you while a lamp
+    /// burns and fades away under the house lights
+    ShadowHound,
+    /// Stage rat (R-32): scurries along the boards and hops
+    StageRat,
+    /// Marionette (R-32): dangles on its string and drops on you when you
+    /// pass below, then it's reeled back up
+    Marionette,
+    /// Spotlight moth (R-32): flutters toward the burning lamp and swoops
+    SpotlightMoth,
+    /// Spark mite (R-33): a skittering spark that darts at you and hops
+    SparkMite,
+    /// Cog crab (R-33): a slow brass crab, two hits
+    CogCrab,
+    /// Steam imp (R-33): a grinning puff of steam that drifts toward you
+    SteamImp,
+    /// Rivet bat (R-33): hangs from the girders and swoops below
+    RivetBat,
+    /// Meerkat (R-34): pops up to look around, then scampers and hops at you
+    Meerkat,
+    /// Hornbill (R-34): glides over the grass and swoops from above
+    Hornbill,
+    /// Warthog (R-34): trots, lowers its tusks and charges
+    Warthog,
+    /// Termite soldier (R-34): a slow, big-jawed termite (two hits)
+    TermiteSoldier,
 }
 
 impl EnemyKind {
@@ -1019,6 +1139,12 @@ impl EnemyKind {
                 | EnemyKind::ScanlineBat
                 | EnemyKind::CourtGull
                 | EnemyKind::ScoreSprite
+                | EnemyKind::Kestrel
+                | EnemyKind::Marionette
+                | EnemyKind::SpotlightMoth
+                | EnemyKind::SteamImp
+                | EnemyKind::RivetBat
+                | EnemyKind::Hornbill
         )
     }
 
@@ -1126,6 +1252,21 @@ impl EnemyKind {
             EnemyKind::PopBug => "pop_bug",
             EnemyKind::RailRoller => "rail_roller",
             EnemyKind::ScoreSprite => "score_sprite",
+            EnemyKind::Tumbleweed => "tumbleweed",
+            EnemyKind::Kestrel => "kestrel",
+            EnemyKind::WoollyRam => "woolly_ram",
+            EnemyKind::ShadowHound => "shadow_hound",
+            EnemyKind::StageRat => "stage_rat",
+            EnemyKind::Marionette => "marionette",
+            EnemyKind::SpotlightMoth => "spotlight_moth",
+            EnemyKind::SparkMite => "spark_mite",
+            EnemyKind::CogCrab => "cog_crab",
+            EnemyKind::SteamImp => "steam_imp",
+            EnemyKind::RivetBat => "rivet_bat",
+            EnemyKind::Meerkat => "meerkat",
+            EnemyKind::Hornbill => "hornbill",
+            EnemyKind::Warthog => "warthog",
+            EnemyKind::TermiteSoldier => "termite_soldier",
         }
     }
 
@@ -1228,6 +1369,21 @@ impl EnemyKind {
             EnemyKind::PopBug => (28.0, 22.0, 2),
             EnemyKind::RailRoller => (24.0, 22.0, 1),
             EnemyKind::ScoreSprite => (24.0, 20.0, 1),
+            EnemyKind::Tumbleweed => (24.0, 24.0, 1),
+            EnemyKind::Kestrel => (28.0, 20.0, 1),
+            EnemyKind::WoollyRam => (30.0, 26.0, 2),
+            EnemyKind::ShadowHound => (30.0, 22.0, 1),
+            EnemyKind::StageRat => (22.0, 16.0, 1),
+            EnemyKind::Marionette => (22.0, 30.0, 1),
+            EnemyKind::SpotlightMoth => (24.0, 20.0, 1),
+            EnemyKind::SparkMite => (18.0, 16.0, 1),
+            EnemyKind::CogCrab => (28.0, 20.0, 2),
+            EnemyKind::SteamImp => (24.0, 24.0, 1),
+            EnemyKind::RivetBat => (26.0, 18.0, 1),
+            EnemyKind::Meerkat => (16.0, 22.0, 1),
+            EnemyKind::Hornbill => (30.0, 20.0, 1),
+            EnemyKind::Warthog => (30.0, 22.0, 2),
+            EnemyKind::TermiteSoldier => (24.0, 18.0, 2),
         }
     }
 
@@ -1417,6 +1573,22 @@ pub enum GuardianKind {
     /// flippers below and dim all three targets for one hit. It throws tilt
     /// sparks; in its fury the targets move and the hoppers give multiball
     JackpotWarden,
+    /// Tempest Kite (R-31): a giant living kite that only flies while the
+    /// wind blows. Calm the wind (Y) and it flutters down to the grass, where
+    /// it can be stomped; when it takes off again it whips the wind back up
+    TempestKite,
+    /// Grand Marionette (R-32): a huge puppet that dances on its strings
+    /// over its stage and stamps sparks off the boards. Stomps bounce off it
+    /// while it's lit; drop a prop's shadow over it and its strings go slack
+    GrandMarionette,
+    /// Brass Colossus (R-33): a steam-driven giant that stomps across its
+    /// forge and spits rivets. Stomps clang off it; swing the great gear arm
+    /// down onto its head and it sits dazed, open to stomps
+    BrassColossus,
+    /// Thunder Rhino (R-34): paws the ground and charges across its plain.
+    /// Stomps bounce off its hide; cut a rope over it and the falling log
+    /// leaves it dizzy, open to stomps
+    ThunderRhino,
 }
 
 impl GuardianKind {
@@ -1452,6 +1624,10 @@ impl GuardianKind {
             GuardianKind::MarbleBust => "marble_bust",
             GuardianKind::GrandPuff => "grand_puff",
             GuardianKind::JackpotWarden => "jackpot_warden",
+            GuardianKind::TempestKite => "tempest_kite",
+            GuardianKind::GrandMarionette => "grand_marionette",
+            GuardianKind::BrassColossus => "brass_colossus",
+            GuardianKind::ThunderRhino => "thunder_rhino",
         }
     }
 }
@@ -1915,6 +2091,24 @@ pub enum DecorKind {
     Scoreboard,
     GearSpring,
     ArcadeStool,
+    /// Windmill and hay bale of the Windmill Highlands (R-31)
+    Windmill,
+    HayBale,
+    /// Velvet curtain, footlight row, costume rack and prompter's box of the
+    /// Shadow Playhouse (R-32)
+    Curtain,
+    Footlights,
+    CostumeRack,
+    PromptBox,
+    /// Gear pile and steam pipe of the Gearwork Foundry (R-33; its furnaces
+    /// and anvils are the ones of the Ember Volcano)
+    GearPile,
+    SteamPipe,
+    /// Acacia tree, termite mound and talking drum of the Boomerang Savanna
+    /// (R-34)
+    Acacia,
+    TermiteMound,
+    TalkingDrum,
 }
 
 impl DecorKind {
@@ -2012,6 +2206,17 @@ impl DecorKind {
             DecorKind::Scoreboard => "scoreboard",
             DecorKind::GearSpring => "gear_spring",
             DecorKind::ArcadeStool => "arcade_stool",
+            DecorKind::Windmill => "windmill",
+            DecorKind::HayBale => "hay_bale",
+            DecorKind::Curtain => "curtain",
+            DecorKind::Footlights => "footlights",
+            DecorKind::CostumeRack => "costume_rack",
+            DecorKind::PromptBox => "prompt_box",
+            DecorKind::GearPile => "gear_pile",
+            DecorKind::SteamPipe => "steam_pipe",
+            DecorKind::Acacia => "acacia",
+            DecorKind::TermiteMound => "termite_mound",
+            DecorKind::TalkingDrum => "talking_drum",
         }
     }
 }
@@ -2260,6 +2465,84 @@ pub struct Rod {
     pub charged: bool,
     pub arena: bool,
     pub glow: i32,
+}
+
+/// 3.41 Wonders: a golden orb of an Orb Shower (falling, or resting on the
+/// ground until `life` runs out)
+#[derive(Clone, Copy, Debug)]
+pub struct WonderOrb {
+    pub x: f32,
+    pub y: f32,
+    pub vy: f32,
+    pub life: i32,
+    pub resting: bool,
+}
+
+/// 3.41 Wonders: the Wishing Star (falling, then on the ground for `life`
+/// frames)
+#[derive(Clone, Copy, Debug)]
+pub struct WishStar {
+    pub x: f32,
+    pub y: f32,
+    pub vy: f32,
+    pub landed: bool,
+    pub life: i32,
+}
+
+/// R-32: a cardboard prop that casts a shadow. Its body is the block of
+/// cells (c, r) with size w x h; `len` is how far its shadow reaches and
+/// `cur` its signed length right now (positive to the right)
+#[derive(Clone, Copy, Debug)]
+pub struct Caster {
+    pub c: i32,
+    pub r: i32,
+    pub w: i32,
+    pub h: i32,
+    pub len: i32,
+    pub cur: i32,
+}
+
+/// R-33: a gear rotor: its hub at (c, r) and one arm `len` cells long
+/// pointing `dir` (0 north, 1 east, 2 south, 3 west)
+#[derive(Clone, Copy, Debug)]
+pub struct Rotor {
+    pub c: i32,
+    pub r: i32,
+    pub len: i32,
+    pub dir: u8,
+}
+
+/// R-34: the boomerang in flight (`back` once it turned for your hand)
+#[derive(Clone, Copy, Debug)]
+pub struct Boomerang {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub t: i32,
+    pub back: bool,
+}
+
+/// R-34: what a totem or a rope does when the boomerang hits it (c, r):
+/// open the reed gates, lay the drawbridge or drop a log, in the cells
+/// c0..=c1 x r0..=r1 (see `sim/savanna.rs`)
+#[derive(Clone, Copy, Debug)]
+pub struct Link {
+    pub c: i32,
+    pub r: i32,
+    pub c0: i32,
+    pub r0: i32,
+    pub c1: i32,
+    pub r1: i32,
+    pub kind: u8,
+}
+
+/// R-34: a log falling from a cut rope
+#[derive(Clone, Copy, Debug)]
+pub struct FallingLog {
+    pub x: f32,
+    pub y: f32,
+    pub vy: f32,
 }
 
 /// Rayo: aviso en la columna `x` y luego impacto.
@@ -3208,6 +3491,88 @@ pub struct RealmWorld {
     pub flip_best_rise: i32,
     pub jackpots: i32,
     pub bonus_lane_found: bool,
+    /// R-31: the wind (-1 blows west, 0 calm, 1 blows east) and the cooldown
+    /// of turning it (Y)
+    pub wind: i32,
+    pub wind_cool: i32,
+    /// R-31: the pinwheel glider is open (X), and you are riding an updraft
+    /// right now (not saved)
+    pub glider: bool,
+    pub on_updraft: bool,
+    /// R-31: sail-bridge spans [first col, last col, row, wind side] (rebuilt
+    /// from the tiles; not saved) and the frames they still creak
+    pub sail_spans: Vec<[i32; 4]>,
+    pub sail_creak: i32,
+    /// R-31: the Tempest Kite faces this way (not saved)
+    pub kite_dir: f32,
+    /// R-31: times you turned the wind, opened the glider, rode an updraft,
+    /// stopped a ram with a headwind and grounded the Kite
+    pub wind_turns: i32,
+    pub glider_opens: i32,
+    pub updraft_rides: i32,
+    pub ram_stops: i32,
+    pub kite_drops: i32,
+    /// R-32: the lamp that burns (-1 left wing, 0 house lights, 1 right
+    /// wing) and the cooldown of switching it
+    pub lamp: i32,
+    pub lamp_cool: i32,
+    /// R-32: the props that cast shadows, the cells in shadow right now, a
+    /// reusable mask of the cells that should be, and whether a dark screen
+    /// waits for someone to step out of it (none of it saved but the lamp)
+    pub casters: Vec<Caster>,
+    pub shadow_cells: Vec<usize>,
+    pub shadow_mark: Vec<u8>,
+    pub shadow_lingering: bool,
+    /// R-32: the Grand Marionette faces this way (not saved)
+    pub puppet_dir: f32,
+    /// R-32: lamps switched and times the Marionette's strings went slack
+    pub lamp_turns: i32,
+    pub puppet_slumps: i32,
+    /// R-33: the gear rotors, the cooldown of turning them, and the way the
+    /// Brass Colossus walks (not saved)
+    pub rotors: Vec<Rotor>,
+    pub rotor_cool: i32,
+    pub colossus_dir: f32,
+    /// R-33: times the gears were turned, rotors jammed and the Colossus
+    /// bonked by an arm
+    pub rotor_turns: i32,
+    pub rotor_jams: i32,
+    pub colossus_bonks: i32,
+    /// R-34: the boomerang in flight, the cooldown between throws, what the
+    /// totems and ropes do, the falling logs, the ropes over the plain that
+    /// grow back (col, top row, bottom row, frames left) and the way the
+    /// Thunder Rhino faces (none of it saved: gates and bridges stay as
+    /// tiles)
+    pub boomerang: Option<Boomerang>,
+    pub boom_cool: i32,
+    pub links: Vec<Link>,
+    pub logs: Vec<FallingLog>,
+    pub rope_regrow: Vec<(i32, i32, i32, i32)>,
+    pub rhino_dir: f32,
+    /// R-34: throws, totems lit, ropes cut, logs dropped on the Rhino and
+    /// orbs the boomerang fetched
+    pub boomerang_throws: i32,
+    pub totems_lit: i32,
+    pub ropes_cut: i32,
+    pub rhino_drops: i32,
+    pub boomerang_orbs: i32,
+    /// 3.41 Wonders (every realm): the wonder going on (0 none) and its
+    /// frames left, the frames before the next one can start, how far you
+    /// walked since the last one (and your x last frame), the orbs of an
+    /// Orb Shower, the Guiding Wisp and the Wishing Star. None of it is saved
+    pub wonder: u8,
+    pub wonder_timer: i32,
+    pub wonder_wait: i32,
+    pub wonder_walk: f32,
+    pub wonder_last_x: f32,
+    pub wonder_orbs: Vec<WonderOrb>,
+    pub wisp: Option<(f32, f32)>,
+    pub wish_star: Option<WishStar>,
+    /// 3.41: wonders seen, orbs caught from Orb Showers and Wishing Stars
+    /// caught (saved under "maravillas")
+    pub wonders_seen: i32,
+    pub shower_orbs: i32,
+    pub wish_stars: i32,
     /// 3.32: the little houses you can walk into and decorate (R-1 has two,
     /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,

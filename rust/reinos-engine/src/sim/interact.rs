@@ -200,13 +200,14 @@ impl RealmWorld {
             self.dirty_pickups.push(idx);
             match kind {
                 PickupKind::Orb => {
-                    self.orbs += 1;
+                    // 3.41 Lucky Hour: every orb counts twice
+                    self.orbs += 1 + self.lucky_bonus(1);
                     self.score += 10;
                     self.fx(fxk::SPARKLE, x, y, fxc::SKY, 4);
                     events.push(RealmEvent::Sfx("coin"));
                 }
                 PickupKind::BigOrb => {
-                    self.orbs += 5;
+                    self.orbs += 5 + self.lucky_bonus(5);
                     self.score += 100;
                     self.text(x, y - 12.0, "+5 ●", fxc::SKY);
                     self.fx(fxk::SPARKLE, x, y, fxc::CYAN, 12);

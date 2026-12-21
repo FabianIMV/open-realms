@@ -34,6 +34,10 @@ mod cartridge;
 mod plaza;
 mod fair;
 pub(crate) mod flipper;
+mod highlands;
+mod theater;
+mod foundry;
+mod savanna;
 
 use crate::types::*;
 
@@ -511,6 +515,55 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         flip_best_rise: 0,
         jackpots: 0,
         bonus_lane_found: false,
+        wind: 0,
+        wind_cool: 0,
+        glider: false,
+        on_updraft: false,
+        sail_spans: Vec::new(),
+        sail_creak: 0,
+        kite_dir: -1.0,
+        wind_turns: 0,
+        glider_opens: 0,
+        updraft_rides: 0,
+        ram_stops: 0,
+        kite_drops: 0,
+        lamp: 0,
+        lamp_cool: 0,
+        casters: Vec::new(),
+        shadow_cells: Vec::new(),
+        shadow_mark: Vec::new(),
+        shadow_lingering: false,
+        puppet_dir: -1.0,
+        lamp_turns: 0,
+        puppet_slumps: 0,
+        rotors: Vec::new(),
+        rotor_cool: 0,
+        colossus_dir: -1.0,
+        rotor_turns: 0,
+        rotor_jams: 0,
+        colossus_bonks: 0,
+        boomerang: None,
+        boom_cool: 0,
+        links: Vec::new(),
+        logs: Vec::new(),
+        rope_regrow: Vec::new(),
+        rhino_dir: -1.0,
+        boomerang_throws: 0,
+        totems_lit: 0,
+        ropes_cut: 0,
+        rhino_drops: 0,
+        boomerang_orbs: 0,
+        wonder: 0,
+        wonder_timer: 0,
+        wonder_wait: crate::sim::wonders::FIRST_WAIT,
+        wonder_walk: 0.0,
+        wonder_last_x: 0.0,
+        wonder_orbs: Vec::with_capacity(crate::sim::wonders::SHOWER_MAX),
+        wisp: None,
+        wish_star: None,
+        wonders_seen: 0,
+        shower_orbs: 0,
+        wish_stars: 0,
         home: Home::default(),
         star_kills: 0,
         golden_kills: 0,
@@ -1358,7 +1411,11 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         26 => cartridge::build(),
         27 => plaza::build(),
         28 => fair::build(),
-        _ => flipper::build(),
+        29 => flipper::build(),
+        30 => highlands::build(),
+        31 => theater::build(),
+        32 => foundry::build(),
+        _ => savanna::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los

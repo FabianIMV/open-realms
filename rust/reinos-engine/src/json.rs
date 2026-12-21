@@ -947,6 +947,123 @@ impl RealmWorld {
             j.kint("domeChain", self.dome_chain as i64);
             j.kf("puffFace", self.puff_face);
         }
+        // 3.41 Wonders: [kind, frames left, frames it lasts] (kind 0: none)
+        j.key("wonder");
+        j.ch('[');
+        j.int(self.wonder as i64);
+        j.ch(',');
+        j.int(self.wonder_timer as i64);
+        j.ch(',');
+        j.int(crate::sim::wonders::W_TIME[self.wonder.min(5) as usize] as i64);
+        j.raw("],");
+        if !self.wonder_orbs.is_empty() {
+            // [x, y, life] of each shower orb (flat)
+            j.key("wonderOrbs");
+            j.ch('[');
+            for (k, o) in self.wonder_orbs.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(o.x);
+                j.ch(',');
+                j.f1(o.y);
+                j.ch(',');
+                j.int(o.life as i64);
+            }
+            j.raw("],");
+        }
+        if let Some((x, y)) = self.wisp {
+            let (tx, ty) = self.wisp_target().unwrap_or((x, y));
+            j.key("wisp");
+            j.ch('[');
+            j.f1(x);
+            j.ch(',');
+            j.f1(y);
+            j.ch(',');
+            j.f1(tx);
+            j.ch(',');
+            j.f1(ty);
+            j.raw("],");
+        }
+        if let Some(s) = self.wish_star {
+            j.key("wishStar");
+            j.ch('[');
+            j.f1(s.x);
+            j.ch(',');
+            j.f1(s.y);
+            j.ch(',');
+            j.int(s.landed as i64);
+            j.ch(',');
+            j.int(s.life as i64);
+            j.raw("],");
+        }
+        if self.realm == RealmId::Highlands {
+            j.kint("wind", self.wind as i64);
+            j.kint("windCool", self.wind_cool as i64);
+            j.kb("glider", self.glider);
+            j.kb("onUpdraft", self.on_updraft);
+            j.kint("kiteDir", if self.kite_dir < 0.0 { -1 } else { 1 });
+        }
+        if self.realm == RealmId::Theater {
+            j.kint("lamp", self.lamp as i64);
+            j.kint("lampCool", self.lamp_cool as i64);
+            j.kint("puppetDir", if self.puppet_dir < 0.0 { -1 } else { 1 });
+        }
+        if self.realm == RealmId::Foundry {
+            j.kint("rotorCool", self.rotor_cool as i64);
+            j.kint("colossusDir", if self.colossus_dir < 0.0 { -1 } else { 1 });
+        }
+        if self.realm == RealmId::Savanna {
+            j.kint("boomCool", self.boom_cool as i64);
+            j.kint("rhinoDir", if self.rhino_dir < 0.0 { -1 } else { 1 });
+            j.key("boomerang");
+            match self.boomerang {
+                Some(b) => {
+                    j.ch('[');
+                    j.f1(b.x);
+                    j.ch(',');
+                    j.f1(b.y);
+                    j.ch(',');
+                    j.int(b.back as i64);
+                    j.ch(',');
+                    j.int(b.t as i64);
+                    j.raw("],");
+                }
+                None => j.raw("null,"),
+            }
+            j.key("logs");
+            j.ch('[');
+            for (k, l) in self.logs.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(l.x);
+                j.ch(',');
+                j.f1(l.y);
+            }
+            j.raw("],");
+            // The logs that still hang over the plain: [col, row under the rope]
+            j.key("ropeLogs");
+            j.ch('[');
+            let mut first = true;
+            for l in &self.links {
+                if l.kind != crate::sim::savanna::LINK_LOG || self.tile_at(l.c, l.r) != tile::ROPE {
+                    continue;
+                }
+                let mut rb = l.r;
+                while self.tile_at(l.c, rb + 1) == tile::ROPE {
+                    rb += 1;
+                }
+                if !first {
+                    j.ch(',');
+                }
+                first = false;
+                j.int(l.c as i64);
+                j.ch(',');
+                j.int((rb + 1) as i64);
+            }
+            j.raw("],");
+        }
         if self.realm == RealmId::Flipper {
             fn flat(j: &mut Json, key: &str, vals: &[f32]) {
                 j.key(key);
@@ -1160,6 +1277,24 @@ impl RealmWorld {
         j.kint("flipBestRise", self.flip_best_rise as i64);
         j.kint("jackpots", self.jackpots as i64);
         j.kb("bonusLaneFound", self.bonus_lane_found);
+        j.kint("windTurns", self.wind_turns as i64);
+        j.kint("gliderOpens", self.glider_opens as i64);
+        j.kint("updraftRides", self.updraft_rides as i64);
+        j.kint("ramStops", self.ram_stops as i64);
+        j.kint("kiteDrops", self.kite_drops as i64);
+        j.kint("lampTurns", self.lamp_turns as i64);
+        j.kint("puppetSlumps", self.puppet_slumps as i64);
+        j.kint("rotorTurns", self.rotor_turns as i64);
+        j.kint("rotorJams", self.rotor_jams as i64);
+        j.kint("colossusBonks", self.colossus_bonks as i64);
+        j.kint("boomerangThrows", self.boomerang_throws as i64);
+        j.kint("totemsLit", self.totems_lit as i64);
+        j.kint("ropesCut", self.ropes_cut as i64);
+        j.kint("rhinoDrops", self.rhino_drops as i64);
+        j.kint("boomerangOrbs", self.boomerang_orbs as i64);
+        j.kint("wondersSeen", self.wonders_seen as i64);
+        j.kint("showerOrbs", self.shower_orbs as i64);
+        j.kint("wishStars", self.wish_stars as i64);
         let (banks_down, banks_total) = self.banks_down();
         j.kint("banksDown", banks_down as i64);
         j.kint("banksTotal", banks_total as i64);
