@@ -53,6 +53,10 @@ export const HOUSE_THEMES: Record<string, HouseTheme> = {
   foundry: { wall: '#e7e5e4', roof: '#7c3a14', door: '#d4a017', sky: '#3a2316', land: '#6b7280', backdrop: '#140c0a' },
   theater: { wall: '#fecdd3', roof: '#9f1239', door: '#d4a017', sky: '#3b0d1f', land: '#a0693a', backdrop: '#12060c' },
   highlands: { wall: '#fef3c7', roof: '#b45309', door: '#15803d', sky: '#7dd3fc', land: '#65a30d', backdrop: '#1c1917' },
+  apiary: { wall: '#fef3c7', roof: '#d97706', door: '#92400e', sky: '#fde68a', land: '#f59e0b', backdrop: '#291a08' },
+  caldera: { wall: '#e0f2fe', roof: '#fb7185', door: '#0e7490', sky: '#67e8f9', land: '#06b6d4', backdrop: '#082032' },
+  citadel: { wall: '#e2e8f0', roof: '#9f1239', door: '#4f46e5', sky: '#4c1d95', land: '#64748b', backdrop: '#120b24' },
+  alchemy: { wall: '#d6d3d1', roof: '#059669', door: '#7c3aed', sky: '#1e1b4b', land: '#34d399', backdrop: '#0b141a' },
   fair: { wall: '#fff7ed', roof: '#ef4444', door: '#2563eb', sky: '#7e22ce', land: '#c08457', backdrop: '#1e1b5c' },
 };
 

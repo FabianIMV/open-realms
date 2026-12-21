@@ -150,6 +150,22 @@ export const BEASTS: BeastInfo[] = [
   { kind: 'warthog', name: 'Warthog', realms: [33], tip: 'It trots about, then lowers its tusks and charges with a snort. Two hits: stomp it or throw the boomerang at it, and jump the charge.' },
   { kind: 'termite_soldier', name: 'Termite Soldier', realms: [33], tip: 'A big-jawed termite that marches slowly over the hills. It takes two hits, but it is slow enough to stomp at leisure.' },
   { kind: 'court_gull', name: 'Food Court Gull', realms: [27], tip: 'A bold gull that circles the food court and swoops for your orbs. It snatches a few if it reaches you, so stomp it in the air or bowl it over with your cart.' },
+  { kind: 'drone_bee', name: 'Drone Bee', realms: [34], tip: 'A plump worker bee that patrols the apiary comb. One stomp sends it buzzing away, or splat it with honey.' },
+  { kind: 'wax_grub', name: 'Wax Grub', realms: [34], tip: 'A soft golden larva that wiggles along the wax ledges. Slow and easy to stomp.' },
+  { kind: 'pollen_mite', name: 'Pollen Mite', realms: [34], tip: 'A fuzzy yellow mite that hops quickly between clover patches. Time your stomp as it lands.' },
+  { kind: 'wasp_guard', name: 'Wasp Guard', realms: [34], tip: 'A stern striped wasp that hovers and dashes at intruders. Gum its wings with honey (X) or stomp it between lunges.' },
+  { kind: 'puffer_orb', name: 'Puffer Orb', realms: [35], tip: 'A round reef fish that puffs up with spines on a rhythm. Wait until it deflates before stomping, or blast past with the Thermal Jet.' },
+  { kind: 'reef_shrimp', name: 'Reef Shrimp', realms: [35], tip: 'A snappy coral shrimp that darts across the sand and leaps. One stomp or jet dash knocks it out.' },
+  { kind: 'vent_crab', name: 'Vent Crab', realms: [35], tip: 'A tough blue-shelled crab that guards the geyser vents. It takes two stomps, or let a Thermal Jet knock it sideways.' },
+  { kind: 'anemone_jelly', name: 'Anemone Jelly', realms: [35], tip: 'A glowing coral jelly that drifts up and down in the caldera currents. Stomp its bell from above.' },
+  { kind: 'glass_moth', name: 'Glass Moth', realms: [36], tip: 'A stained-glass moth that flutters between the cathedral arches. Shoot a Prism Ray (Y) or stomp it in mid-air.' },
+  { kind: 'gargoyle_imp', name: 'Gargoyle Imp', realms: [36], tip: 'A mischievous stone imp that hops along the belfry ledges. One clean stomp cracks it.' },
+  { kind: 'bell_wisp', name: 'Bell Wisp', realms: [36], tip: 'A ringing spark of light that glides through the naves. Time your jump or zap it with a Prism Ray.' },
+  { kind: 'shard_knight', name: 'Shard Knight', realms: [36], tip: 'An armored crystal sentinel that marches with a prism shield. It takes two stomps or a sharp ray.' },
+  { kind: 'flask_slime', name: 'Flask Slime', realms: [37], tip: 'A bouncy green slime spilled from a cracked beaker. It hops toward you—stomp it or splash it with a Transmute Flask.' },
+  { kind: 'homunculus', name: 'Homunculus', realms: [37], tip: 'A tiny clay apprentice that scurries across the cellar stone and leaps at visitors.' },
+  { kind: 'fume_bat', name: 'Fume Bat', realms: [37], tip: 'A violet cellar bat trailing glowing vapor. Swoops down when you pass beneath its perch.' },
+  { kind: 'mortar_golem', name: 'Mortar Golem', realms: [37], tip: 'A sturdy stone pestle-and-mortar construct that stomps along the vaults. Takes two hits to crack.' },
 ];
 
 export const GUARDIANS: GuardianInfo[] = [
@@ -187,6 +203,10 @@ export const GUARDIANS: GuardianInfo[] = [
   { kind: 'brass_colossus', name: 'BRASS COLOSSUS', realm: 32, sprite: 'b_brass_colossus0', tip: 'A steam-driven giant that stomps back and forth across its forge and vents rivets from its chimney. Stomps only clang off its armour: wait until it walks right under the great gear arm and turn the gears so the arm swings down onto its head. Dazed, it can be stomped. In its fury it walks faster and vents more often.' },
   { kind: 'grand_marionette', name: 'GRAND MARIONETTE', realm: 31, sprite: 'b_grand_marionette0', tip: 'A huge harlequin puppet that dances over its stage on its strings and stamps sparks off the boards. Stomps bounce off it while it is lit: lure it under one of the two tall flats and light the lamp that throws their shadow over it. In the shadow its strings go slack and it slumps to the boards: stomp it before it is pulled back up! In its fury it shies away from the shadows.' },
   { kind: 'marble_bust', name: 'THE MARBLE BUST', realm: 27, sprite: 'b_marble_bust0', tip: 'A huge marble bust that rolls back and forth on the moving walkways of the Fountain Court. Stomping it does nothing: flip the walkways (X) at the right moment so they carry it over the edge into the fountain. Three splashes beat it, and it rolls faster after each one. In its fury it flips the escalators itself.' },
+  { kind: 'royal_hornet', name: 'ROYAL HORNET', realm: 34, sprite: 'b_royal_hornet0', tip: 'A crowned hornet that hovers over the Royal Comb and darts down to sting. Stomps bounce off while it flies: shoot honey (X) to gum its wings so it drops drowsy onto the floor, then stomp it before it shakes the honey loose!' },
+  { kind: 'steam_nautilus', name: 'STEAM NAUTILUS', realm: 35, sprite: 'b_steam_nautilus0', tip: 'A brass-shelled nautilus that glides over the caldera vents and spits steam. Its shell shrugs off stomps: turn the geysers ON (Y) when it passes over a vent to flip it upside down, then stomp its exposed belly!' },
+  { kind: 'prism_gargoyle', name: 'PRISM GARGOYLE', realm: 36, sprite: 'b_prism_gargoyle0', tip: 'A winged cathedral sentinel wrapped in a colored crystal shield. Shift your lens (X) to match the color of its aura and fire a Prism Ray (Y) to shatter the shield—then stomp it while it lies dazed!' },
+  { kind: 'grand_alembic', name: 'GRAND ALEMBIC', realm: 37, sprite: 'b_grand_alembic0', tip: 'A towering copper still that hops around the Transmutation Vault and splashes fumes. Stomps clang off its lid: toss a Transmute Flask (X) into its dome to make it foam over dizzy, then stomp it while it bubbles!' },
 ];
 
 const BY_KIND = new Map<string, BeastInfo>(BEASTS.map((b) => [b.kind, b]));

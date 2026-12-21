@@ -67,6 +67,10 @@ pub fn vein_fx(realm: RealmId) -> u8 {
         RealmId::Theater => fxc::PURPLE,
         RealmId::Foundry => fxc::ORANGE,
         RealmId::Savanna => fxc::YELLOW,
+        RealmId::Apiary => fxc::GOLD,
+        RealmId::Caldera => fxc::CYAN,
+        RealmId::Citadel => fxc::MAGENTA,
+        RealmId::Alchemy => fxc::MINT,
     }
 }
 

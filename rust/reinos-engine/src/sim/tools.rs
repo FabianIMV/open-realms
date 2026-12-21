@@ -314,6 +314,38 @@ impl RealmWorld {
                     self.boomerang_tool(events, true);
                 }
             }
+            RealmId::Apiary => {
+                // X: Honey Glob; Y: Smoker puff
+                if fire_pressed {
+                    self.honey_tool(events, input);
+                } else if spin_pressed {
+                    self.smoker_tool(events);
+                }
+            }
+            RealmId::Caldera => {
+                // X: Thermal Jet; Y: toggle Geyser pressure
+                if fire_pressed {
+                    self.jet_tool(events, input);
+                } else if spin_pressed {
+                    self.pressure_tool(events);
+                }
+            }
+            RealmId::Citadel => {
+                // X: shift Chromatic Lens; Y: fire Prism Ray
+                if fire_pressed {
+                    self.lens_tool(events);
+                } else if spin_pressed {
+                    self.prism_ray_tool(events, input);
+                }
+            }
+            RealmId::Alchemy => {
+                // X: toss Transmute Flask; Y: mid-air Fizz Boost
+                if fire_pressed {
+                    self.flask_tool(events);
+                } else if spin_pressed {
+                    self.fizz_tool(events);
+                }
+            }
             RealmId::Fair => {
                 // X: the pump; Y: the valve
                 if fire_pressed {
@@ -959,6 +991,22 @@ impl RealmWorld {
             RealmId::Savanna => {
                 self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
                 self.fx(fxk::DUST, cx, fy, fxc::ORANGE, 12);
+            }
+            RealmId::Apiary => {
+                self.fx(fxk::RING, cx, fy, fxc::GOLD, 18);
+                self.fx(fxk::SPLASH, cx, fy, fxc::YELLOW, 12);
+            }
+            RealmId::Caldera => {
+                self.fx(fxk::RING, cx, fy, fxc::CYAN, 18);
+                self.fx(fxk::SPLASH, cx, fy, fxc::PINK, 12);
+            }
+            RealmId::Citadel => {
+                self.fx(fxk::RING, cx, fy, fxc::MAGENTA, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::CYAN, 12);
+            }
+            RealmId::Alchemy => {
+                self.fx(fxk::RING, cx, fy, fxc::MINT, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::PURPLE, 12);
             }
         }
 

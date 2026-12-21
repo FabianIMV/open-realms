@@ -219,6 +219,27 @@ impl RealmWorld {
                 }
             }
         }
+        // R-35..R-37: calmed swarms, active geyser plumes and stained glass
+        // polarity are transient (restored cleanly from realm state on load)
+        for (i, t) in tiles.iter_mut().enumerate() {
+            if let Some(&p) = self.pristine_tiles.get(i) {
+                if *t == tile::SWARM_CALM {
+                    *t = tile::SWARM;
+                } else if *t == tile::GEYSER_PLUME {
+                    *t = tile::AIR;
+                } else if matches!(
+                    p,
+                    tile::RUBY_ON
+                        | tile::RUBY_OFF
+                        | tile::EMERALD_ON
+                        | tile::EMERALD_OFF
+                        | tile::SAPPHIRE_ON
+                        | tile::SAPPHIRE_OFF
+                ) {
+                    *t = p;
+                }
+            }
+        }
         // R-29: the air in the inflatables isn't saved
         for (i, t) in tiles.iter_mut().enumerate() {
             if let Some(&p) = self.pristine_tiles.get(i) {
@@ -560,6 +581,50 @@ impl RealmWorld {
                 format!(
                     "{},{},{},{},{}",
                     self.boomerang_throws, self.totems_lit, self.ropes_cut, self.rhino_drops, self.boomerang_orbs
+                ),
+            );
+        }
+        // R-35 Honeycomb Apiary (3.45)
+        if self.realm == RealmId::Apiary {
+            kv(
+                "colmena",
+                format!(
+                    "{},{},{},{}",
+                    self.apiary_shots, self.apiary_puffs, self.apiary_valves, self.hornet_drops
+                ),
+            );
+        }
+        // R-36 Coral Caldera (3.46)
+        if self.realm == RealmId::Caldera {
+            kv(
+                "caldera",
+                format!(
+                    "{},{},{},{},{}",
+                    self.pressure as i32,
+                    self.caldera_jets,
+                    self.caldera_valves,
+                    self.corals_broken,
+                    self.nautilus_flips
+                ),
+            );
+        }
+        // R-37 Prism Citadel (3.47)
+        if self.realm == RealmId::Citadel {
+            kv(
+                "ciudadela",
+                format!(
+                    "{},{},{},{},{}",
+                    self.lens, self.lens_shifts, self.prism_shots, self.prisms_lit, self.gargoyle_drops
+                ),
+            );
+        }
+        // R-38 Alchemist's Cellar (3.48)
+        if self.realm == RealmId::Alchemy {
+            kv(
+                "alquimia",
+                format!(
+                    "{},{},{},{},{}",
+                    self.flasks_thrown, self.acid_cured, self.cauldrons_lit, self.fizz_boosts, self.alembic_drops
                 ),
             );
         }
@@ -1086,6 +1151,55 @@ impl RealmWorld {
                 self.ropes_cut = f[2].max(0);
                 self.rhino_drops = f[3].max(0);
                 self.boomerang_orbs = f[4].max(0);
+            }
+        }
+        // R-35 Honeycomb Apiary (3.45): optional, older saves don't have it
+        if let Some(v) = map.get("colmena") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 4 {
+                self.apiary_shots = f[0].max(0);
+                self.apiary_puffs = f[1].max(0);
+                self.apiary_valves = f[2].max(0);
+                self.hornet_drops = f[3].max(0);
+            }
+        }
+        // R-36 Coral Caldera (3.46): optional, older saves don't have it
+        if let Some(v) = map.get("caldera") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 5 {
+                self.pressure = f[0] != 0;
+                self.caldera_jets = f[1].max(0);
+                self.caldera_valves = f[2].max(0);
+                self.corals_broken = f[3].max(0);
+                self.nautilus_flips = f[4].max(0);
+            }
+        }
+        if self.realm == RealmId::Caldera {
+            self.set_geysers_now();
+        }
+        // R-37 Prism Citadel (3.47): optional, older saves don't have it
+        if let Some(v) = map.get("ciudadela") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 5 {
+                self.lens = f[0].clamp(1, 3) as u8;
+                self.lens_shifts = f[1].max(0);
+                self.prism_shots = f[2].max(0);
+                self.prisms_lit = f[3].max(0);
+                self.gargoyle_drops = f[4].max(0);
+            }
+        }
+        if self.realm == RealmId::Citadel {
+            self.apply_lens(false);
+        }
+        // R-38 Alchemist's Cellar (3.48): optional, older saves don't have it
+        if let Some(v) = map.get("alquimia") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 5 {
+                self.flasks_thrown = f[0].max(0);
+                self.acid_cured = f[1].max(0);
+                self.cauldrons_lit = f[2].max(0);
+                self.fizz_boosts = f[3].max(0);
+                self.alembic_drops = f[4].max(0);
             }
         }
         // Wonders (3.41): optional, older saves don't have it

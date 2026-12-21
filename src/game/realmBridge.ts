@@ -387,6 +387,45 @@ interface StepDelta {
   ropesCut?: number;
   rhinoDrops?: number;
   boomerangOrbs?: number;
+  honeyCool?: number;
+  smokeCool?: number;
+  smokeTimer?: number;
+  honeyCling?: boolean;
+  hornetDir?: number;
+  honeyShots?: number[];
+  apiaryShots?: number;
+  apiaryPuffs?: number;
+  apiaryValves?: number;
+  hornetDrops?: number;
+  pressure?: boolean;
+  pressureCool?: number;
+  jetCool?: number;
+  jetTimer?: number;
+  nautilusDir?: number;
+  calderaJets?: number;
+  calderaValves?: number;
+  coralsBroken?: number;
+  nautilusFlips?: number;
+  lens?: number;
+  lensCool?: number;
+  prismCool?: number;
+  gargoyleDir?: number;
+  gargoyleColor?: number;
+  prismRays?: number[];
+  lensShifts?: number;
+  prismShots?: number;
+  prismsLit?: number;
+  gargoyleDrops?: number;
+  flaskCool?: number;
+  fizzUsed?: boolean;
+  fizzTimer?: number;
+  alembicDir?: number;
+  flasks?: number[];
+  flasksThrown?: number;
+  acidCured?: number;
+  cauldronsLit?: number;
+  fizzBoosts?: number;
+  alembicDrops?: number;
   wonder?: number[];
   wonderOrbs?: number[];
   wisp?: number[];
@@ -840,6 +879,45 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     ropesCut: 0,
     rhinoDrops: 0,
     boomerangOrbs: 0,
+    honeyCool: 0,
+    smokeCool: 0,
+    smokeTimer: 0,
+    honeyCling: false,
+    hornetDir: -1,
+    honeyShots: [],
+    apiaryShots: 0,
+    apiaryPuffs: 0,
+    apiaryValves: 0,
+    hornetDrops: 0,
+    pressure: false,
+    pressureCool: 0,
+    jetCool: 0,
+    jetTimer: 0,
+    nautilusDir: -1,
+    calderaJets: 0,
+    calderaValves: 0,
+    coralsBroken: 0,
+    nautilusFlips: 0,
+    lens: 1,
+    lensCool: 0,
+    prismCool: 0,
+    gargoyleDir: -1,
+    gargoyleColor: 1,
+    prismRays: [],
+    lensShifts: 0,
+    prismShots: 0,
+    prismsLit: 0,
+    gargoyleDrops: 0,
+    flaskCool: 0,
+    fizzUsed: false,
+    fizzTimer: 0,
+    alembicDir: -1,
+    flasks: [],
+    flasksThrown: 0,
+    acidCured: 0,
+    cauldronsLit: 0,
+    fizzBoosts: 0,
+    alembicDrops: 0,
     wonder: { kind: 0, timer: 0, total: 0 },
     wonderOrbs: [],
     wisp: null,
@@ -1260,6 +1338,45 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.ropesCut = d.ropesCut ?? 0;
   w.rhinoDrops = d.rhinoDrops ?? 0;
   w.boomerangOrbs = d.boomerangOrbs ?? 0;
+  w.honeyCool = d.honeyCool ?? 0;
+  w.smokeCool = d.smokeCool ?? 0;
+  w.smokeTimer = d.smokeTimer ?? 0;
+  w.honeyCling = d.honeyCling ?? false;
+  w.hornetDir = d.hornetDir ?? -1;
+  w.honeyShots = d.honeyShots ?? [];
+  w.apiaryShots = d.apiaryShots ?? 0;
+  w.apiaryPuffs = d.apiaryPuffs ?? 0;
+  w.apiaryValves = d.apiaryValves ?? 0;
+  w.hornetDrops = d.hornetDrops ?? 0;
+  w.pressure = d.pressure ?? false;
+  w.pressureCool = d.pressureCool ?? 0;
+  w.jetCool = d.jetCool ?? 0;
+  w.jetTimer = d.jetTimer ?? 0;
+  w.nautilusDir = d.nautilusDir ?? -1;
+  w.calderaJets = d.calderaJets ?? 0;
+  w.calderaValves = d.calderaValves ?? 0;
+  w.coralsBroken = d.coralsBroken ?? 0;
+  w.nautilusFlips = d.nautilusFlips ?? 0;
+  w.lens = d.lens ?? 1;
+  w.lensCool = d.lensCool ?? 0;
+  w.prismCool = d.prismCool ?? 0;
+  w.gargoyleDir = d.gargoyleDir ?? -1;
+  w.gargoyleColor = d.gargoyleColor ?? 1;
+  w.prismRays = d.prismRays ?? [];
+  w.lensShifts = d.lensShifts ?? 0;
+  w.prismShots = d.prismShots ?? 0;
+  w.prismsLit = d.prismsLit ?? 0;
+  w.gargoyleDrops = d.gargoyleDrops ?? 0;
+  w.flaskCool = d.flaskCool ?? 0;
+  w.fizzUsed = d.fizzUsed ?? false;
+  w.fizzTimer = d.fizzTimer ?? 0;
+  w.alembicDir = d.alembicDir ?? -1;
+  w.flasks = d.flasks ?? [];
+  w.flasksThrown = d.flasksThrown ?? 0;
+  w.acidCured = d.acidCured ?? 0;
+  w.cauldronsLit = d.cauldronsLit ?? 0;
+  w.fizzBoosts = d.fizzBoosts ?? 0;
+  w.alembicDrops = d.alembicDrops ?? 0;
   {
     // 3.41 Wonders
     const wd = d.wonder ?? [];

@@ -155,6 +155,18 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'vuelve', title: 'It Always Comes Back', desc: 'Throw the boomerang 80 times' },
   { id: 'recogedor', title: 'Fetch!', desc: 'Let the boomerang fetch 50 orbs' },
   { id: 'estampida', title: 'Stampede Stopper', desc: 'Defeat the Thunder Rhino' },
+  { id: 'mielero', title: 'Sweet Shot', desc: 'Shoot 40 honey globs in the Honeycomb Apiary' },
+  { id: 'ahumador', title: 'Calm the Swarm', desc: 'Puff the beeswax smoker 20 times' },
+  { id: 'avispon', title: 'Royal Sting', desc: 'Defeat the Royal Hornet' },
+  { id: 'chorro_termal', title: 'Jet Stream', desc: 'Dash 40 times with the Thermal Jet' },
+  { id: 'rompecoral', title: 'Reef Breaker', desc: 'Shatter 15 brittle coral walls' },
+  { id: 'nautilo', title: 'Under Pressure', desc: 'Defeat the Steam Nautilus' },
+  { id: 'cambia_lente', title: 'Spectrum Shifter', desc: 'Cycle the stained-glass lens 40 times' },
+  { id: 'farero_prisma', title: 'Light Keeper', desc: 'Light 4 prism locks in the Prism Citadel' },
+  { id: 'gargola', title: 'Shattered Spire', desc: 'Defeat the Prism Gargoyle' },
+  { id: 'salinero', title: 'Salt Maker', desc: 'Crystallize 20 acid pools with Transmute Flasks' },
+  { id: 'burbuja_alquimica', title: 'Effervescent', desc: 'Leap 30 times with the Fizz Boost' },
+  { id: 'alambique', title: 'Master Alchemist', desc: 'Defeat the Grand Alembic' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -260,6 +272,14 @@ interface Snapshot {
   gearJams: number;
   throws: number;
   fetched: number;
+  honeyShots: number;
+  smokePuffs: number;
+  thermalJets: number;
+  coralsBroken: number;
+  lensShifts: number;
+  prismsLit: number;
+  acidCured: number;
+  fizzBoosts: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -368,6 +388,14 @@ function snap(w: RealmView): Snapshot {
     gearJams: w.rotorJams ?? 0,
     throws: w.boomerangThrows ?? 0,
     fetched: w.boomerangOrbs ?? 0,
+    honeyShots: w.apiaryShots ?? 0,
+    smokePuffs: w.apiaryPuffs ?? 0,
+    thermalJets: w.calderaJets ?? 0,
+    coralsBroken: w.coralsBroken ?? 0,
+    lensShifts: w.lensShifts ?? 0,
+    prismsLit: w.prismsLit ?? 0,
+    acidCured: w.acidCured ?? 0,
+    fizzBoosts: w.fizzBoosts ?? 0,
   };
 }
 
@@ -487,6 +515,14 @@ export class AchievementTracker {
     add('gearJams', now.gearJams - b.gearJams);
     add('throws', now.throws - b.throws);
     add('fetched', now.fetched - b.fetched);
+    add('honeyShots', now.honeyShots - b.honeyShots);
+    add('smokePuffs', now.smokePuffs - b.smokePuffs);
+    add('thermalJets', now.thermalJets - b.thermalJets);
+    add('coralsBroken', now.coralsBroken - b.coralsBroken);
+    add('lensShifts', now.lensShifts - b.lensShifts);
+    add('prismsLit', now.prismsLit - b.prismsLit);
+    add('acidCured', now.acidCured - b.acidCured);
+    add('fizzBoosts', now.fizzBoosts - b.fizzBoosts);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -659,6 +695,18 @@ export class AchievementTracker {
       vuelve: stats.throws >= 80,
       recogedor: stats.fetched >= 50,
       estampida: w.realm === 'savanna' && w.guardian?.defeated === true,
+      mielero: stats.honeyShots >= 40,
+      ahumador: stats.smokePuffs >= 20,
+      avispon: w.realm === 'apiary' && w.guardian?.defeated === true,
+      chorro_termal: stats.thermalJets >= 40,
+      rompecoral: stats.coralsBroken >= 15,
+      nautilo: w.realm === 'caldera' && w.guardian?.defeated === true,
+      cambia_lente: stats.lensShifts >= 40,
+      farero_prisma: stats.prismsLit >= 4,
+      gargola: w.realm === 'citadel' && w.guardian?.defeated === true,
+      salinero: stats.acidCured >= 20,
+      burbuja_alquimica: stats.fizzBoosts >= 30,
+      alambique: w.realm === 'alchemy' && w.guardian?.defeated === true,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

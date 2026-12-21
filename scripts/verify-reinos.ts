@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.44 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.48 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 34, '34 reinos');
+check(REALM_COUNT === 38, '38 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -3387,6 +3387,190 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-35 Honeycomb Apiary (3.45): X shoots Honey Glob (coats WAX_WALL -> HONEY_WALL,
+// fills HIVE_VALVE -> HIVE_FULL opening WAX_GATE, gums Royal Hornet), Y puffs Smoker
+// calming nearby SWARM curtains
+{
+  const APIARY = 34;
+  const s = createRealmSession(APIARY, jsEngine);
+  const w = s.world;
+  check(w.realm === 'apiary' && w.name === 'HONEYCOMB APIARY' && w.code === 'R-35', 'R-35: Honeycomb Apiary');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.WAX_WALL) >= 40 && count(T.SWARM) >= 12 && count(T.HIVE_VALVE) >= 2 && count(T.WAX_GATE) >= 12, `R-35: wax, swarms, valves and gates`);
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'royal_hornet' && w.guardian.name === 'ROYAL HORNET', 'R-35: guardian Royal Hornet');
+  for (const k of ['drone_bee', 'wax_grub', 'pollen_mite', 'wasp_guard'] as const) check(w.enemies.some((e) => e.kind === k), `R-35: ${k}`);
+  check(w.music === 'apiary' && BGM.has('apiary'), `R-35: Golden Comb Rag plays (${w.music})`);
+  for (const id of ['honey_splat', 'honey_coat', 'honey_climb', 'smoke_puff', 'valve_fill', 'hornet_drop', 'hornet_sting']) check(SFX.has(id), `R-35: sound ${id}`);
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // X shoots Honey Glob onto WAX_WALL at col 64
+  put(61, 74);
+  idle(10);
+  stepRealmSession(s, input({ right: true }), 700, 360);
+  let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
+  evs.push(...idle(30));
+  check(sfx(evs, 'honey_coat') && count(T.HONEY_WALL) >= 1, 'R-35: X honey glob coats wax wall sticky');
+  // Y puffs Smoker next to SWARM at col 110
+  put(108, 74);
+  idle(10);
+  evs = stepRealmSession(s, input({ spin: true }), 700, 360);
+  evs.push(...idle(10));
+  check(sfx(evs, 'smoke_puff') && count(T.SWARM_CALM) >= 4, 'R-35: Y smoker calms swarm curtain');
+  // Debug 31 dazes the Royal Hornet, then stomp hurts it
+  Engine.pe_debug(s.handle, 3, 0);
+  put(262, 74);
+  idle(10);
+  check(Engine.pe_debug(s.handle, 31, 2) === 1, 'R-35: debug 31 dazes Royal Hornet');
+  idle(15);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-35: you stomp the drowsy Royal Hornet (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
+// R-36 Coral Caldera (3.46): X fires Thermal Jet (shatters BRITTLE_CORAL, spins TURBINE),
+// Y toggles Caldera Pressure ON/OFF erupting GEYSER_PLUME and flipping Steam Nautilus
+{
+  const CALDERA = 35;
+  const s = createRealmSession(CALDERA, jsEngine);
+  const w = s.world;
+  check(w.realm === 'caldera' && w.name === 'CORAL CALDERA' && w.code === 'R-36', 'R-36: Coral Caldera');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.BRITTLE_CORAL) >= 12 && count(T.GEYSER_VENT) >= 6 && count(T.TURBINE) >= 2 && count(T.REEF_GATE) >= 12, `R-36: coral, geysers, turbines and gates`);
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'steam_nautilus' && w.guardian.name === 'STEAM NAUTILUS', 'R-36: guardian Steam Nautilus');
+  for (const k of ['puffer_orb', 'reef_shrimp', 'vent_crab', 'anemone_jelly'] as const) check(w.enemies.some((e) => e.kind === k), `R-36: ${k}`);
+  check(w.music === 'caldera' && BGM.has('caldera'), `R-36: Thermal Current plays (${w.music})`);
+  for (const id of ['thermal_jet', 'geyser_on', 'geyser_off', 'coral_break', 'turbine_spin', 'nautilus_flip', 'nautilus_steam']) check(SFX.has(id), `R-36: sound ${id}`);
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // Y turns geyser pressure ON
+  let evs = stepRealmSession(s, input({ spin: true }), 700, 360);
+  evs.push(...idle(10));
+  check(sfx(evs, 'geyser_on') && w.pressure && count(T.GEYSER_PLUME) >= 12, 'R-36: Y toggles geysers ON');
+  // X thermal jet smashes brittle coral at col 68
+  put(65, 74);
+  idle(10);
+  stepRealmSession(s, input({ right: true }), 700, 360);
+  const c0 = count(T.BRITTLE_CORAL);
+  evs = stepRealmSession(s, input({ fire: true, right: true }), 700, 360);
+  evs.push(...idle(20));
+  check(sfx(evs, 'thermal_jet') && count(T.BRITTLE_CORAL) < c0, 'R-36: X thermal jet shatters brittle coral');
+  // Debug 32 flips Steam Nautilus, then stomp hurts it
+  Engine.pe_debug(s.handle, 3, 0);
+  put(262, 74);
+  idle(10);
+  check(Engine.pe_debug(s.handle, 32, 3) === 1, 'R-36: debug 32 flips Steam Nautilus');
+  idle(15);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-36: you stomp the flipped Steam Nautilus (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
+// R-37 Prism Citadel (3.47): X cycles Ruby/Emerald/Sapphire lens,
+// Y fires matching Prism Ray lighting PRISM_LOCK and shattering Prism Gargoyle's shield
+{
+  const CITADEL = 36;
+  const s = createRealmSession(CITADEL, jsEngine);
+  const w = s.world;
+  check(w.realm === 'citadel' && w.name === 'PRISM CITADEL' && w.code === 'R-37', 'R-37: Prism Citadel');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.RUBY_ON) >= 10 && count(T.EMERALD_OFF) >= 10 && count(T.PRISM_LOCK) >= 2 && count(T.CRYSTAL_GATE) >= 12, `R-37: stained glass, locks and gates`);
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'prism_gargoyle' && w.guardian.name === 'PRISM GARGOYLE', 'R-37: guardian Prism Gargoyle');
+  for (const k of ['glass_moth', 'gargoyle_imp', 'bell_wisp', 'shard_knight'] as const) check(w.enemies.some((e) => e.kind === k), `R-37: ${k}`);
+  check(w.music === 'citadel' && BGM.has('citadel'), `R-37: Cathedral of Light plays (${w.music})`);
+  for (const id of ['lens_shift', 'prism_ray', 'prism_chime', 'gargoyle_shatter']) check(SFX.has(id), `R-37: sound ${id}`);
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // X shifts lens Ruby -> Emerald
+  let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
+  evs.push(...idle(6));
+  check(sfx(evs, 'lens_shift') && w.lens === 2 && count(T.EMERALD_ON) >= 10 && count(T.RUBY_OFF) >= 10, 'R-37: X shifts lens to Emerald');
+  // Y fires Prism Ray
+  evs = stepRealmSession(s, input({ spin: true }), 700, 360);
+  check(sfx(evs, 'prism_ray') && w.prismRays.length >= 3, 'R-37: Y fires Prism Ray');
+  // Debug 33 shatters Prism Gargoyle shield, then stomp hurts it
+  Engine.pe_debug(s.handle, 3, 0);
+  put(262, 74);
+  idle(10);
+  check(Engine.pe_debug(s.handle, 33, 5) === 1, 'R-37: debug 33 shatters Prism Gargoyle shield');
+  idle(15);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-37: you stomp the dazed Prism Gargoyle (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
+// R-38 Alchemist's Cellar (3.48): X tosses arcing Transmute Flask (crystallizes
+// ACID_POOL -> SALT_CRUST, lights CAULDRON, foams Grand Alembic), Y triggers mid-air Fizz Boost
+{
+  const ALCHEMY = 37;
+  const s = createRealmSession(ALCHEMY, jsEngine);
+  const w = s.world;
+  check(w.realm === 'alchemy' && w.name === "ALCHEMIST'S CELLAR" && w.code === 'R-38', "R-38: Alchemist's Cellar");
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.ACID_POOL) >= 30 && count(T.CAULDRON) >= 2 && count(T.RUNE_GATE) >= 12, `R-38: acid pools, cauldrons and rune gates`);
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'grand_alembic' && w.guardian.name === 'GRAND ALEMBIC', 'R-38: guardian Grand Alembic');
+  for (const k of ['flask_slime', 'homunculus', 'fume_bat', 'mortar_golem'] as const) check(w.enemies.some((e) => e.kind === k), `R-38: ${k}`);
+  check(w.music === 'alchemy' && BGM.has('alchemy'), `R-38: Bubbling Flasks plays (${w.music})`);
+  for (const id of ['flask_toss', 'flask_splash', 'acid_cure', 'cauldron_lit', 'fizz_boost', 'alembic_foam']) check(SFX.has(id), `R-38: sound ${id}`);
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // X tosses flask into acid vat at cols 66..79
+  put(63, 74);
+  idle(10);
+  stepRealmSession(s, input({ right: true }), 700, 360);
+  let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
+  evs.push(...idle(55));
+  check(sfx(evs, 'flask_toss') && sfx(evs, 'acid_cure') && count(T.SALT_CRUST) >= 4, 'R-38: X transmute flask crystallizes acid into salt crust');
+  // Y triggers mid-air Fizz Boost
+  for (let f = 0; f < 8; f++) stepRealmSession(s, input({ jump: true }), 700, 360);
+  evs = stepRealmSession(s, input({ jump: true, spin: true }), 700, 360);
+  check(sfx(evs, 'fizz_boost') && w.fizzUsed && w.player.vy < -5, 'R-38: Y mid-air Fizz Boost launches upward');
+  // Debug 34 foams Grand Alembic, then stomp hurts it
+  Engine.pe_debug(s.handle, 3, 0);
+  put(262, 74);
+  idle(10);
+  check(Engine.pe_debug(s.handle, 34, 2) === 1, 'R-38: debug 34 foams Grand Alembic');
+  idle(15);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-38: you stomp the foaming Grand Alembic (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
 // Wonders (3.41): every now and then something wonderful happens in any
 // realm (pe_debug 27 starts one at once): an Orb Shower, Moon Hop, a
 // Guiding Wisp, Lucky Hour or a Wishing Star. None of it is saved
@@ -4452,4 +4636,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.44: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.48: TODAS LAS PRUEBAS PASARON 🦀🌍');

@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair' | 'flipper' | 'highlands' | 'theater' | 'foundry' | 'savanna';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair' | 'flipper' | 'highlands' | 'theater' | 'foundry' | 'savanna' | 'apiary' | 'caldera' | 'citadel' | 'alchemy';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -60,6 +60,10 @@ export type BgmTrackId =
   | 'theater'
   | 'foundry'
   | 'savanna'
+  | 'apiary'
+  | 'caldera'
+  | 'citadel'
+  | 'alchemy'
   | 'power'
   | 'boss';
 
@@ -103,6 +107,10 @@ export const ALL_BGM: BgmTrackId[] = [
   'theater',
   'foundry',
   'savanna',
+  'apiary',
+  'caldera',
+  'citadel',
+  'alchemy',
   'power',
   'boss',
 ];
@@ -398,6 +406,30 @@ export const ALL_SFX = [
   'rhino_crash',
   'rhino_dazed',
   'rhino_shake',
+  'honey_splat',
+  'honey_coat',
+  'honey_climb',
+  'smoke_puff',
+  'valve_fill',
+  'hornet_drop',
+  'hornet_sting',
+  'thermal_jet',
+  'geyser_on',
+  'geyser_off',
+  'coral_break',
+  'turbine_spin',
+  'nautilus_flip',
+  'nautilus_steam',
+  'lens_shift',
+  'prism_ray',
+  'prism_chime',
+  'gargoyle_shatter',
+  'flask_toss',
+  'flask_splash',
+  'acid_cure',
+  'cauldron_lit',
+  'fizz_boost',
+  'alembic_foam',
   'grow',
   'gargoyle',
   'gate_close',
@@ -830,8 +862,45 @@ export const T = {
   ROPE: 198,
   /** Drawbridge deck (R-34): one-way */
   DECK: 199,
+  /** R-35 Honeycomb Apiary */
+  COMB_FLOOR: 200,
+  WAX_WALL: 201,
+  HONEY_WALL: 202,
+  SWARM: 203,
+  SWARM_CALM: 204,
+  HIVE_VALVE: 205,
+  HIVE_FULL: 206,
+  WAX_GATE: 207,
+  /** R-36 Coral Caldera */
+  CORAL_ROCK: 208,
+  REEF_SAND: 209,
+  GEYSER_VENT: 210,
+  GEYSER_PLUME: 211,
+  BRITTLE_CORAL: 212,
+  TURBINE: 213,
+  TURBINE_ON: 214,
+  REEF_GATE: 215,
+  /** R-37 Prism Citadel */
+  CITADEL_STONE: 216,
+  RUBY_ON: 217,
+  RUBY_OFF: 218,
+  EMERALD_ON: 219,
+  EMERALD_OFF: 220,
+  SAPPHIRE_ON: 221,
+  SAPPHIRE_OFF: 222,
+  PRISM_LOCK: 223,
+  PRISM_LIT: 224,
+  CRYSTAL_GATE: 225,
+  /** R-38 Alchemist's Cellar */
+  CELLAR_STONE: 226,
+  CELLAR_FLOOR: 227,
+  ACID_POOL: 228,
+  SALT_CRUST: 229,
+  CAULDRON: 230,
+  CAULDRON_LIT: 231,
+  RUNE_GATE: 232,
 } as const;
-export const TILE_COUNT = 200;
+export const TILE_COUNT = 233;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -902,7 +971,14 @@ export function isSolidTile(t: number): boolean {
     t === T.SHADOW_FILL ||
     t === T.SCREEN_DARK ||
     t === T.ROPE ||
-    t === T.DECK
+    t === T.DECK ||
+    t === T.SWARM ||
+    t === T.SWARM_CALM ||
+    t === T.GEYSER_PLUME ||
+    t === T.RUBY_OFF ||
+    t === T.EMERALD_OFF ||
+    t === T.SAPPHIRE_OFF ||
+    t === T.ACID_POOL
   );
 }
 
@@ -1046,9 +1122,25 @@ export type EnemyKind =
   | 'hornbill'
   | 'warthog'
   | 'termite_soldier'
+  | 'drone_bee'
+  | 'wax_grub'
+  | 'pollen_mite'
+  | 'wasp_guard'
+  | 'puffer_orb'
+  | 'reef_shrimp'
+  | 'vent_crab'
+  | 'anemone_jelly'
+  | 'glass_moth'
+  | 'gargoyle_imp'
+  | 'bell_wisp'
+  | 'shard_knight'
+  | 'flask_slime'
+  | 'homunculus'
+  | 'fume_bat'
+  | 'mortar_golem'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff' | 'jackpot_warden' | 'tempest_kite' | 'grand_marionette' | 'brass_colossus' | 'thunder_rhino';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff' | 'jackpot_warden' | 'tempest_kite' | 'grand_marionette' | 'brass_colossus' | 'thunder_rhino' | 'royal_hornet' | 'steam_nautilus' | 'prism_gargoyle' | 'grand_alembic';
 
 export type PickupKind =
   | 'orb'
@@ -1176,7 +1268,19 @@ export type DecorKind =
   | 'steam_pipe'
   | 'acacia'
   | 'termite_mound'
-  | 'talking_drum';
+  | 'talking_drum'
+  | 'giant_hive'
+  | 'clover_patch'
+  | 'honey_pot'
+  | 'sea_fan'
+  | 'anchor_post'
+  | 'coral_arch'
+  | 'rose_window'
+  | 'stone_pillar'
+  | 'brazier_stand'
+  | 'alchemy_shelf'
+  | 'copper_still'
+  | 'book_stack';
 
 export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel' | 'confetti' | 'tilt_spark';
 
@@ -1970,6 +2074,49 @@ export interface RealmView {
   ropesCut: number;
   rhinoDrops: number;
   boomerangOrbs: number;
+  /** R-35 Honeycomb Apiary */
+  honeyCool: number;
+  smokeCool: number;
+  smokeTimer: number;
+  honeyCling: boolean;
+  hornetDir: number;
+  honeyShots: number[];
+  apiaryShots: number;
+  apiaryPuffs: number;
+  apiaryValves: number;
+  hornetDrops: number;
+  /** R-36 Coral Caldera */
+  pressure: boolean;
+  pressureCool: number;
+  jetCool: number;
+  jetTimer: number;
+  nautilusDir: number;
+  calderaJets: number;
+  calderaValves: number;
+  coralsBroken: number;
+  nautilusFlips: number;
+  /** R-37 Prism Citadel */
+  lens: number;
+  lensCool: number;
+  prismCool: number;
+  gargoyleDir: number;
+  gargoyleColor: number;
+  prismRays: number[];
+  lensShifts: number;
+  prismShots: number;
+  prismsLit: number;
+  gargoyleDrops: number;
+  /** R-38 Alchemist's Cellar */
+  flaskCool: number;
+  fizzUsed: boolean;
+  fizzTimer: number;
+  alembicDir: number;
+  flasks: number[];
+  flasksThrown: number;
+  acidCured: number;
+  cauldronsLit: number;
+  fizzBoosts: number;
+  alembicDrops: number;
   /** 3.41 Wonders (any realm): the wonder going on (kind 0 none, 1 Orb
    * Shower, 2 Moon Hop, 3 Guiding Wisp, 4 Lucky Hour, 5 Wishing Star), its
    * frames left and how long it lasts; the shower orbs, the wisp (with what
@@ -2356,6 +2503,46 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'THROW UP',
     accent: '#f59e0b',
   },
+  {
+    id: 'apiary',
+    code: 'R-35',
+    name: 'HONEYCOMB APIARY',
+    tagline: 'Coat smooth beeswax walls with honey to climb, fill hive dishes to unseal wax gates, and puff warm smoke to calm buzzing bee curtains',
+    guardianName: 'ROYAL HORNET',
+    toolX: 'HONEY',
+    toolY: 'SMOKER',
+    accent: '#f59e0b',
+  },
+  {
+    id: 'caldera',
+    code: 'R-36',
+    name: 'CORAL CALDERA',
+    tagline: 'Blast forward or up with a Thermal Jet to shatter brittle coral and spin shell turbines, and toggle geothermal pressure to ride rising geysers',
+    guardianName: 'STEAM NAUTILUS',
+    toolX: 'JET',
+    toolY: 'GEYSERS',
+    accent: '#06b6d4',
+  },
+  {
+    id: 'citadel',
+    code: 'R-37',
+    name: 'PRISM CITADEL',
+    tagline: 'Shift your Chromatic Lens between Ruby, Emerald and Sapphire stained glass and fire matching Prism Rays to unlock crystal gates',
+    guardianName: 'PRISM GARGOYLE',
+    toolX: 'LENS',
+    toolY: 'PRISM RAY',
+    accent: '#e11d48',
+  },
+  {
+    id: 'alchemy',
+    code: 'R-38',
+    name: "ALCHEMIST'S CELLAR",
+    tagline: 'Toss arcing Transmute Flasks to crystallize acid pools into solid salt and light bronze cauldrons, and sip a Fizz Boost to soar in mid-air',
+    guardianName: 'GRAND ALEMBIC',
+    toolX: 'FLASK',
+    toolY: 'FIZZ',
+    accent: '#10b981',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -2477,6 +2664,18 @@ export interface PlayerStats {
   /** 3.44: boomerang throws and orbs it fetched in R-34 */
   throws: number;
   fetched: number;
+  /** 3.45: honey globs shot and smoker puffs in R-35 */
+  honeyShots: number;
+  smokePuffs: number;
+  /** 3.46: thermal jets and brittle coral shattered in R-36 */
+  thermalJets: number;
+  coralsBroken: number;
+  /** 3.47: lens shifts and prisms lit in R-37 */
+  lensShifts: number;
+  prismsLit: number;
+  /** 3.48: acid pools crystallized and fizz boosts in R-38 */
+  acidCured: number;
+  fizzBoosts: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

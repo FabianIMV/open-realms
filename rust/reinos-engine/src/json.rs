@@ -199,11 +199,13 @@ impl RealmWorld {
             self.guardian.as_ref().map(|g| g.name).unwrap_or(""),
         );
 
-        // Tiles y pintura como texto compacto: chr(48 + valor)
+        // Tiles y pintura como texto compacto: chr(48 + valor). Using u32 so
+        // tile IDs >= 208 (R-36+) encode as valid Unicode codepoints U+0100+
+        // instead of overflowing u8; JS charCodeAt(i) - 48 decodes them unchanged.
         j.key("tiles");
         j.ch('"');
         for &t in &self.tiles {
-            j.s.push((48 + t) as char);
+            j.s.push(char::from_u32(48 + t as u32).unwrap_or('0'));
         }
         j.raw("\",");
         j.key("paint");
@@ -1064,6 +1066,68 @@ impl RealmWorld {
             }
             j.raw("],");
         }
+        if self.realm == RealmId::Apiary {
+            j.kint("honeyCool", self.honey_cool as i64);
+            j.kint("smokeCool", self.smoke_cool as i64);
+            j.kint("smokeTimer", self.smoke_timer as i64);
+            j.kb("honeyCling", self.honey_cling);
+            j.kint("hornetDir", if self.hornet_dir < 0.0 { -1 } else { 1 });
+            j.key("honeyShots");
+            j.ch('[');
+            for (k, s) in self.honey_shots.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(s.x);
+                j.ch(',');
+                j.f1(s.y);
+            }
+            j.raw("],");
+        }
+        if self.realm == RealmId::Caldera {
+            j.kb("pressure", self.pressure);
+            j.kint("pressureCool", self.pressure_cool as i64);
+            j.kint("jetCool", self.jet_cool as i64);
+            j.kint("jetTimer", self.jet_timer as i64);
+            j.kint("nautilusDir", if self.nautilus_dir < 0.0 { -1 } else { 1 });
+        }
+        if self.realm == RealmId::Citadel {
+            j.kint("lens", self.lens as i64);
+            j.kint("lensCool", self.lens_cool as i64);
+            j.kint("prismCool", self.prism_cool as i64);
+            j.kint("gargoyleDir", if self.gargoyle_dir < 0.0 { -1 } else { 1 });
+            j.kint("gargoyleColor", self.gargoyle_color as i64);
+            j.key("prismRays");
+            j.ch('[');
+            for (k, r) in self.prism_rays.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(r.x);
+                j.ch(',');
+                j.f1(r.y);
+                j.ch(',');
+                j.int(r.color as i64);
+            }
+            j.raw("],");
+        }
+        if self.realm == RealmId::Alchemy {
+            j.kint("flaskCool", self.flask_cool as i64);
+            j.kb("fizzUsed", self.fizz_used);
+            j.kint("fizzTimer", self.fizz_timer as i64);
+            j.kint("alembicDir", if self.alembic_dir < 0.0 { -1 } else { 1 });
+            j.key("flasks");
+            j.ch('[');
+            for (k, f) in self.flasks.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(f.x);
+                j.ch(',');
+                j.f1(f.y);
+            }
+            j.raw("],");
+        }
         if self.realm == RealmId::Flipper {
             fn flat(j: &mut Json, key: &str, vals: &[f32]) {
                 j.key(key);
@@ -1292,6 +1356,23 @@ impl RealmWorld {
         j.kint("ropesCut", self.ropes_cut as i64);
         j.kint("rhinoDrops", self.rhino_drops as i64);
         j.kint("boomerangOrbs", self.boomerang_orbs as i64);
+        j.kint("apiaryShots", self.apiary_shots as i64);
+        j.kint("apiaryPuffs", self.apiary_puffs as i64);
+        j.kint("apiaryValves", self.apiary_valves as i64);
+        j.kint("hornetDrops", self.hornet_drops as i64);
+        j.kint("calderaJets", self.caldera_jets as i64);
+        j.kint("calderaValves", self.caldera_valves as i64);
+        j.kint("coralsBroken", self.corals_broken as i64);
+        j.kint("nautilusFlips", self.nautilus_flips as i64);
+        j.kint("lensShifts", self.lens_shifts as i64);
+        j.kint("prismShots", self.prism_shots as i64);
+        j.kint("prismsLit", self.prisms_lit as i64);
+        j.kint("gargoyleDrops", self.gargoyle_drops as i64);
+        j.kint("flasksThrown", self.flasks_thrown as i64);
+        j.kint("acidCured", self.acid_cured as i64);
+        j.kint("cauldronsLit", self.cauldrons_lit as i64);
+        j.kint("fizzBoosts", self.fizz_boosts as i64);
+        j.kint("alembicDrops", self.alembic_drops as i64);
         j.kint("wondersSeen", self.wonders_seen as i64);
         j.kint("showerOrbs", self.shower_orbs as i64);
         j.kint("wishStars", self.wish_stars as i64);

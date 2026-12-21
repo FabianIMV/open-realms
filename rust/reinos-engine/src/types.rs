@@ -43,10 +43,14 @@ pub enum RealmId {
     Theater = 31,
     Foundry = 32,
     Savanna = 33,
+    Apiary = 34,
+    Caldera = 35,
+    Citadel = 36,
+    Alchemy = 37,
 }
 
-/// Number of realms (R-1 to R-34)
-pub const REALM_COUNT: usize = 34;
+/// Number of realms (R-1 to R-38)
+pub const REALM_COUNT: usize = 38;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -84,7 +88,11 @@ impl RealmId {
             30 => RealmId::Highlands,
             31 => RealmId::Theater,
             32 => RealmId::Foundry,
-            _ => RealmId::Savanna,
+            33 => RealmId::Savanna,
+            34 => RealmId::Apiary,
+            35 => RealmId::Caldera,
+            36 => RealmId::Citadel,
+            _ => RealmId::Alchemy,
         }
     }
 
@@ -124,6 +132,10 @@ impl RealmId {
             RealmId::Theater => "theater",
             RealmId::Foundry => "foundry",
             RealmId::Savanna => "savanna",
+            RealmId::Apiary => "apiary",
+            RealmId::Caldera => "caldera",
+            RealmId::Citadel => "citadel",
+            RealmId::Alchemy => "alchemy",
         }
     }
 }
@@ -546,7 +558,72 @@ pub mod tile {
     /// Drawbridge deck (R-34): let down by cutting its rope. You stand on it
     /// and jump through it from below
     pub const DECK: u8 = 199;
-    pub const COUNT: u8 = 200;
+    /// Honeycomb floor (R-35): warm hexagonal wax floor
+    pub const COMB_FLOOR: u8 = 200;
+    /// Smooth beeswax wall (R-35): solid; a Honey Glob (X) coats it into
+    /// HONEY_WALL so you can cling and climb up it
+    pub const WAX_WALL: u8 = 201;
+    /// Honey-coated wax wall (R-35): solid and sticky; cling to its side and
+    /// kick straight up
+    pub const HONEY_WALL: u8 = 202;
+    /// Buzzing bee swarm curtain (R-35): non-solid hazard that stings; a
+    /// Smoker Puff (Y) calms it into SWARM_CALM for a while
+    pub const SWARM: u8 = 203;
+    /// Calmed bees (R-35): drowsy, safe to walk right through until they wake
+    pub const SWARM_CALM: u8 = 204;
+    /// Hive honey dish (R-35): solid; a Honey Glob (X) fills it into HIVE_FULL
+    /// and opens its linked WAX_GATE for good
+    pub const HIVE_VALVE: u8 = 205;
+    pub const HIVE_FULL: u8 = 206;
+    /// Sealed wax gate (R-35): solid; opened for good by its hive dish
+    pub const WAX_GATE: u8 = 207;
+    /// Dark volcanic reef stone and warm reef sand (R-36)
+    pub const CORAL_ROCK: u8 = 208;
+    pub const REEF_SAND: u8 = 209;
+    /// Hydrothermal vent grate (R-36): solid; when pressure is ON (Y) it
+    /// shoots a rising GEYSER_PLUME straight up
+    pub const GEYSER_VENT: u8 = 210;
+    /// Rising thermal geyser column (R-36): non-solid updraft that lifts you
+    pub const GEYSER_PLUME: u8 = 211;
+    /// Porous pink coral wall (R-36): solid; your Thermal Jet (X) shatters it
+    pub const BRITTLE_CORAL: u8 = 212;
+    /// Shell turbine (R-36): solid; your Thermal Jet (X) spins it into
+    /// TURBINE_ON and opens its linked REEF_GATE for good
+    pub const TURBINE: u8 = 213;
+    pub const TURBINE_ON: u8 = 214;
+    /// Coral reef gate (R-36): solid; opened for good by its turbine
+    pub const REEF_GATE: u8 = 215;
+    /// Cathedral limestone (R-37): pale carved stone floors and pillars
+    pub const CITADEL_STONE: u8 = 216;
+    /// Stained glass (R-37): Ruby (lens 1), Emerald (lens 2), Sapphire (lens 3).
+    /// Solid only while its lens is active; otherwise a glowing outline
+    pub const RUBY_ON: u8 = 217;
+    pub const RUBY_OFF: u8 = 218;
+    pub const EMERALD_ON: u8 = 219;
+    pub const EMERALD_OFF: u8 = 220;
+    pub const SAPPHIRE_ON: u8 = 221;
+    pub const SAPPHIRE_OFF: u8 = 222;
+    /// Prism pedestal (R-37): solid; a Prism Ray (Y) lights it into PRISM_LIT
+    /// and opens its linked CRYSTAL_GATE for good
+    pub const PRISM_LOCK: u8 = 223;
+    pub const PRISM_LIT: u8 = 224;
+    /// Crystal barrier gate (R-37): solid; opened for good by its pedestal
+    pub const CRYSTAL_GATE: u8 = 225;
+    /// Alchemist's cellar walls and flagstone floor (R-38)
+    pub const CELLAR_STONE: u8 = 226;
+    pub const CELLAR_FLOOR: u8 = 227;
+    /// Bubbling acid vat (R-38): non-solid hazard; a Transmute Flask (X)
+    /// crystallizes the surface into solid walkable SALT_CRUST
+    pub const ACID_POOL: u8 = 228;
+    /// Transmuted salt crust (R-38): solid sparkling floor over acid
+    pub const SALT_CRUST: u8 = 229;
+    /// Bronze cauldron (R-38): solid; a Transmute Flask (X) lights it into
+    /// CAULDRON_LIT and opens its linked RUNE_GATE for good
+    pub const CAULDRON: u8 = 230;
+    pub const CAULDRON_LIT: u8 = 231;
+    /// Rune-etched cellar gate (R-38): solid; opened for good by its cauldron
+    pub const RUNE_GATE: u8 = 232;
+    pub const COUNT: u8 = 233;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -558,6 +635,13 @@ pub fn is_solid(t: u8) -> bool {
             | tile::SCREEN_DARK
             | tile::ROPE
             | tile::DECK
+            | tile::SWARM
+            | tile::SWARM_CALM
+            | tile::GEYSER_PLUME
+            | tile::RUBY_OFF
+            | tile::EMERALD_OFF
+            | tile::SAPPHIRE_OFF
+            | tile::ACID_POOL
             | tile::VINE
             | tile::WATER
             | tile::KELP
@@ -681,6 +765,13 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::FOUNDRY_WALL
             | tile::SAVANNA_GRASS
             | tile::SAVANNA_DIRT
+            | tile::COMB_FLOOR
+            | tile::WAX_WALL
+            | tile::CORAL_ROCK
+            | tile::REEF_SAND
+            | tile::CITADEL_STONE
+            | tile::CELLAR_STONE
+            | tile::CELLAR_FLOOR
     )
 }
 
@@ -691,7 +782,11 @@ pub fn is_slippery(t: u8) -> bool {
 
 /// Mares dañinos (tinta, nubes de tormenta): dañan y devuelven a suelo seguro.
 pub fn is_hazard_sea(t: u8) -> bool {
-    t == tile::INK_SEA || t == tile::CLOUD_SEA || t == tile::LAVA || t == tile::STATIC
+    t == tile::INK_SEA
+        || t == tile::CLOUD_SEA
+        || t == tile::LAVA
+        || t == tile::STATIC
+        || t == tile::ACID_POOL
 }
 
 pub fn is_one_way(t: u8, is_night: bool) -> bool {
@@ -1104,6 +1199,38 @@ pub enum EnemyKind {
     Warthog,
     /// Termite soldier (R-34): a slow, big-jawed termite (two hits)
     TermiteSoldier,
+    /// Drone bee (R-35): buzzes along in a gentle wave
+    DroneBee,
+    /// Wax grub (R-35): plump grub inching along honeycomb ledges
+    WaxGrub,
+    /// Pollen mite (R-35): fuzzy golden hopper leaping in tiny arcs
+    PollenMite,
+    /// Wasp guard (R-35): striped sentry that darts at you (two hits)
+    WaspGuard,
+    /// Puffer orb (R-36): floats and puffs spiky every few beats
+    PufferOrb,
+    /// Reef shrimp (R-36): snaps along the seabed in quick hops
+    ReefShrimp,
+    /// Vent crab (R-36): armored geothermal crab (two hits)
+    VentCrab,
+    /// Anemone jelly (R-36): drifts up and down in glowing ribbons
+    AnemoneJelly,
+    /// Glass moth (R-37): mosaic-winged moth drifting in figure-eights
+    GlassMoth,
+    /// Gargoyle imp (R-37): stone imp that hops toward you
+    GargoyleImp,
+    /// Bell wisp (R-37): floating golden chime orb
+    BellWisp,
+    /// Shard knight (R-37): stained-glass armored marcher (two hits)
+    ShardKnight,
+    /// Flask slime (R-38): bouncy emerald slime wearing a cork
+    FlaskSlime,
+    /// Little homunculus (R-38): hooded clay helper scurrying along
+    Homunculus,
+    /// Fume bat (R-38): smoky violet wisp hovering in waves
+    FumeBat,
+    /// Mortar golem (R-38): heavy apothecary pestle-crab (two hits)
+    MortarGolem,
 }
 
 impl EnemyKind {
@@ -1145,6 +1272,13 @@ impl EnemyKind {
                 | EnemyKind::SteamImp
                 | EnemyKind::RivetBat
                 | EnemyKind::Hornbill
+                | EnemyKind::DroneBee
+                | EnemyKind::WaspGuard
+                | EnemyKind::PufferOrb
+                | EnemyKind::AnemoneJelly
+                | EnemyKind::GlassMoth
+                | EnemyKind::BellWisp
+                | EnemyKind::FumeBat
         )
     }
 
@@ -1267,6 +1401,22 @@ impl EnemyKind {
             EnemyKind::Hornbill => "hornbill",
             EnemyKind::Warthog => "warthog",
             EnemyKind::TermiteSoldier => "termite_soldier",
+            EnemyKind::DroneBee => "drone_bee",
+            EnemyKind::WaxGrub => "wax_grub",
+            EnemyKind::PollenMite => "pollen_mite",
+            EnemyKind::WaspGuard => "wasp_guard",
+            EnemyKind::PufferOrb => "puffer_orb",
+            EnemyKind::ReefShrimp => "reef_shrimp",
+            EnemyKind::VentCrab => "vent_crab",
+            EnemyKind::AnemoneJelly => "anemone_jelly",
+            EnemyKind::GlassMoth => "glass_moth",
+            EnemyKind::GargoyleImp => "gargoyle_imp",
+            EnemyKind::BellWisp => "bell_wisp",
+            EnemyKind::ShardKnight => "shard_knight",
+            EnemyKind::FlaskSlime => "flask_slime",
+            EnemyKind::Homunculus => "homunculus",
+            EnemyKind::FumeBat => "fume_bat",
+            EnemyKind::MortarGolem => "mortar_golem",
         }
     }
 
@@ -1384,6 +1534,22 @@ impl EnemyKind {
             EnemyKind::Hornbill => (30.0, 20.0, 1),
             EnemyKind::Warthog => (30.0, 22.0, 2),
             EnemyKind::TermiteSoldier => (24.0, 18.0, 2),
+            EnemyKind::DroneBee => (24.0, 18.0, 1),
+            EnemyKind::WaxGrub => (24.0, 16.0, 1),
+            EnemyKind::PollenMite => (18.0, 16.0, 1),
+            EnemyKind::WaspGuard => (28.0, 20.0, 2),
+            EnemyKind::PufferOrb => (24.0, 24.0, 1),
+            EnemyKind::ReefShrimp => (26.0, 16.0, 1),
+            EnemyKind::VentCrab => (28.0, 20.0, 2),
+            EnemyKind::AnemoneJelly => (22.0, 26.0, 1),
+            EnemyKind::GlassMoth => (26.0, 20.0, 1),
+            EnemyKind::GargoyleImp => (24.0, 22.0, 1),
+            EnemyKind::BellWisp => (22.0, 22.0, 1),
+            EnemyKind::ShardKnight => (26.0, 28.0, 2),
+            EnemyKind::FlaskSlime => (24.0, 22.0, 1),
+            EnemyKind::Homunculus => (22.0, 24.0, 1),
+            EnemyKind::FumeBat => (26.0, 18.0, 1),
+            EnemyKind::MortarGolem => (28.0, 24.0, 2),
         }
     }
 
@@ -1589,6 +1755,22 @@ pub enum GuardianKind {
     /// Stomps bounce off its hide; cut a rope over it and the falling log
     /// leaves it dizzy, open to stomps
     ThunderRhino,
+    /// Royal Hornet (R-35): buzzes above the Royal Comb and fires stingers.
+    /// Stomps bounce off its crown; gum its wings with Honey Globs (X) and it
+    /// drops drowsy to the floor, open to stomps
+    RoyalHornet,
+    /// Steam Nautilus (R-36): glides over the Caldera Basin inside its heavy
+    /// spiral shell. Toggle the geyser vents ON (Y) when it drifts over one
+    /// to flip it upside-down on the reef floor, open to stomps
+    SteamNautilus,
+    /// Prism Gargoyle (R-37): winged stone gargoyle whose stained-glass heart
+    /// cycles Ruby, Emerald and Sapphire. Match its chest color with X and
+    /// hit it with a Prism Ray (Y) to shatter its shield and drop it dazed
+    PrismGargoyle,
+    /// Grand Alembic (R-38): a walking copper potion still that splashes wild
+    /// brews. Toss a Transmute Flask (X) into its bubbling dome so it foams
+    /// over dizzy onto the flagstones, open to stomps
+    GrandAlembic,
 }
 
 impl GuardianKind {
@@ -1628,6 +1810,10 @@ impl GuardianKind {
             GuardianKind::GrandMarionette => "grand_marionette",
             GuardianKind::BrassColossus => "brass_colossus",
             GuardianKind::ThunderRhino => "thunder_rhino",
+            GuardianKind::RoyalHornet => "royal_hornet",
+            GuardianKind::SteamNautilus => "steam_nautilus",
+            GuardianKind::PrismGargoyle => "prism_gargoyle",
+            GuardianKind::GrandAlembic => "grand_alembic",
         }
     }
 }
@@ -2109,6 +2295,22 @@ pub enum DecorKind {
     Acacia,
     TermiteMound,
     TalkingDrum,
+    /// Giant hive, clover patch and honey pot of the Honeycomb Apiary (R-35)
+    GiantHive,
+    CloverPatch,
+    HoneyPot,
+    /// Sea fan, anchor post and coral arch of the Coral Caldera (R-36)
+    SeaFan,
+    AnchorPost,
+    CoralArch,
+    /// Rose window, stone pillar and brazier stand of the Prism Citadel (R-37)
+    RoseWindow,
+    StonePillar,
+    BrazierStand,
+    /// Alchemy shelf, copper still and book stack of the Alchemist's Cellar (R-38)
+    AlchemyShelf,
+    CopperStill,
+    BookStack,
 }
 
 impl DecorKind {
@@ -2217,6 +2419,18 @@ impl DecorKind {
             DecorKind::Acacia => "acacia",
             DecorKind::TermiteMound => "termite_mound",
             DecorKind::TalkingDrum => "talking_drum",
+            DecorKind::GiantHive => "giant_hive",
+            DecorKind::CloverPatch => "clover_patch",
+            DecorKind::HoneyPot => "honey_pot",
+            DecorKind::SeaFan => "sea_fan",
+            DecorKind::AnchorPost => "anchor_post",
+            DecorKind::CoralArch => "coral_arch",
+            DecorKind::RoseWindow => "rose_window",
+            DecorKind::StonePillar => "stone_pillar",
+            DecorKind::BrazierStand => "brazier_stand",
+            DecorKind::AlchemyShelf => "alchemy_shelf",
+            DecorKind::CopperStill => "copper_still",
+            DecorKind::BookStack => "book_stack",
         }
     }
 }
@@ -2521,6 +2735,37 @@ pub struct Boomerang {
     pub vy: f32,
     pub t: i32,
     pub back: bool,
+}
+
+/// R-35: a flying glob of golden honey (X)
+#[derive(Clone, Copy, Debug)]
+pub struct HoneyGlob {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub life: i32,
+}
+
+/// R-37: a chromatic prism beam (Y) of the active lens color (1 ruby, 2 emerald, 3 sapphire)
+#[derive(Clone, Copy, Debug)]
+pub struct PrismRay {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub color: u8,
+    pub life: i32,
+}
+
+/// R-38: an arcing transmutation flask (X)
+#[derive(Clone, Copy, Debug)]
+pub struct AlchemyFlask {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub life: i32,
 }
 
 /// R-34: what a totem or a rope does when the boomerang hits it (c, r):
@@ -3556,6 +3801,64 @@ pub struct RealmWorld {
     pub ropes_cut: i32,
     pub rhino_drops: i32,
     pub boomerang_orbs: i32,
+    /// R-35 Honeycomb Apiary: flying honey globs, cooldowns, smoker cloud
+    /// timer, calmed swarm cells (col, row, frames left), honey wall cling
+    /// flag and Royal Hornet facing (none of it saved)
+    pub honey_shots: Vec<HoneyGlob>,
+    pub honey_cool: i32,
+    pub smoke_cool: i32,
+    pub smoke_timer: i32,
+    pub swarm_calm: Vec<(i32, i32, i32)>,
+    pub honey_cling: bool,
+    pub hornet_dir: f32,
+    /// R-35 counters (saved under "colmena")
+    pub apiary_shots: i32,
+    pub apiary_puffs: i32,
+    pub apiary_valves: i32,
+    pub hornet_drops: i32,
+    /// R-36 Coral Caldera: whether geothermal pressure is ON, cooldowns,
+    /// active Thermal Jet burst frames, vent nozzle list (col, row, height)
+    /// and Steam Nautilus facing (only pressure and counters are saved)
+    pub pressure: bool,
+    pub pressure_cool: i32,
+    pub jet_cool: i32,
+    pub jet_timer: i32,
+    pub geyser_vents: Vec<(i32, i32, i32)>,
+    pub nautilus_dir: f32,
+    /// R-36 counters (saved under "caldera")
+    pub caldera_jets: i32,
+    pub caldera_valves: i32,
+    pub corals_broken: i32,
+    pub nautilus_flips: i32,
+    /// R-37 Prism Citadel: active lens (1 ruby, 2 emerald, 3 sapphire),
+    /// cooldowns, active prism rays, glass cells waiting for Rumbo to step
+    /// out before turning solid, Prism Gargoyle facing and chest color
+    pub lens: u8,
+    pub lens_cool: i32,
+    pub prism_cool: i32,
+    pub prism_rays: Vec<PrismRay>,
+    pub lens_pending: Vec<(i32, i32, u8)>,
+    pub gargoyle_dir: f32,
+    pub gargoyle_color: u8,
+    /// R-37 counters (saved under "ciudadela")
+    pub lens_shifts: i32,
+    pub prism_shots: i32,
+    pub prisms_lit: i32,
+    pub gargoyle_drops: i32,
+    /// R-38 Alchemist's Cellar: arcing transmutation flasks, cooldown,
+    /// whether the mid-air Fizz Boost has been used, fizz visual timer, and
+    /// Grand Alembic facing
+    pub flasks: Vec<AlchemyFlask>,
+    pub flask_cool: i32,
+    pub fizz_used: bool,
+    pub fizz_timer: i32,
+    pub alembic_dir: f32,
+    /// R-38 counters (saved under "alquimia")
+    pub flasks_thrown: i32,
+    pub acid_cured: i32,
+    pub cauldrons_lit: i32,
+    pub fizz_boosts: i32,
+    pub alembic_drops: i32,
     /// 3.41 Wonders (every realm): the wonder going on (0 none) and its
     /// frames left, the frames before the next one can start, how far you
     /// walked since the last one (and your x last frame), the orbs of an
