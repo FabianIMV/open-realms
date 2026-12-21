@@ -143,6 +143,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'termica', title: 'Thermal Rider', desc: 'Ride 25 updrafts with the pinwheel glider' },
   { id: 'contraviento', title: 'Headwind', desc: 'Stop 10 charging rams with a headwind in the Windmill Highlands' },
   { id: 'volantin', title: 'Cut the String', desc: 'Defeat the Tempest Kite' },
+  { id: 'maravillado', title: 'Wonderstruck', desc: 'Witness 10 wonders in your travels' },
+  { id: 'lluvia_dorada', title: 'Golden Rain', desc: 'Catch 100 orbs from Orb Showers' },
+  { id: 'deseo_cumplido', title: 'Make a Wish', desc: 'Catch a Wishing Star before it fades' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -240,6 +243,9 @@ interface Snapshot {
   bumperPops: number;
   winds: number;
   updrafts: number;
+  wonders: number;
+  showerOrbs: number;
+  wishStars: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -340,6 +346,9 @@ function snap(w: RealmView): Snapshot {
     bumperPops: w.bumperPops ?? 0,
     winds: w.windTurns ?? 0,
     updrafts: w.updraftRides ?? 0,
+    wonders: w.wondersSeen ?? 0,
+    showerOrbs: w.showerOrbs ?? 0,
+    wishStars: w.wishStars ?? 0,
   };
 }
 
@@ -451,6 +460,9 @@ export class AchievementTracker {
     add('bumperPops', now.bumperPops - b.bumperPops);
     add('winds', now.winds - b.winds);
     add('updrafts', now.updrafts - b.updrafts);
+    add('wonders', now.wonders - b.wonders);
+    add('showerOrbs', now.showerOrbs - b.showerOrbs);
+    add('wishStars', now.wishStars - b.wishStars);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -611,6 +623,9 @@ export class AchievementTracker {
       termica: stats.updrafts >= 25,
       contraviento: w.realm === 'highlands' && w.ramStops >= 10,
       volantin: w.realm === 'highlands' && w.guardian?.defeated === true,
+      maravillado: stats.wonders >= 10,
+      lluvia_dorada: stats.showerOrbs >= 100,
+      deseo_cumplido: stats.wishStars >= 1,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

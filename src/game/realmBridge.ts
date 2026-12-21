@@ -367,6 +367,13 @@ interface StepDelta {
   updraftRides?: number;
   ramStops?: number;
   kiteDrops?: number;
+  wonder?: number[];
+  wonderOrbs?: number[];
+  wisp?: number[];
+  wishStar?: number[];
+  wondersSeen?: number;
+  showerOrbs?: number;
+  wishStars?: number;
   veinsBroken?: number;
   gemsBroken?: number;
   cold?: number;
@@ -793,6 +800,13 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     updraftRides: 0,
     ramStops: 0,
     kiteDrops: 0,
+    wonder: { kind: 0, timer: 0, total: 0 },
+    wonderOrbs: [],
+    wisp: null,
+    wishStar: null,
+    wondersSeen: 0,
+    showerOrbs: 0,
+    wishStars: 0,
     veinsBroken: 0,
     gemsBroken: 0,
     cold: 0,
@@ -1185,6 +1199,22 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.updraftRides = d.updraftRides ?? 0;
   w.ramStops = d.ramStops ?? 0;
   w.kiteDrops = d.kiteDrops ?? 0;
+  {
+    // 3.41 Wonders
+    const wd = d.wonder ?? [];
+    w.wonder = { kind: wd[0] ?? 0, timer: wd[1] ?? 0, total: wd[2] ?? 0 };
+    const wo = d.wonderOrbs ?? [];
+    const orbs: RealmView['wonderOrbs'] = [];
+    for (let i = 0; i + 2 < wo.length; i += 3) orbs.push({ x: wo[i], y: wo[i + 1], life: wo[i + 2] });
+    w.wonderOrbs = orbs;
+    const ws = d.wisp;
+    w.wisp = ws && ws.length >= 4 ? { x: ws[0], y: ws[1], tx: ws[2], ty: ws[3] } : null;
+    const st = d.wishStar;
+    w.wishStar = st && st.length >= 4 ? { x: st[0], y: st[1], landed: st[2] > 0, life: st[3] } : null;
+  }
+  w.wondersSeen = d.wondersSeen ?? 0;
+  w.showerOrbs = d.showerOrbs ?? 0;
+  w.wishStars = d.wishStars ?? 0;
   w.veinsBroken = d.veinsBroken ?? 0;
   w.gemsBroken = d.gemsBroken ?? 0;
   w.cold = d.cold ?? 0;

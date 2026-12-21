@@ -2627,6 +2627,55 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.4
       );
+    case 'wonder':
+      // 3.41: a wonder begins: a sparkling rising arpeggio with a soft shimmer
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.12, freqStart: midiFreq(76), gain: 0.09, decay: true },
+          { wave: 'triangle', startSec: 0.09, durSec: 0.12, freqStart: midiFreq(80), gain: 0.09, decay: true },
+          { wave: 'triangle', startSec: 0.18, durSec: 0.12, freqStart: midiFreq(83), gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.27, durSec: 0.45, freqStart: midiFreq(88), gain: 0.06, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.6, freqStart: 6000, freqEnd: 9000, gain: 0.025, decay: true },
+        ],
+        0.75
+      );
+    case 'wonder_end':
+      // 3.41: the wonder fades: two soft falling notes
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.16, freqStart: midiFreq(81), gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.12, durSec: 0.24, freqStart: midiFreq(76), gain: 0.06, decay: true },
+        ],
+        0.4
+      );
+    case 'wish_star_fall':
+      // 3.41: a star streaks down the sky: a long falling whistle
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.7, freqStart: midiFreq(96), freqEnd: midiFreq(79), gain: 0.06, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.7, freqStart: 7000, freqEnd: 3000, gain: 0.02, decay: true },
+        ],
+        0.75
+      );
+    case 'wish_star_land':
+      // 3.41: the star lands: a bright twinkling chime
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.2, freqStart: midiFreq(91), gain: 0.06, decay: true },
+          { wave: 'triangle', startSec: 0.06, durSec: 0.3, freqStart: midiFreq(86), gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.14, durSec: 0.3, freqStart: midiFreq(95), gain: 0.05, decay: true },
+        ],
+        0.5
+      );
+    case 'wisp_chime':
+      // 3.41: the Guiding Wisp is close to what it found: a little bell
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.25, freqStart: midiFreq(93), gain: 0.05, decay: true },
+          { wave: 'triangle', startSec: 0.08, durSec: 0.25, freqStart: midiFreq(88), gain: 0.04, decay: true },
+        ],
+        0.35
+      );
     case 'target_hit':
       // R-30: a steel ball dims one of the Warden's targets: a bright ding
       return renderToneEvents(

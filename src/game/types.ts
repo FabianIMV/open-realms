@@ -358,6 +358,11 @@ export const ALL_SFX = [
   'kite_swoop',
   'kite_fall',
   'kite_crash',
+  'wonder',
+  'wonder_end',
+  'wish_star_fall',
+  'wish_star_land',
+  'wisp_chime',
   'grow',
   'gargoyle',
   'gate_close',
@@ -1843,6 +1848,18 @@ export interface RealmView {
   updraftRides: number;
   ramStops: number;
   kiteDrops: number;
+  /** 3.41 Wonders (any realm): the wonder going on (kind 0 none, 1 Orb
+   * Shower, 2 Moon Hop, 3 Guiding Wisp, 4 Lucky Hour, 5 Wishing Star), its
+   * frames left and how long it lasts; the shower orbs, the wisp (with what
+   * it leads you to) and the Wishing Star (null when there is none) */
+  wonder: { kind: number; timer: number; total: number };
+  wonderOrbs: { x: number; y: number; life: number }[];
+  wisp: { x: number; y: number; tx: number; ty: number } | null;
+  wishStar: { x: number; y: number; landed: boolean; life: number } | null;
+  /** 3.41: wonders seen, shower orbs caught and Wishing Stars caught */
+  wondersSeen: number;
+  showerOrbs: number;
+  wishStars: number;
   /** 3.11: vetas y vetas de gemas rotas en este reino */
   veinsBroken: number;
   gemsBroken: number;
@@ -2296,6 +2313,10 @@ export interface PlayerStats {
   /** 3.40: times you turned the wind and updrafts ridden in R-31 */
   winds: number;
   updrafts: number;
+  /** 3.41: wonders seen, shower orbs caught and Wishing Stars caught */
+  wonders: number;
+  showerOrbs: number;
+  wishStars: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

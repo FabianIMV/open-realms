@@ -3547,6 +3547,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     batch.center(Math.floor(t / 14) % 2 ? 'o_fragment1' : 'o_fragment0', f.x, f.y + bob);
   }
   batch.flush(c);
+  // 3.41 Wonders: shower orbs, the Guiding Wisp and the Wishing Star
+  drawWonders(c, batch, w, viewW, viewH);
   // Brillos de objetos especiales
   for (const pk of w.pickups) {
     if (pk.taken || !inView(pk.x, pk.y, 40)) continue;
@@ -5895,6 +5897,77 @@ ghostTint.setColorFilter(Skia.ColorFilter.MakeBlend(Skia.Color('#ccfbf1'), Blend
 /** R-21: how far the world leans now (eases toward the tilt) */
 const globeLean = { angle: 0, frame: -99 };
 
+/** 3.41 Wonders: what they put in the world */
+function drawWonders(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH: number): void {
+  const t = w.frame;
+  const x0 = w.cameraX - 40;
+  const x1 = w.cameraX + viewW + 40;
+  const y0 = w.cameraY - 60;
+  const y1 = w.cameraY + viewH + 40;
+  // Golden orbs of an Orb Shower (they blink before they fade)
+  for (const o of w.wonderOrbs) {
+    if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1) continue;
+    if (o.life < 90 && Math.floor(t / 4) % 2 === 0) continue;
+    fill.setColor(col('#fde68a'));
+    fill.setAlphaf(0.3);
+    c.drawCircle(o.x, o.y, 10, fill);
+    fill.setAlphaf(1);
+    circle(c, o.x, o.y, 6, '#f59e0b');
+    circle(c, o.x, o.y, 4.5, '#fbbf24');
+    circle(c, o.x - 1.5, o.y - 1.5, 1.6, '#fffbeb');
+  }
+  // The Guiding Wisp: a mint glow with a trail, and a little arrow toward
+  // what it found
+  const wp = w.wisp;
+  if (wp) {
+    for (let i = 4; i >= 1; i--) {
+      const k = i / 5;
+      const tx = wp.x - Math.cos(t * 0.1 - i * 0.5) * 6 * k;
+      const ty = wp.y + i * 3 + Math.sin(t * 0.13 + i) * 2;
+      fill.setColor(col('#a7f3d0'));
+      fill.setAlphaf(0.25 * (1 - k));
+      c.drawCircle(tx, ty, 5 - i * 0.7, fill);
+    }
+    fill.setColor(col('#6ee7b7'));
+    fill.setAlphaf(0.22 + Math.sin(t * 0.2) * 0.06);
+    c.drawCircle(wp.x, wp.y, 16, fill);
+    fill.setAlphaf(1);
+    circle(c, wp.x, wp.y, 6, '#d1fae5');
+    circle(c, wp.x, wp.y, 3.5, '#ffffff');
+    const ang = Math.atan2(wp.ty - wp.y, wp.tx - wp.x);
+    const ax = wp.x + Math.cos(ang) * 14;
+    const ay = wp.y + Math.sin(ang) * 14;
+    stroke.setColor(col('#ecfdf5'));
+    stroke.setStrokeWidth(2);
+    c.drawLine(ax, ay, ax - Math.cos(ang - 0.6) * 6, ay - Math.sin(ang - 0.6) * 6, stroke);
+    c.drawLine(ax, ay, ax - Math.cos(ang + 0.6) * 6, ay - Math.sin(ang + 0.6) * 6, stroke);
+  }
+  // The Wishing Star: falls with a long tail, then waits on the ground
+  const st = w.wishStar;
+  if (st && st.x > x0 && st.x < x1 && st.y > y0 - 200 && st.y < y1) {
+    if (!st.landed) {
+      for (let i = 1; i <= 8; i++) {
+        fill.setColor(col(PRISM[(i + Math.floor(t / 4)) % PRISM.length]));
+        fill.setAlphaf(0.5 * (1 - i / 9));
+        c.drawCircle(st.x, st.y - i * 9, 5 - i * 0.4, fill);
+      }
+      fill.setAlphaf(1);
+    }
+    const fading = st.landed && st.life < 150 && Math.floor(t / 5) % 2 === 0;
+    if (!fading) {
+      fill.setColor(col('#fef08a'));
+      fill.setAlphaf(0.28 + Math.sin(t * 0.25) * 0.08);
+      c.drawCircle(st.x, st.y, 22, fill);
+      fill.setAlphaf(1);
+      batch.center(Math.floor(t / 6) % 2 ? 'o_super_star1' : 'o_super_star0', st.x, st.y + (st.landed ? Math.sin(t * 0.12) * 2 : 0));
+      batch.flush(c);
+    }
+  }
+}
+
+const WONDER_LABEL = ['', 'ORB SHOWER', 'MOON HOP', 'GUIDING WISP', 'LUCKY HOUR', 'WISHING STAR'];
+const WONDER_COLOR = ['', '#fbbf24', '#c7d2fe', '#6ee7b7', '#facc15', '#fde047'];
+
 function drawCompanion(c: SkCanvas, w: RealmView): void {
   const p = w.player;
   const t = w.frame;
@@ -6914,6 +6987,29 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
       if (wv <= 0) break;
       rect(c, x0, 56, wv, 6, PRISM[(i + Math.floor(w.frame / 6)) % PRISM.length]);
     }
+  }
+
+  // 3.41 Wonders: what is going on and how long it lasts
+  if (w.wonder.kind > 0 && w.wonder.total > 0) {
+    const wy = p.starTimer > 0 ? 68 : 52;
+    const label = WONDER_LABEL[w.wonder.kind] ?? '';
+    const colr = WONDER_COLOR[w.wonder.kind] ?? '#ffffff';
+    rrect(c, 48, wy, panelW, 22, 6, 'rgba(10, 14, 30, 0.78)');
+    // A little icon: a golden drop, a moon, a wisp, a clover or a star
+    const ix = 58;
+    const iy = wy + 11;
+    if (w.wonder.kind === 2) {
+      circle(c, ix, iy, 6, '#e0e7ff');
+      circle(c, ix + 3, iy - 2, 5, 'rgba(10, 14, 30, 1)');
+    } else if (w.wonder.kind === 4) {
+      for (let k = 0; k < 4; k++) circle(c, ix + Math.cos((k * Math.PI) / 2) * 3, iy + Math.sin((k * Math.PI) / 2) * 3, 3, '#4ade80');
+    } else {
+      circle(c, ix, iy, 5.5, colr);
+      circle(c, ix - 1.5, iy - 1.5, 1.8, '#ffffff');
+    }
+    text(c, font, label, 70, wy + 15, colr, 0.42);
+    const bw = panelW - 12;
+    rect(c, 54, wy + 18, bw * Math.max(0, Math.min(1, w.wonder.timer / w.wonder.total)), 2, colr);
   }
 
   // Herramienta del reino

@@ -58,7 +58,7 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.40 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.41 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
@@ -3144,6 +3144,67 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// Wonders (3.41): every now and then something wonderful happens in any
+// realm (pe_debug 27 starts one at once): an Orb Shower, Moon Hop, a
+// Guiding Wisp, Lucky Hour or a Wishing Star. None of it is saved
+{
+  const s = createRealmSession(0, jsEngine);
+  const w = s.world;
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  idle(10);
+  check(w.wonder.kind === 0 && w.wondersSeen === 0, 'Wonders: none at the start');
+  for (const id of ['wonder', 'wonder_end', 'wish_star_fall', 'wish_star_land', 'wisp_chime']) check(SFX.has(id), `Wonders: sound ${id}`);
+  // Orb Shower
+  Engine.pe_debug(s.handle, 27, 1);
+  let evs = idle(240);
+  check(w.wonder.kind === 1 && w.wondersSeen === 1, `Wonders: Orb Shower (${w.wonder.kind})`);
+  check(w.wonderOrbs.length > 0 && w.wonderOrbs.length <= 24, `Wonders: the orbs fall (${w.wonderOrbs.length})`);
+  // Moon Hop: you jump far higher
+  const jump = () => {
+    const y0 = w.player.y;
+    let top = y0;
+    for (let f = 0; f < 120; f++) {
+      stepRealmSession(s, input({ jump: true }), 700, 360);
+      top = Math.min(top, w.player.y);
+    }
+    idle(120);
+    return y0 - top;
+  };
+  Engine.pe_debug(s.handle, 27, 0);
+  idle(3);
+  const normal = jump();
+  Engine.pe_debug(s.handle, 27, 2);
+  idle(1);
+  check(w.wonder.kind === 2, 'Wonders: Moon Hop');
+  const moon = jump();
+  check(moon > normal * 1.6, `Wonders: you jump far higher (${Math.round(moon)} vs ${Math.round(normal)})`);
+  // Guiding Wisp
+  Engine.pe_debug(s.handle, 27, 3);
+  idle(60);
+  check(w.wonder.kind === 3 && w.wisp !== null, 'Wonders: a Guiding Wisp');
+  // Wishing Star: it lands, and catching it grants the Prism Star
+  Engine.pe_debug(s.handle, 27, 5);
+  evs = idle(2);
+  check(w.wishStar !== null && !w.wishStar.landed, 'Wonders: a Wishing Star falls');
+  let landed = false;
+  for (let f = 0; f < 400 && !landed; f++) {
+    evs.push(...idle(1));
+    landed = w.wishStar?.landed ?? false;
+  }
+  check(landed && sfx(evs, 'wish_star_land'), 'Wonders: the star lands');
+  const st = w.wishStar!;
+  Engine.pe_debug(s.handle, 5, (Math.floor(st.x / REALM_TILE) << 16) | Math.round((st.y + 12) / REALM_TILE));
+  idle(4);
+  check(w.wishStars === 1 && w.player.starTimer > 0, `Wonders: wish granted, Prism Star (${w.wishStars})`);
+  check(w.wondersSeen === 4, `Wonders: four seen (${w.wondersSeen})`);
+  destroyRealmSession(s);
+}
+
 // Pesca en todos los reinos
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
@@ -4148,4 +4209,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.40: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.41: TODAS LAS PRUEBAS PASARON 🦀🌍');
