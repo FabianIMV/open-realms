@@ -1420,8 +1420,82 @@ function theaterSong(): Song {
   };
 }
 
+/**
+ * R-33 Gearwork Foundry: "Anvil Shuffle", a swung industrial shuffle in D
+ * minor at 116 bpm. A puffing tuba bass walks under stabbing chords, the
+ * snare hits like an anvil on the off-beats and a factory whistle lead
+ * blows its tune.
+ */
+function foundrySong(): Song {
+  const W = 16;
+  const ch = ['Dm', 'Dm', 'Gm', 'A', 'Dm', 'F', 'Gm', 'A', 'Bb', 'F', 'Gm', 'Dm', 'Bb', 'A', 'Dm', 'A'];
+  const lead = barsOf(
+    W,
+    'D5 . . F5 . . A5 . . . G5 . F5 . E5 .',
+    'D5 . . . . . - . A4 . . D5 . . F5 .',
+    'G5 . . A#5 . . D6 . . . C6 . A#5 . A5 .',
+    'A5 . . . C#5 . . . E5 . . . A5 . . .',
+    'D5 . . F5 . . A5 . . . D6 . C6 . A5 .',
+    'C6 . . . A5 . . . F5 . . . A5 . . .',
+    'A#5 . . A5 . . G5 . . . D5 . E5 . F5 .',
+    'E5 . . . . . - . C#5 . . . E5 . . .',
+    'F5 . . D5 . . A#4 . . . D5 . F5 . A#5 .',
+    'A5 . . . F5 . . . C5 . . . F5 . . .',
+    'G5 . . A#5 . . D6 . . . A#5 . G5 . D5 .',
+    'F5 . . . D5 . . . A4 . . . D5 . . .',
+    'D6 . . A#5 . . F5 . . . A#5 . D6 . F6 .',
+    'E6 . . . C#6 . . . A5 . . . E5 . . .',
+    'D5 . . F5 . . A5 . . . F5 . E5 . D5 .',
+    'C#5 . . . E5 . . . A5 . . . - . . .'
+  );
+  return {
+    bpm: 116,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD, gain: 0.14, duty: 0.5, vibrato: 0.3, slide: 0.25 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.07, duty: 0.25 }, steps: arp(ch, '. . . . 0 . 1 . . . . . 0 . 1 .', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . . . 5 . . . 8 . . . 5 . . .', 2, W) },
+    drums: { steps: drumLoop('K . . . S . . H K . K . S . H .', 16, 'K . K . S . S . K K . . S S S S'), gain: 0.06 },
+  };
+}
+
+/**
+ * R-34 Boomerang Savanna: "Sun on the Grass", a warm rolling groove in F at
+ * 108 bpm. A kalimba-like lead plays a call-and-answer tune over a marimba
+ * bass, and the hand drums talk back and forth.
+ */
+function savannaSong(): Song {
+  const W = 16;
+  const ch = ['F', 'Bb', 'C', 'F', 'Dm', 'Bb', 'C', 'C', 'F', 'Bb', 'Gm', 'C', 'Dm', 'Bb', 'C', 'F'];
+  const lead = barsOf(
+    W,
+    'A5 . C6 . F5 . . . A5 . G5 . F5 . . .',
+    'D6 . . . Bb5 . D6 . F6 . . . D6 . . .',
+    'E6 . . . C6 . G5 . E5 . . . G5 . . .',
+    'F5 . A5 . C6 . . . A5 . . . - . . .',
+    'D5 . F5 . A5 . . . D6 . C6 . A5 . . .',
+    'Bb5 . . . F5 . . . D5 . F5 . Bb5 . . .',
+    'C6 . . . G5 . E5 . C5 . E5 . G5 . . .',
+    'E5 . G5 . C6 . . . - . . . G5 . . .',
+    'A5 . C6 . F6 . . . C6 . A5 . F5 . . .',
+    'F5 . Bb5 . D6 . . . F6 . D6 . Bb5 . . .',
+    'G5 . Bb5 . D6 . . . Bb5 . G5 . D5 . . .',
+    'E5 . G5 . C6 . . . E6 . . . C6 . . .',
+    'D6 . . . A5 . F5 . D5 . F5 . A5 . . .',
+    'Bb5 . D6 . F6 . . . D6 . Bb5 . F5 . . .',
+    'G5 . . . C6 . E6 . G6 . E6 . C6 . . .',
+    'F6 . . . C6 . A5 . F5 . . . - . . .'
+  );
+  return {
+    bpm: 108,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_SOFT, gain: 0.14, duty: 0.25, vibrato: 0.1 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.06, duty: 0.125 }, steps: arp(ch, '0 . . 1 . . 2 . 1 . . 0 . . 2 .', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . . R . . 5 . . . R . 5 . . .', 2, W) },
+    drums: { steps: drumLoop('K . H . . H K . H . K H . H . .', 16, 'K . H H K H H . K H . H K K H H'), gain: 0.05 },
+  };
+}
+
 // ---------------------------------------------------------------------------
-// ESTRELLA PRISMA// ---------------------------------------------------------------------------
 // ESTRELLA PRISMA — "Carrera Prisma" (la menor, 168 bpm: diez segundos a toda
 // velocidad; el arpegio sube como un arcoíris y el bajo salta de octava)
 // ---------------------------------------------------------------------------
@@ -1485,6 +1559,8 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   flipper: flipperSong,
   highlands: highlandsSong,
   theater: theaterSong,
+  foundry: foundrySong,
+  savanna: savannaSong,
   power: powerSong,
   boss: bossSong,
 };

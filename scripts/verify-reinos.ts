@@ -58,11 +58,11 @@ function input(p: Partial<InputState> = {}): InputState {
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.41 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.44 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 32, '32 reinos');
+check(REALM_COUNT === 34, '34 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -3241,6 +3241,152 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-33 Gearwork Foundry (3.43): X turns every gear a quarter turn left, Y
+// right. Arms are solid; one that can't swing (you, the floor, a wall in
+// its way) jams while the others turn. The great arm over the forge bonks
+// the Brass Colossus, and only then does it take stomps
+{
+  const FOUNDRY = 32;
+  const s = createRealmSession(FOUNDRY, jsEngine);
+  const w = s.world;
+  check(w.realm === 'foundry' && w.name === 'GEARWORK FOUNDRY' && w.code === 'R-33', 'R-33: Gearwork Foundry');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.HUB) >= 10 && count(T.ARM) >= 40, `R-33: gear hubs and arms (${count(T.HUB)}, ${count(T.ARM)})`);
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'brass_colossus' && w.guardian.name === 'BRASS COLOSSUS', 'R-33: guardian Brass Colossus');
+  for (const k of ['spark_mite', 'cog_crab', 'steam_imp', 'rivet_bat'] as const) check(w.enemies.some((e) => e.kind === k), `R-33: ${k}`);
+  check(w.music === 'foundry' && BGM.has('foundry'), `R-33: Anvil Shuffle plays (${w.music})`);
+  for (const id of ['gear_turn', 'gear_jam', 'colossus_step', 'colossus_vent', 'colossus_bonk', 'colossus_wake']) check(SFX.has(id), `R-33: sound ${id}`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(16));
+    return evs;
+  };
+  const col = () => Math.floor((w.player.x + w.player.w / 2) / REALM_TILE);
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // The gear gate at the end of Smelter's Row swings open
+  put(50, 74);
+  idle(20);
+  check(tileAt(56, 72) === T.ARM, 'R-33: the gear gate is shut');
+  let evs = press({ spin: true });
+  check(sfx(evs, 'gear_turn') && w.rotorTurns === 1 && tileAt(56, 72) === T.AIR && tileAt(55, 70) === T.ARM, 'R-33: Y swings the gate west');
+  // The Molten Gap: hold the west hub and turn left twice
+  put(65, 73);
+  idle(10);
+  const jams = w.rotorJams;
+  evs = press({ fire: true });
+  check(sfx(evs, 'gear_jam') && w.rotorJams > jams, 'R-33: standing on a hub jams its arm');
+  press({ fire: true });
+  let bridge = true;
+  for (let c = 66; c <= 77; c++) if (tileAt(c, 73) !== T.ARM) bridge = false;
+  check(bridge, 'R-33: the Molten Gap is bridged');
+  for (let f = 0; f < 150; f++) stepRealmSession(s, input({ right: true }), 700, 360);
+  check(col() > 78 && w.player.hp === w.player.maxHp, `R-33: across the Molten Gap (col ${col()})`);
+  // Debug 29 points every gear east at once
+  Engine.pe_debug(s.handle, 29, 3);
+  idle(1);
+  check(tileAt(115, 71) === T.ARM && tileAt(66, 73) === T.ARM, 'R-33: debug 29 points every gear east');
+  // The great arm bonks the Colossus; then a stomp lands
+  Engine.pe_debug(s.handle, 3, 0);
+  put(262, 74);
+  idle(10);
+  let bonked = false;
+  for (let f = 0; f < 1500 && !bonked; f++) {
+    idle(1);
+    const g = w.guardian!;
+    if (Math.abs(g.x + g.w / 2 - 279.5 * REALM_TILE) < 10) {
+      Engine.pe_debug(s.handle, 29, 3);
+      press({ spin: true });
+      bonked = w.guardian!.state === 3;
+    }
+  }
+  check(bonked && w.colossusBonks >= 1, `R-33: the great arm bonks the Colossus (${w.colossusBonks})`);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-33: you stomp the dazed Colossus (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
+// R-34 Boomerang Savanna (3.44): X throws the boomerang forward, Y straight
+// up. It lights sun totems (their reed gates open for good), cuts ropes
+// (drawbridges come down) and fetches orbs. A log dropped on the Thunder
+// Rhino leaves it dizzy, open to stomps
+{
+  const SAVANNA = 33;
+  const s = createRealmSession(SAVANNA, jsEngine);
+  const w = s.world;
+  check(w.realm === 'savanna' && w.name === 'BOOMERANG SAVANNA' && w.code === 'R-34', 'R-34: Boomerang Savanna');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.TOTEM) >= 3 && count(T.REED_GATE) >= 20 && count(T.ROPE) >= 20, `R-34: totems, reed gates and ropes (${count(T.TOTEM)}, ${count(T.REED_GATE)}, ${count(T.ROPE)})`);
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.guardian?.kind === 'thunder_rhino' && w.guardian.name === 'THUNDER RHINO', 'R-34: guardian Thunder Rhino');
+  for (const k of ['meerkat', 'hornbill', 'warthog', 'termite_soldier'] as const) check(w.enemies.some((e) => e.kind === k), `R-34: ${k}`);
+  check(w.music === 'savanna' && BGM.has('savanna'), `R-34: Sun on the Grass plays (${w.music})`);
+  for (const id of ['boomerang_throw', 'boomerang_whirr', 'boomerang_catch', 'boomerang_tink', 'totem_lit', 'rope_cut', 'bridge_drop', 'rope_regrow', 'log_thud', 'warthog_snort', 'rhino_paw', 'rhino_charge', 'rhino_crash', 'rhino_dazed', 'rhino_shake']) check(SFX.has(id), `R-34: sound ${id}`);
+  check(w.ropeLogs.length === 4, `R-34: two logs hang over the plain (${w.ropeLogs.length / 2})`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // Y throws it straight up at the high totem: the reed gate opens
+  put(64, 74);
+  idle(20);
+  let evs = stepRealmSession(s, input({ spin: true }), 700, 360);
+  check(sfx(evs, 'boomerang_throw') && w.boomerang !== null, 'R-34: Y throws the boomerang up');
+  evs.push(...idle(60));
+  check(sfx(evs, 'totem_lit') && tileAt(64, 67) === T.TOTEM_LIT && tileAt(68, 70) === T.AIR, 'R-34: the totem lights and its reed gate opens');
+  check(sfx(evs, 'boomerang_catch') && w.boomerang === null, 'R-34: the boomerang comes back to your hand');
+  // X throws it forward at a rope: the drawbridge comes down
+  put(106, 74);
+  idle(20);
+  evs = stepRealmSession(s, input({ right: true }), 700, 360);
+  put(106, 74);
+  idle(2);
+  evs = stepRealmSession(s, input({ fire: true }), 700, 360);
+  evs.push(...idle(60));
+  check(sfx(evs, 'rope_cut') && sfx(evs, 'bridge_drop') && tileAt(115, 74) === T.DECK, 'R-34: cutting the rope lets the drawbridge down');
+  // Debug 30 throws at once
+  check(Engine.pe_debug(s.handle, 30, 0) === 1 && w.boomerang === null, 'R-34: debug 30 throws');
+  idle(1);
+  check(w.boomerang !== null, 'R-34: the boomerang flies');
+  idle(80);
+  // The Rhino: a log on its head, then a stomp
+  Engine.pe_debug(s.handle, 3, 0);
+  put(250, 74);
+  idle(10);
+  let dazed = false;
+  for (let f = 0; f < 3000 && !dazed; f++) {
+    put(262, 74);
+    const g = w.guardian!;
+    const gx = g.x + g.w / 2;
+    if (g.state === 2 && Math.abs(gx - 262.5 * REALM_TILE) < 230 && Math.abs(gx - 262.5 * REALM_TILE) > 170 && w.boomerang === null && w.ropeLogs.includes(262)) {
+      Engine.pe_debug(s.handle, 30, 1);
+    }
+    idle(1);
+    dazed = w.guardian!.state === 3;
+  }
+  check(dazed && w.rhinoDrops >= 1, `R-34: a log knocks the Rhino dizzy (${w.rhinoDrops})`);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-34: you stomp the dizzy Rhino (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
 // Wonders (3.41): every now and then something wonderful happens in any
 // realm (pe_debug 27 starts one at once): an Orb Shower, Moon Hop, a
 // Guiding Wisp, Lucky Hour or a Wishing Star. None of it is saved
@@ -4306,4 +4452,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.41: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.44: TODAS LAS PRUEBAS PASARON 🦀🌍');

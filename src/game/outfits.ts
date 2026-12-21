@@ -262,6 +262,20 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#b91c1c', R: '#7f1d1d', w: '#fef3c7', y: '#fde68a', Y: '#fbbf24', b: '#1d4ed8', B: '#1e1b4b', u: '#a78bfa' },
   },
   {
+    id: 'herrero',
+    name: 'Smith',
+    realm: 32,
+    how: 'Beat the Brass Colossus (R-33)',
+    colors: { r: '#c2662d', R: '#7c3a14', w: '#e7e5e4', y: '#fde68a', Y: '#d4a017', b: '#374151', B: '#1f2937', u: '#f97316' },
+  },
+  {
+    id: 'rastreador',
+    name: 'Tracker',
+    realm: 33,
+    how: 'Beat the Thunder Rhino (R-34)',
+    colors: { r: '#eab308', R: '#a16207', w: '#fef3c7', y: '#fde68a', Y: '#f59e0b', b: '#7c4a26', B: '#4a2a12', u: '#65a30d' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,

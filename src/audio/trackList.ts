@@ -50,6 +50,8 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   { id: 'flipper', name: 'Extra Ball', desc: 'R-30: a fast, bright chiptune of rolling arpeggios and a punchy bass, with a little jackpot fanfare every few bars', icon: '🕹️' },
   { id: 'highlands', name: 'Over the Windmill Hills', desc: 'R-31: a whistling tin flute and a bouncy accordion in a breezy jig, with the sails of the windmills turning in the bass', icon: '🌾' },
   { id: 'theater', name: 'Waltz of the Strings', desc: 'R-32: a music-box waltz in 3/4 for an empty theatre, with a creaky barrel organ under it and a celesta that twinkles like the footlights', icon: '🎭' },
+  { id: 'foundry', name: 'Anvil Shuffle', desc: 'R-33: a swinging industrial shuffle in D minor, with anvil hits on the off-beats, a puffing tuba bass and a whistle that blows at the end of every shift', icon: '⚙️' },
+  { id: 'savanna', name: 'Sun on the Grass', desc: 'R-34: a warm, rolling groove in F with a kalimba melody, a marimba bass and hand drums that answer each other across the plain', icon: '🪃' },
   { id: 'power', name: 'Prism Rush', desc: 'Invincible with the Prism Star!', icon: '🌈' },
   { id: 'boss', name: 'Guardian', desc: 'The battle against the bosses', icon: '🔥' },
 ];

@@ -149,6 +149,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'tramoyista', title: 'Stagehand', desc: 'Switch the stage lamps 50 times' },
   { id: 'hilos_flojos', title: 'Slack Strings', desc: 'Make the Grand Marionette slump in the shadows 6 times' },
   { id: 'telon', title: 'Curtain Call', desc: 'Defeat the Grand Marionette' },
+  { id: 'engranaje', title: 'Cogwheel', desc: 'Turn the gears 60 times' },
+  { id: 'atasco', title: 'Spanner in the Works', desc: 'Jam a gear arm 25 times' },
+  { id: 'chatarra', title: 'Scrap Metal', desc: 'Defeat the Brass Colossus' },
+  { id: 'vuelve', title: 'It Always Comes Back', desc: 'Throw the boomerang 80 times' },
+  { id: 'recogedor', title: 'Fetch!', desc: 'Let the boomerang fetch 50 orbs' },
+  { id: 'estampida', title: 'Stampede Stopper', desc: 'Defeat the Thunder Rhino' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -250,6 +256,10 @@ interface Snapshot {
   showerOrbs: number;
   wishStars: number;
   lamps: number;
+  gearTurns: number;
+  gearJams: number;
+  throws: number;
+  fetched: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -354,6 +364,10 @@ function snap(w: RealmView): Snapshot {
     showerOrbs: w.showerOrbs ?? 0,
     wishStars: w.wishStars ?? 0,
     lamps: w.lampTurns ?? 0,
+    gearTurns: w.rotorTurns ?? 0,
+    gearJams: w.rotorJams ?? 0,
+    throws: w.boomerangThrows ?? 0,
+    fetched: w.boomerangOrbs ?? 0,
   };
 }
 
@@ -469,6 +483,10 @@ export class AchievementTracker {
     add('showerOrbs', now.showerOrbs - b.showerOrbs);
     add('wishStars', now.wishStars - b.wishStars);
     add('lamps', now.lamps - b.lamps);
+    add('gearTurns', now.gearTurns - b.gearTurns);
+    add('gearJams', now.gearJams - b.gearJams);
+    add('throws', now.throws - b.throws);
+    add('fetched', now.fetched - b.fetched);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -635,6 +653,12 @@ export class AchievementTracker {
       tramoyista: stats.lamps >= 50,
       hilos_flojos: w.realm === 'theater' && w.puppetSlumps >= 6,
       telon: w.realm === 'theater' && w.guardian?.defeated === true,
+      engranaje: stats.gearTurns >= 60,
+      atasco: stats.gearJams >= 25,
+      chatarra: w.realm === 'foundry' && w.guardian?.defeated === true,
+      vuelve: stats.throws >= 80,
+      recogedor: stats.fetched >= 50,
+      estampida: w.realm === 'savanna' && w.guardian?.defeated === true,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

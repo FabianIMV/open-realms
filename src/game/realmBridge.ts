@@ -372,6 +372,21 @@ interface StepDelta {
   puppetDir?: number;
   lampTurns?: number;
   puppetSlumps?: number;
+  rotorCool?: number;
+  colossusDir?: number;
+  rotorTurns?: number;
+  rotorJams?: number;
+  colossusBonks?: number;
+  boomCool?: number;
+  rhinoDir?: number;
+  boomerang?: number[] | null;
+  logs?: number[];
+  ropeLogs?: number[];
+  boomerangThrows?: number;
+  totemsLit?: number;
+  ropesCut?: number;
+  rhinoDrops?: number;
+  boomerangOrbs?: number;
   wonder?: number[];
   wonderOrbs?: number[];
   wisp?: number[];
@@ -810,6 +825,21 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     puppetDir: -1,
     lampTurns: 0,
     puppetSlumps: 0,
+    rotorCool: 0,
+    colossusDir: -1,
+    rotorTurns: 0,
+    rotorJams: 0,
+    colossusBonks: 0,
+    boomCool: 0,
+    rhinoDir: -1,
+    boomerang: null,
+    logs: [],
+    ropeLogs: [],
+    boomerangThrows: 0,
+    totemsLit: 0,
+    ropesCut: 0,
+    rhinoDrops: 0,
+    boomerangOrbs: 0,
     wonder: { kind: 0, timer: 0, total: 0 },
     wonderOrbs: [],
     wisp: null,
@@ -1214,6 +1244,22 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.puppetDir = d.puppetDir ?? -1;
   w.lampTurns = d.lampTurns ?? 0;
   w.puppetSlumps = d.puppetSlumps ?? 0;
+  w.rotorCool = d.rotorCool ?? 0;
+  w.colossusDir = d.colossusDir ?? -1;
+  w.rotorTurns = d.rotorTurns ?? 0;
+  w.rotorJams = d.rotorJams ?? 0;
+  w.colossusBonks = d.colossusBonks ?? 0;
+  w.boomCool = d.boomCool ?? 0;
+  w.rhinoDir = d.rhinoDir ?? -1;
+  const bm = d.boomerang;
+  w.boomerang = bm && bm.length >= 4 ? { x: bm[0], y: bm[1], back: bm[2] === 1, t: bm[3] } : null;
+  w.logs = d.logs ?? [];
+  w.ropeLogs = d.ropeLogs ?? [];
+  w.boomerangThrows = d.boomerangThrows ?? 0;
+  w.totemsLit = d.totemsLit ?? 0;
+  w.ropesCut = d.ropesCut ?? 0;
+  w.rhinoDrops = d.rhinoDrops ?? 0;
+  w.boomerangOrbs = d.boomerangOrbs ?? 0;
   {
     // 3.41 Wonders
     const wd = d.wonder ?? [];

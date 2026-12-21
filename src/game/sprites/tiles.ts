@@ -3290,6 +3290,126 @@ export function buildTileArt(): TileArt[] {
       add('bg_cabinet', pc);
     }
   }
+  // R-34 BOOMERANG SAVANNA: golden grass over red earth, the carved sun
+  // totems (dark, and glowing once lit), reed gates, ropes and the planks of
+  // a drawbridge deck
+  {
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      speckle(pc, 821 + v, hex('#b45309'), hex('#92400e'), hex('#c2410c'), 0.12, 0.08);
+      for (let x = 0; x < S; x++) {
+        const h = 3 + Math.floor(hash2(x, v, 823) * 3);
+        for (let y = 0; y < h; y++) pc.set(x, y, y === 0 ? hex('#fde68a') : y === h - 1 ? hex('#a16207') : hex('#eab308'));
+        if (hash2(x, v, 827) > 0.8) pc.set(x, 0, hex('#fef3c7'));
+      }
+      add(`t_savanna_grass_${v}`, pc);
+    }
+    {
+      const pc = canvas();
+      speckle(pc, 831, hex('#b45309'), hex('#92400e'), hex('#c2410c'), 0.14, 0.1);
+      add('t_savanna_dirt', pc);
+    }
+    const totem = (lit: number) => {
+      // A carved wooden head with a sun on its brow
+      const pc = canvas();
+      for (let y = 0; y < S; y++) for (let x = 2; x < 14; x++) pc.set(x, y, (x + y) % 7 === 0 ? hex('#5b3416') : hex('#7c4a26'));
+      pc.rect(2, 0, 12, 1, hex('#a0693a'));
+      const sun = lit < 0 ? hex('#57534e') : lit === 0 ? hex('#facc15') : hex('#fde68a');
+      pc.rect(6, 2, 4, 4, sun);
+      if (lit >= 0) for (const [x, y] of [[5, 1], [10, 1], [5, 6], [10, 6], [4, 3], [11, 4]]) pc.set(x, y, sun);
+      pc.rect(4, 9, 3, 2, lit < 0 ? hex('#1c1917') : hex('#fef3c7'));
+      pc.rect(9, 9, 3, 2, lit < 0 ? hex('#1c1917') : hex('#fef3c7'));
+      pc.rect(5, 13, 6, 1, hex('#1c1917'));
+      return pc;
+    };
+    add('t_totem', totem(-1));
+    add('t_totem_lit_0', totem(0));
+    add('t_totem_lit_1', totem(1));
+    {
+      const pc = canvas();
+      for (let x = 0; x < S; x++) for (let y = 0; y < S; y++) if (x % 3 !== 2) pc.set(x, y, (x + Math.floor(y / 5)) % 2 === 0 ? hex('#a3a34a') : hex('#84843a'));
+      pc.rect(0, 5, S, 1, hex('#5b3416'));
+      pc.rect(0, 11, S, 1, hex('#5b3416'));
+      add('t_reed_gate', pc);
+    }
+    {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        pc.set(7 + ((y >> 1) % 2), y, hex('#d4b483'));
+        pc.set(8 - ((y >> 1) % 2), y, hex('#9c7c4f'));
+      }
+      add('t_rope', pc);
+    }
+    {
+      const pc = canvas();
+      for (let x = 0; x < S; x++) {
+        for (let y = 0; y < 6; y++) pc.set(x, y, y === 0 ? hex('#c08457') : x % 4 === 3 ? hex('#5b3416') : hex('#a0693a'));
+      }
+      pc.rect(0, 6, S, 1, hex('#d4b483'));
+      add('t_deck', pc);
+    }
+  }
+  // R-33 GEARWORK FOUNDRY: riveted iron floor plates, soot-black brick, the
+  // brass hub of a gear and its iron arm (lying flat or standing up)
+  {
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const plate = (x + v * 8) % 16 === 0 || y === S - 1;
+          let c = plate ? hex('#1f2937') : hash2(x, y, 801 + v) > 0.88 ? hex('#4b5563') : hex('#565e6b');
+          if (y === 0) c = hex('#9ca3af');
+          if (y === 1 && !plate) c = hex('#6b7280');
+          pc.set(x, y, c);
+        }
+      }
+      pc.set(3 + v * 8, 3, hex('#d1d5db'));
+      pc.set(12 - v * 8 + 8 * v, 3, hex('#d1d5db'));
+      add(`t_foundry_floor_${v}`, pc);
+    }
+    {
+      const pc = canvas();
+      cobble(pc, 811, hex('#3f2a24'), hex('#1c1210'), hex('#5b3a30'), 4);
+      for (let x = 0; x < S; x++) if (hash2(x, 3, 813) > 0.75) pc.set(x, 15, hex('#f97316', 120));
+      add('t_foundry_wall', pc);
+    }
+    for (let f = 0; f < 2; f++) {
+      // The hub: a brass cog with an axle (its teeth turn a little)
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const dx = x - 7.5;
+          const dy = y - 7.5;
+          const d = Math.hypot(dx, dy);
+          const a = Math.atan2(dy, dx) + f * 0.4;
+          const tooth = Math.cos(a * 8) > 0.3;
+          if (d < 4.5) pc.set(x, y, d < 2 ? hex('#374151') : hex('#facc15'));
+          else if (d < 6.5) pc.set(x, y, hex('#d4a017'));
+          else if (d < 8 && tooth) pc.set(x, y, hex('#92600a'));
+        }
+      }
+      add(`t_hub_${f}`, pc);
+    }
+    for (const vert of [false, true]) {
+      // The arm: an iron girder with rivets and a brass edge
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          // Flat arms sit flush with the top of their cells (you stand on
+          // them); standing arms are centred
+          const a = vert ? x : y;
+          const b = vert ? y : x;
+          const lo = vert ? 2 : 0;
+          const hi = vert ? 13 : 12;
+          if (a < lo || a > hi) continue;
+          let c = a === lo ? hex('#d4a017') : a === hi ? hex('#92600a') : hex('#6b7280');
+          if (a > lo + 1 && a < hi - 1 && b % 8 === 3 && (a === lo + 2 || a === hi - 2)) c = hex('#d1d5db');
+          pc.set(x, y, c);
+        }
+      }
+      add(vert ? 't_arm_v' : 't_arm_h', pc);
+    }
+  }
   // R-32 SHADOW PLAYHOUSE: worn stage boards, the painted black walls of the
   // wings, cardboard flats, the shadows they cast (a crisp violet edge you
   // stand on over a soft body of darkness) and the paper screens, lit and in

@@ -48,6 +48,10 @@ const plan: Array<{
   wonder?: number;
   /** 3.42 (R-32): the lamp after placing the player (pe_debug 28: 0 left, 1 house lights, 2 right) */
   lamp?: number;
+  /** 3.43 (R-33): the gears after placing the player (pe_debug 29) */
+  gears?: number;
+  /** 3.44 (R-34): throw the boomerang after placing the player (pe_debug 30: 0 forward, 1 up) */
+  throwB?: number;
   realm: number;
   name: string;
   shrine?: number;
@@ -395,6 +399,14 @@ const plan: Array<{
   { realm: 31, name: 'frame_theater_loft', frames: 30, pos: [121, 59], lamp: 0 },
   { realm: 31, name: 'frame_theater_catwalk', frames: 30, pos: [164, 39], lamp: 0 },
   { realm: 31, name: 'frame_theater_boss', frames: 100, boss: true, pos: [250, 74], lamp: 2 },
+  { realm: 32, name: 'frame_foundry_row', frames: 60, input: { right: true } },
+  { realm: 32, name: 'frame_foundry_gap', frames: 20, pos: [63, 74], gears: 3 },
+  { realm: 32, name: 'frame_foundry_stairs', frames: 20, pos: [110, 74], gears: 1 },
+  { realm: 32, name: 'frame_foundry_boss', frames: 100, boss: true, pos: [266, 74] },
+  { realm: 33, name: 'frame_savanna_camp', frames: 60, input: { right: true } },
+  { realm: 33, name: 'frame_savanna_totem', frames: 12, pos: [64, 74], throwB: 1 },
+  { realm: 33, name: 'frame_savanna_gorge', frames: 40, pos: [106, 74], throwB: 0 },
+  { realm: 33, name: 'frame_savanna_boss', frames: 100, boss: true, pos: [258, 74] },
   { realm: 0, name: 'frame_wonder_shower', frames: 150, pos: [60, 38], wonder: 1 },
   { realm: 0, name: 'frame_wonder_moon', frames: 1, pos: [60, 38], wonder: 2, actions: [[{ jump: true }, 40]] },
   { realm: 0, name: 'frame_wonder_wisp', frames: 70, pos: [60, 38], wonder: 3 },
@@ -518,6 +530,8 @@ for (const p of plan) {
   if (p.wind != null) Engine.pe_debug(s.handle, 26, p.wind);
   if (p.wonder != null) Engine.pe_debug(s.handle, 27, p.wonder);
   if (p.lamp != null) Engine.pe_debug(s.handle, 28, p.lamp);
+  if (p.gears != null) Engine.pe_debug(s.handle, 29, p.gears);
+  if (p.throwB != null) Engine.pe_debug(s.handle, 30, p.throwB);
   if (p.lights != null) Engine.pe_debug(s.handle, 21, p.lights);
   if (p.clip != null) Engine.pe_debug(s.handle, 22, p.clip);
   if (p.esc != null) Engine.pe_debug(s.handle, 23, p.esc);

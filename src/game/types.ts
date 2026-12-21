@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair' | 'flipper' | 'highlands' | 'theater';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair' | 'flipper' | 'highlands' | 'theater' | 'foundry' | 'savanna';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -58,6 +58,8 @@ export type BgmTrackId =
   | 'flipper'
   | 'highlands'
   | 'theater'
+  | 'foundry'
+  | 'savanna'
   | 'power'
   | 'boss';
 
@@ -99,6 +101,8 @@ export const ALL_BGM: BgmTrackId[] = [
   'flipper',
   'highlands',
   'theater',
+  'foundry',
+  'savanna',
   'power',
   'boss',
 ];
@@ -373,6 +377,27 @@ export const ALL_SFX = [
   'puppet_stamp',
   'puppet_rise',
   'puppet_slump',
+  'gear_turn',
+  'gear_jam',
+  'colossus_step',
+  'colossus_vent',
+  'colossus_bonk',
+  'colossus_wake',
+  'boomerang_throw',
+  'boomerang_whirr',
+  'boomerang_catch',
+  'boomerang_tink',
+  'totem_lit',
+  'rope_cut',
+  'bridge_drop',
+  'rope_regrow',
+  'log_thud',
+  'warthog_snort',
+  'rhino_paw',
+  'rhino_charge',
+  'rhino_crash',
+  'rhino_dazed',
+  'rhino_shake',
   'grow',
   'gargoyle',
   'gate_close',
@@ -786,8 +811,27 @@ export const T = {
   SCREEN_DARK: 187,
   /** Shadow body (R-32): just darkness */
   SHADOW_FILL: 188,
+  /** Foundry floor plates and brick (R-33) */
+  FOUNDRY_FLOOR: 189,
+  FOUNDRY_WALL: 190,
+  /** Gear hub (R-33): solid */
+  HUB: 191,
+  /** Gear arm (R-33): solid; turns a quarter turn with X or Y */
+  ARM: 192,
+  /** Golden grass and red earth (R-34) */
+  SAVANNA_GRASS: 193,
+  SAVANNA_DIRT: 194,
+  /** Sun totem (R-34): solid; the boomerang lights it and opens its gates */
+  TOTEM: 195,
+  TOTEM_LIT: 196,
+  /** Reed gate (R-34): solid until its totem is lit */
+  REED_GATE: 197,
+  /** Rope (R-34): the boomerang cuts it */
+  ROPE: 198,
+  /** Drawbridge deck (R-34): one-way */
+  DECK: 199,
 } as const;
-export const TILE_COUNT = 189;
+export const TILE_COUNT = 200;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -856,7 +900,9 @@ export function isSolidTile(t: number): boolean {
     t === T.SAIL_EAST_UP ||
     t === T.SHADOW ||
     t === T.SHADOW_FILL ||
-    t === T.SCREEN_DARK
+    t === T.SCREEN_DARK ||
+    t === T.ROPE ||
+    t === T.DECK
   );
 }
 
@@ -992,9 +1038,17 @@ export type EnemyKind =
   | 'stage_rat'
   | 'marionette'
   | 'spotlight_moth'
+  | 'spark_mite'
+  | 'cog_crab'
+  | 'steam_imp'
+  | 'rivet_bat'
+  | 'meerkat'
+  | 'hornbill'
+  | 'warthog'
+  | 'termite_soldier'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff' | 'jackpot_warden' | 'tempest_kite' | 'grand_marionette';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff' | 'jackpot_warden' | 'tempest_kite' | 'grand_marionette' | 'brass_colossus' | 'thunder_rhino';
 
 export type PickupKind =
   | 'orb'
@@ -1117,7 +1171,12 @@ export type DecorKind =
   | 'curtain'
   | 'footlights'
   | 'costume_rack'
-  | 'prompt_box';
+  | 'prompt_box'
+  | 'gear_pile'
+  | 'steam_pipe'
+  | 'acacia'
+  | 'termite_mound'
+  | 'talking_drum';
 
 export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel' | 'confetti' | 'tilt_spark';
 
@@ -1890,6 +1949,27 @@ export interface RealmView {
   /** R-32: lamps switched and times the Marionette's strings went slack */
   lampTurns: number;
   puppetSlumps: number;
+  /** R-33: the cooldown of turning the gears and the way the Brass Colossus
+   * walks; gear turns, jams and bonks on the Colossus */
+  rotorCool: number;
+  colossusDir: number;
+  rotorTurns: number;
+  rotorJams: number;
+  colossusBonks: number;
+  /** R-34: the cooldown between throws, where the Thunder Rhino faces, the
+   * boomerang in flight, falling logs (flat [x, y, ...]) and logs that still
+   * hang over the plain (flat [col, row, ...]) */
+  boomCool: number;
+  rhinoDir: number;
+  boomerang: { x: number; y: number; back: boolean; t: number } | null;
+  logs: number[];
+  ropeLogs: number[];
+  /** R-34: throws, totems lit, ropes cut, logs on the Rhino, orbs fetched */
+  boomerangThrows: number;
+  totemsLit: number;
+  ropesCut: number;
+  rhinoDrops: number;
+  boomerangOrbs: number;
   /** 3.41 Wonders (any realm): the wonder going on (kind 0 none, 1 Orb
    * Shower, 2 Moon Hop, 3 Guiding Wisp, 4 Lucky Hour, 5 Wishing Star), its
    * frames left and how long it lasts; the shower orbs, the wisp (with what
@@ -2256,6 +2336,26 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'RIGHT LAMP',
     accent: '#a78bfa',
   },
+  {
+    id: 'foundry',
+    code: 'R-33',
+    name: 'GEARWORK FOUNDRY',
+    tagline: 'Every gear turns at once: swing the iron arms into bridges, steps and gates, and stand in an arm\'s way to hold its gear while the others turn',
+    guardianName: 'BRASS COLOSSUS',
+    toolX: 'TURN LEFT',
+    toolY: 'TURN RIGHT',
+    accent: '#d4a017',
+  },
+  {
+    id: 'savanna',
+    code: 'R-34',
+    name: 'BOOMERANG SAVANNA',
+    tagline: 'Throw the boomerang forward or straight up: it lights sun totems, cuts the ropes of drawbridges and brings orbs back to your hand',
+    guardianName: 'THUNDER RHINO',
+    toolX: 'THROW',
+    toolY: 'THROW UP',
+    accent: '#f59e0b',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -2371,6 +2471,12 @@ export interface PlayerStats {
   wishStars: number;
   /** 3.42: lamps switched in R-32 */
   lamps: number;
+  /** 3.43: gear turns and jams in R-33 */
+  gearTurns: number;
+  gearJams: number;
+  /** 3.44: boomerang throws and orbs it fetched in R-34 */
+  throws: number;
+  fetched: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */
