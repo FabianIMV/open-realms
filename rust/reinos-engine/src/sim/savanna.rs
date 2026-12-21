@@ -372,8 +372,8 @@ impl RealmWorld {
                 if g.kind == GuardianKind::ThunderRhino
                     && g.active
                     && !g.defeated
-                    && l.x > g.x - 8.0
-                    && l.x < g.x + g.w + 8.0
+                    && l.x > g.x - 20.0
+                    && l.x < g.x + g.w + 20.0
                     && l.y + 12.0 > g.y
                     && l.y < g.y + g.h
                 {
