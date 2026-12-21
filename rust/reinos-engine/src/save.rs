@@ -189,6 +189,16 @@ impl RealmWorld {
                 }
             }
         }
+        // R-33: the gear arms are saved as they were built (the rotors'
+        // directions are saved apart and the arms laid again on load)
+        if self.realm == RealmId::Foundry {
+            for (i, t) in tiles.iter_mut().enumerate() {
+                let p = self.pristine_tiles.get(i).copied().unwrap_or(*t);
+                if *t == tile::ARM || p == tile::ARM {
+                    *t = p;
+                }
+            }
+        }
         // R-29: the air in the inflatables isn't saved
         for (i, t) in tiles.iter_mut().enumerate() {
             if let Some(&p) = self.pristine_tiles.get(i) {
@@ -512,6 +522,15 @@ impl RealmWorld {
         // strings went slack. The shadows are cast again when the game loads.
         if self.realm == RealmId::Theater {
             kv("teatro", format!("{},{},{}", self.lamp, self.lamp_turns, self.puppet_slumps));
+        }
+        // R-33 (3.43): the rotors' directions (one digit each), gear turns,
+        // jams and bonks on the Colossus
+        if self.realm == RealmId::Foundry {
+            let dirs: String = self.rotors.iter().map(|r| char::from(b'0' + r.dir % 4)).collect();
+            kv(
+                "fundicion",
+                format!("{},{},{},{}", dirs, self.rotor_turns, self.rotor_jams, self.colossus_bonks),
+            );
         }
         kv(
             "vetas",
@@ -1006,6 +1025,26 @@ impl RealmWorld {
         }
         if self.realm == RealmId::Theater {
             self.reset_shadows();
+        }
+        // R-33 Gearwork Foundry (3.43): optional, older saves don't have it
+        if let Some(v) = map.get("fundicion") {
+            let f: Vec<&str> = v.split(',').collect();
+            if f.len() == 4 {
+                let dirs = f[0].as_bytes();
+                if dirs.len() == self.rotors.len() {
+                    for (k, &d) in dirs.iter().enumerate() {
+                        if d.is_ascii_digit() {
+                            self.rotors[k].dir = (d - b'0') % 4;
+                        }
+                    }
+                }
+                self.rotor_turns = f[1].parse::<i32>().unwrap_or(0).max(0);
+                self.rotor_jams = f[2].parse::<i32>().unwrap_or(0).max(0);
+                self.colossus_bonks = f[3].parse::<i32>().unwrap_or(0).max(0);
+            }
+        }
+        if self.realm == RealmId::Foundry {
+            self.set_arms_now();
         }
         // Wonders (3.41): optional, older saves don't have it
         if let Some(v) = map.get("maravillas") {

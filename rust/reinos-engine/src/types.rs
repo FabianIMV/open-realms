@@ -41,10 +41,11 @@ pub enum RealmId {
     Flipper = 29,
     Highlands = 30,
     Theater = 31,
+    Foundry = 32,
 }
 
-/// Number of realms (R-1 to R-32)
-pub const REALM_COUNT: usize = 32;
+/// Number of realms (R-1 to R-33)
+pub const REALM_COUNT: usize = 33;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -80,7 +81,8 @@ impl RealmId {
             28 => RealmId::Fair,
             29 => RealmId::Flipper,
             30 => RealmId::Highlands,
-            _ => RealmId::Theater,
+            31 => RealmId::Theater,
+            _ => RealmId::Foundry,
         }
     }
 
@@ -118,6 +120,7 @@ impl RealmId {
             RealmId::Flipper => "flipper",
             RealmId::Highlands => "highlands",
             RealmId::Theater => "theater",
+            RealmId::Foundry => "foundry",
         }
     }
 }
@@ -517,7 +520,15 @@ pub mod tile {
     /// Shadow body (R-32): the rest of a prop's shadow, under its edge. Just
     /// darkness: you move through it
     pub const SHADOW_FILL: u8 = 188;
-    pub const COUNT: u8 = 189;
+    /// Foundry floor plates and brick walls (R-33)
+    pub const FOUNDRY_FLOOR: u8 = 189;
+    pub const FOUNDRY_WALL: u8 = 190;
+    /// Gear hub (R-33): a solid brass hub; its rotor's arm turns around it
+    pub const HUB: u8 = 191;
+    /// Gear arm (R-33): a solid iron arm. X and Y turn every arm a quarter
+    /// turn around its hub
+    pub const ARM: u8 = 192;
+    pub const COUNT: u8 = 193;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -646,6 +657,8 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::FLIP_RAIL
             | tile::STAGE_FLOOR
             | tile::STAGE_WALL
+            | tile::FOUNDRY_FLOOR
+            | tile::FOUNDRY_WALL
     )
 }
 
@@ -1052,6 +1065,14 @@ pub enum EnemyKind {
     Marionette,
     /// Spotlight moth (R-32): flutters toward the burning lamp and swoops
     SpotlightMoth,
+    /// Spark mite (R-33): a skittering spark that darts at you and hops
+    SparkMite,
+    /// Cog crab (R-33): a slow brass crab, two hits
+    CogCrab,
+    /// Steam imp (R-33): a grinning puff of steam that drifts toward you
+    SteamImp,
+    /// Rivet bat (R-33): hangs from the girders and swoops below
+    RivetBat,
 }
 
 impl EnemyKind {
@@ -1090,6 +1111,8 @@ impl EnemyKind {
                 | EnemyKind::Kestrel
                 | EnemyKind::Marionette
                 | EnemyKind::SpotlightMoth
+                | EnemyKind::SteamImp
+                | EnemyKind::RivetBat
         )
     }
 
@@ -1204,6 +1227,10 @@ impl EnemyKind {
             EnemyKind::StageRat => "stage_rat",
             EnemyKind::Marionette => "marionette",
             EnemyKind::SpotlightMoth => "spotlight_moth",
+            EnemyKind::SparkMite => "spark_mite",
+            EnemyKind::CogCrab => "cog_crab",
+            EnemyKind::SteamImp => "steam_imp",
+            EnemyKind::RivetBat => "rivet_bat",
         }
     }
 
@@ -1313,6 +1340,10 @@ impl EnemyKind {
             EnemyKind::StageRat => (22.0, 16.0, 1),
             EnemyKind::Marionette => (22.0, 30.0, 1),
             EnemyKind::SpotlightMoth => (24.0, 20.0, 1),
+            EnemyKind::SparkMite => (18.0, 16.0, 1),
+            EnemyKind::CogCrab => (28.0, 20.0, 2),
+            EnemyKind::SteamImp => (24.0, 24.0, 1),
+            EnemyKind::RivetBat => (26.0, 18.0, 1),
         }
     }
 
@@ -1510,6 +1541,10 @@ pub enum GuardianKind {
     /// over its stage and stamps sparks off the boards. Stomps bounce off it
     /// while it's lit; drop a prop's shadow over it and its strings go slack
     GrandMarionette,
+    /// Brass Colossus (R-33): a steam-driven giant that stomps across its
+    /// forge and spits rivets. Stomps clang off it; swing the great gear arm
+    /// down onto its head and it sits dazed, open to stomps
+    BrassColossus,
 }
 
 impl GuardianKind {
@@ -1547,6 +1582,7 @@ impl GuardianKind {
             GuardianKind::JackpotWarden => "jackpot_warden",
             GuardianKind::TempestKite => "tempest_kite",
             GuardianKind::GrandMarionette => "grand_marionette",
+            GuardianKind::BrassColossus => "brass_colossus",
         }
     }
 }
@@ -2019,6 +2055,10 @@ pub enum DecorKind {
     Footlights,
     CostumeRack,
     PromptBox,
+    /// Gear pile and steam pipe of the Gearwork Foundry (R-33; its furnaces
+    /// and anvils are the ones of the Ember Volcano)
+    GearPile,
+    SteamPipe,
 }
 
 impl DecorKind {
@@ -2122,6 +2162,8 @@ impl DecorKind {
             DecorKind::Footlights => "footlights",
             DecorKind::CostumeRack => "costume_rack",
             DecorKind::PromptBox => "prompt_box",
+            DecorKind::GearPile => "gear_pile",
+            DecorKind::SteamPipe => "steam_pipe",
         }
     }
 }
@@ -2405,6 +2447,16 @@ pub struct Caster {
     pub h: i32,
     pub len: i32,
     pub cur: i32,
+}
+
+/// R-33: a gear rotor: its hub at (c, r) and one arm `len` cells long
+/// pointing `dir` (0 north, 1 east, 2 south, 3 west)
+#[derive(Clone, Copy, Debug)]
+pub struct Rotor {
+    pub c: i32,
+    pub r: i32,
+    pub len: i32,
+    pub dir: u8,
 }
 
 /// Rayo: aviso en la columna `x` y luego impacto.
@@ -3390,6 +3442,16 @@ pub struct RealmWorld {
     /// R-32: lamps switched and times the Marionette's strings went slack
     pub lamp_turns: i32,
     pub puppet_slumps: i32,
+    /// R-33: the gear rotors, the cooldown of turning them, and the way the
+    /// Brass Colossus walks (not saved)
+    pub rotors: Vec<Rotor>,
+    pub rotor_cool: i32,
+    pub colossus_dir: f32,
+    /// R-33: times the gears were turned, rotors jammed and the Colossus
+    /// bonked by an arm
+    pub rotor_turns: i32,
+    pub rotor_jams: i32,
+    pub colossus_bonks: i32,
     /// 3.41 Wonders (every realm): the wonder going on (0 none) and its
     /// frames left, the frames before the next one can start, how far you
     /// walked since the last one (and your x last frame), the orbs of an

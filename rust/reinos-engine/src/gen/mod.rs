@@ -36,6 +36,7 @@ mod fair;
 pub(crate) mod flipper;
 mod highlands;
 mod theater;
+mod foundry;
 
 use crate::types::*;
 
@@ -534,6 +535,12 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         puppet_dir: -1.0,
         lamp_turns: 0,
         puppet_slumps: 0,
+        rotors: Vec::new(),
+        rotor_cool: 0,
+        colossus_dir: -1.0,
+        rotor_turns: 0,
+        rotor_jams: 0,
+        colossus_bonks: 0,
         wonder: 0,
         wonder_timer: 0,
         wonder_wait: crate::sim::wonders::FIRST_WAIT,
@@ -1394,7 +1401,8 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         28 => fair::build(),
         29 => flipper::build(),
         30 => highlands::build(),
-        _ => theater::build(),
+        31 => theater::build(),
+        _ => foundry::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los

@@ -36,6 +36,7 @@ pub(crate) mod fair;
 pub(crate) mod flipper;
 pub(crate) mod highlands;
 pub(crate) mod theater;
+pub(crate) mod foundry;
 pub(crate) mod wonders;
 pub mod home;
 mod fishing;
@@ -297,6 +298,13 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "theater"
             }
         }
+        RealmId::Foundry => {
+            if pr > 80 {
+                "caves"
+            } else {
+                "foundry"
+            }
+        }
     }
 }
 
@@ -420,6 +428,7 @@ impl RealmWorld {
         self.flipper_reset();
         self.highlands_reset();
         self.theater_reset();
+        self.foundry_reset();
         self.wonders_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
@@ -456,6 +465,7 @@ impl RealmWorld {
         self.flipper_reset();
         self.highlands_reset();
         self.theater_reset();
+        self.foundry_reset();
         self.wonders_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
@@ -774,6 +784,7 @@ impl RealmWorld {
         self.update_flipper(&mut events, input);
         self.update_highlands(&mut events);
         self.update_theater(&mut events);
+        self.update_foundry(&mut events);
         self.update_wonders(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);

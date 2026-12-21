@@ -1009,6 +1009,10 @@ impl RealmWorld {
             j.kint("lampCool", self.lamp_cool as i64);
             j.kint("puppetDir", if self.puppet_dir < 0.0 { -1 } else { 1 });
         }
+        if self.realm == RealmId::Foundry {
+            j.kint("rotorCool", self.rotor_cool as i64);
+            j.kint("colossusDir", if self.colossus_dir < 0.0 { -1 } else { 1 });
+        }
         if self.realm == RealmId::Flipper {
             fn flat(j: &mut Json, key: &str, vals: &[f32]) {
                 j.key(key);
@@ -1229,6 +1233,9 @@ impl RealmWorld {
         j.kint("kiteDrops", self.kite_drops as i64);
         j.kint("lampTurns", self.lamp_turns as i64);
         j.kint("puppetSlumps", self.puppet_slumps as i64);
+        j.kint("rotorTurns", self.rotor_turns as i64);
+        j.kint("rotorJams", self.rotor_jams as i64);
+        j.kint("colossusBonks", self.colossus_bonks as i64);
         j.kint("wondersSeen", self.wonders_seen as i64);
         j.kint("showerOrbs", self.shower_orbs as i64);
         j.kint("wishStars", self.wish_stars as i64);

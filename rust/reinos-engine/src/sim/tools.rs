@@ -298,6 +298,14 @@ impl RealmWorld {
                     self.lamp_tool(events, 1);
                 }
             }
+            RealmId::Foundry => {
+                // X: every gear a quarter turn left; Y: right
+                if fire_pressed {
+                    self.gear_tool(events, -1);
+                } else if spin_pressed {
+                    self.gear_tool(events, 1);
+                }
+            }
             RealmId::Fair => {
                 // X: the pump; Y: the valve
                 if fire_pressed {
@@ -935,6 +943,10 @@ impl RealmWorld {
             RealmId::Theater => {
                 self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
                 self.fx(fxk::SPARKLE, cx, fy, fxc::PURPLE, 12);
+            }
+            RealmId::Foundry => {
+                self.fx(fxk::RING, cx, fy, fxc::ORANGE, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::YELLOW, 12);
             }
         }
 
