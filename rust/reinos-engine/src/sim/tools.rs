@@ -290,6 +290,14 @@ impl RealmWorld {
                     self.wind_tool(events);
                 }
             }
+            RealmId::Theater => {
+                // X: the left lamp; Y: the right lamp (the same again: house lights)
+                if fire_pressed {
+                    self.lamp_tool(events, -1);
+                } else if spin_pressed {
+                    self.lamp_tool(events, 1);
+                }
+            }
             RealmId::Fair => {
                 // X: the pump; Y: the valve
                 if fire_pressed {
@@ -923,6 +931,10 @@ impl RealmWorld {
             RealmId::Highlands => {
                 self.fx(fxk::RING, cx, fy, fxc::SKY, 18);
                 self.fx(fxk::DUST, cx, fy, fxc::GREEN, 12);
+            }
+            RealmId::Theater => {
+                self.fx(fxk::RING, cx, fy, fxc::YELLOW, 18);
+                self.fx(fxk::SPARKLE, cx, fy, fxc::PURPLE, 12);
             }
         }
 

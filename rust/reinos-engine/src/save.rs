@@ -179,6 +179,16 @@ impl RealmWorld {
                 tiles[i] = self.pristine_tiles.get(i).copied().unwrap_or(tiles[i]);
             }
         }
+        // R-32: shadows aren't saved (the lamp is: they're cast again on load)
+        if self.realm == RealmId::Theater {
+            for t in tiles.iter_mut() {
+                match *t {
+                    tile::SHADOW | tile::SHADOW_FILL => *t = tile::AIR,
+                    tile::SCREEN_DARK => *t = tile::SCREEN,
+                    _ => {}
+                }
+            }
+        }
         // R-29: the air in the inflatables isn't saved
         for (i, t) in tiles.iter_mut().enumerate() {
             if let Some(&p) = self.pristine_tiles.get(i) {
@@ -497,6 +507,11 @@ impl RealmWorld {
                     self.wind, self.wind_turns, self.glider_opens, self.updraft_rides, self.ram_stops, self.kite_drops
                 ),
             );
+        }
+        // R-32 (3.42): the lamp, lamps switched and times the Marionette's
+        // strings went slack. The shadows are cast again when the game loads.
+        if self.realm == RealmId::Theater {
+            kv("teatro", format!("{},{},{}", self.lamp, self.lamp_turns, self.puppet_slumps));
         }
         kv(
             "vetas",
@@ -979,6 +994,18 @@ impl RealmWorld {
         }
         if self.realm == RealmId::Highlands {
             self.set_sails_now();
+        }
+        // R-32 Shadow Playhouse (3.42): optional, older saves don't have it
+        if let Some(v) = map.get("teatro") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 3 {
+                self.lamp = f[0].clamp(-1, 1);
+                self.lamp_turns = f[1].max(0);
+                self.puppet_slumps = f[2].max(0);
+            }
+        }
+        if self.realm == RealmId::Theater {
+            self.reset_shadows();
         }
         // Wonders (3.41): optional, older saves don't have it
         if let Some(v) = map.get("maravillas") {

@@ -40,10 +40,11 @@ pub enum RealmId {
     Fair = 28,
     Flipper = 29,
     Highlands = 30,
+    Theater = 31,
 }
 
-/// Number of realms (R-1 to R-31)
-pub const REALM_COUNT: usize = 31;
+/// Number of realms (R-1 to R-32)
+pub const REALM_COUNT: usize = 32;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -78,7 +79,8 @@ impl RealmId {
             27 => RealmId::Plaza,
             28 => RealmId::Fair,
             29 => RealmId::Flipper,
-            _ => RealmId::Highlands,
+            30 => RealmId::Highlands,
+            _ => RealmId::Theater,
         }
     }
 
@@ -115,6 +117,7 @@ impl RealmId {
             RealmId::Fair => "fair",
             RealmId::Flipper => "flipper",
             RealmId::Highlands => "highlands",
+            RealmId::Theater => "theater",
         }
     }
 }
@@ -498,13 +501,32 @@ pub mod tile {
     /// Updraft vent (R-31): a solid grate. While your pinwheel glider is open
     /// above it, its warm air lifts you
     pub const UPDRAFT: u8 = 181;
-    pub const COUNT: u8 = 182;
+    /// Stage boards and the walls of the Shadow Playhouse (R-32)
+    pub const STAGE_FLOOR: u8 = 182;
+    pub const STAGE_WALL: u8 = 183;
+    /// Cardboard prop (R-32): a solid flat of painted scenery. While a lamp
+    /// burns it casts a shadow away from it
+    pub const PROP: u8 = 184;
+    /// Shadow edge (R-32): the top row of a prop's shadow. You stand on it
+    /// and jump through it from below; it comes and goes with the lamp
+    pub const SHADOW: u8 = 185;
+    /// Paper screen, lit (R-32): a wall
+    pub const SCREEN: u8 = 186;
+    /// Paper screen in shadow (R-32): dark, you walk right through it
+    pub const SCREEN_DARK: u8 = 187;
+    /// Shadow body (R-32): the rest of a prop's shadow, under its edge. Just
+    /// darkness: you move through it
+    pub const SHADOW_FILL: u8 = 188;
+    pub const COUNT: u8 = 189;
 }
 
 pub fn is_solid(t: u8) -> bool {
     !matches!(
         t,
         tile::AIR
+            | tile::SHADOW
+            | tile::SHADOW_FILL
+            | tile::SCREEN_DARK
             | tile::VINE
             | tile::WATER
             | tile::KELP
@@ -622,6 +644,8 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::FLIP_FLOOR
             | tile::FLIP_WALL
             | tile::FLIP_RAIL
+            | tile::STAGE_FLOOR
+            | tile::STAGE_WALL
     )
 }
 
@@ -654,6 +678,7 @@ pub fn is_one_way(t: u8, is_night: bool) -> bool {
         || t == tile::FLIP_RAIL
         || t == tile::SAIL_WEST
         || t == tile::SAIL_EAST
+        || t == tile::SHADOW
         || (t == tile::NIGHT_PLAT && is_night)
 }
 
@@ -1017,6 +1042,16 @@ pub enum EnemyKind {
     /// its tracks and leaves it dizzy (harmless for a while); a tailwind
     /// makes it faster
     WoollyRam,
+    /// Shadow hound (R-32): a hand-shadow dog that runs at you while a lamp
+    /// burns and fades away under the house lights
+    ShadowHound,
+    /// Stage rat (R-32): scurries along the boards and hops
+    StageRat,
+    /// Marionette (R-32): dangles on its string and drops on you when you
+    /// pass below, then it's reeled back up
+    Marionette,
+    /// Spotlight moth (R-32): flutters toward the burning lamp and swoops
+    SpotlightMoth,
 }
 
 impl EnemyKind {
@@ -1053,6 +1088,8 @@ impl EnemyKind {
                 | EnemyKind::CourtGull
                 | EnemyKind::ScoreSprite
                 | EnemyKind::Kestrel
+                | EnemyKind::Marionette
+                | EnemyKind::SpotlightMoth
         )
     }
 
@@ -1163,6 +1200,10 @@ impl EnemyKind {
             EnemyKind::Tumbleweed => "tumbleweed",
             EnemyKind::Kestrel => "kestrel",
             EnemyKind::WoollyRam => "woolly_ram",
+            EnemyKind::ShadowHound => "shadow_hound",
+            EnemyKind::StageRat => "stage_rat",
+            EnemyKind::Marionette => "marionette",
+            EnemyKind::SpotlightMoth => "spotlight_moth",
         }
     }
 
@@ -1268,6 +1309,10 @@ impl EnemyKind {
             EnemyKind::Tumbleweed => (24.0, 24.0, 1),
             EnemyKind::Kestrel => (28.0, 20.0, 1),
             EnemyKind::WoollyRam => (30.0, 26.0, 2),
+            EnemyKind::ShadowHound => (30.0, 22.0, 1),
+            EnemyKind::StageRat => (22.0, 16.0, 1),
+            EnemyKind::Marionette => (22.0, 30.0, 1),
+            EnemyKind::SpotlightMoth => (24.0, 20.0, 1),
         }
     }
 
@@ -1461,6 +1506,10 @@ pub enum GuardianKind {
     /// wind blows. Calm the wind (Y) and it flutters down to the grass, where
     /// it can be stomped; when it takes off again it whips the wind back up
     TempestKite,
+    /// Grand Marionette (R-32): a huge puppet that dances on its strings
+    /// over its stage and stamps sparks off the boards. Stomps bounce off it
+    /// while it's lit; drop a prop's shadow over it and its strings go slack
+    GrandMarionette,
 }
 
 impl GuardianKind {
@@ -1497,6 +1546,7 @@ impl GuardianKind {
             GuardianKind::GrandPuff => "grand_puff",
             GuardianKind::JackpotWarden => "jackpot_warden",
             GuardianKind::TempestKite => "tempest_kite",
+            GuardianKind::GrandMarionette => "grand_marionette",
         }
     }
 }
@@ -1963,6 +2013,12 @@ pub enum DecorKind {
     /// Windmill and hay bale of the Windmill Highlands (R-31)
     Windmill,
     HayBale,
+    /// Velvet curtain, footlight row, costume rack and prompter's box of the
+    /// Shadow Playhouse (R-32)
+    Curtain,
+    Footlights,
+    CostumeRack,
+    PromptBox,
 }
 
 impl DecorKind {
@@ -2062,6 +2118,10 @@ impl DecorKind {
             DecorKind::ArcadeStool => "arcade_stool",
             DecorKind::Windmill => "windmill",
             DecorKind::HayBale => "hay_bale",
+            DecorKind::Curtain => "curtain",
+            DecorKind::Footlights => "footlights",
+            DecorKind::CostumeRack => "costume_rack",
+            DecorKind::PromptBox => "prompt_box",
         }
     }
 }
@@ -2332,6 +2392,19 @@ pub struct WishStar {
     pub vy: f32,
     pub landed: bool,
     pub life: i32,
+}
+
+/// R-32: a cardboard prop that casts a shadow. Its body is the block of
+/// cells (c, r) with size w x h; `len` is how far its shadow reaches and
+/// `cur` its signed length right now (positive to the right)
+#[derive(Clone, Copy, Debug)]
+pub struct Caster {
+    pub c: i32,
+    pub r: i32,
+    pub w: i32,
+    pub h: i32,
+    pub len: i32,
+    pub cur: i32,
 }
 
 /// Rayo: aviso en la columna `x` y luego impacto.
@@ -3301,6 +3374,22 @@ pub struct RealmWorld {
     pub updraft_rides: i32,
     pub ram_stops: i32,
     pub kite_drops: i32,
+    /// R-32: the lamp that burns (-1 left wing, 0 house lights, 1 right
+    /// wing) and the cooldown of switching it
+    pub lamp: i32,
+    pub lamp_cool: i32,
+    /// R-32: the props that cast shadows, the cells in shadow right now, a
+    /// reusable mask of the cells that should be, and whether a dark screen
+    /// waits for someone to step out of it (none of it saved but the lamp)
+    pub casters: Vec<Caster>,
+    pub shadow_cells: Vec<usize>,
+    pub shadow_mark: Vec<u8>,
+    pub shadow_lingering: bool,
+    /// R-32: the Grand Marionette faces this way (not saved)
+    pub puppet_dir: f32,
+    /// R-32: lamps switched and times the Marionette's strings went slack
+    pub lamp_turns: i32,
+    pub puppet_slumps: i32,
     /// 3.41 Wonders (every realm): the wonder going on (0 none) and its
     /// frames left, the frames before the next one can start, how far you
     /// walked since the last one (and your x last frame), the orbs of an
