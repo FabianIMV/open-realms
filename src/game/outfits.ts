@@ -255,6 +255,13 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#0ea5e9', R: '#075985', w: '#f8fafc', y: '#fef9c3', Y: '#facc15', b: '#15803d', B: '#14532d', u: '#0c4a6e' },
   },
   {
+    id: 'titiritero',
+    name: 'Puppeteer',
+    realm: 31,
+    how: 'Beat the Grand Marionette (R-32)',
+    colors: { r: '#b91c1c', R: '#7f1d1d', w: '#fef3c7', y: '#fde68a', Y: '#fbbf24', b: '#1d4ed8', B: '#1e1b4b', u: '#a78bfa' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,

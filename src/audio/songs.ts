@@ -1382,7 +1382,46 @@ function highlandsSong(): Song {
   };
 }
 
+/**
+ * R-32 Shadow Playhouse: "Waltz of the Strings", a music-box waltz in A
+ * minor (3/4) at 150 bpm. A celesta-like lead turns slow circles over a
+ * creaky barrel-organ oom-pah-pah, and the bass steps down like a curtain
+ * coming in.
+ */
+function theaterSong(): Song {
+  const W = 12;
+  const ch = ['Am', 'E', 'Am', 'Dm', 'G', 'C', 'F', 'E', 'Am', 'E', 'Am', 'Dm', 'F', 'E', 'Am', 'Am'];
+  const lead = barsOf(
+    W,
+    'E5 . . . A5 . . . C6 . . .',
+    'B5 . . . G#5 . . . E5 . . .',
+    'A5 . . . C6 . . . E6 . . .',
+    'D6 . . . . . C6 . B5 . A5 .',
+    'B5 . . . D6 . . . G5 . . .',
+    'C6 . . . E6 . . . G6 . . .',
+    'F6 . . . E6 . D6 . C6 . A5 .',
+    'B5 . . . . . - . . . . .',
+    'E5 . A5 . C6 . E6 . . . D6 .',
+    'D6 . . . B5 . . . G#5 . . .',
+    'C6 . . . B5 . A5 . E5 . . .',
+    'F5 . A5 . D6 . F6 . . . E6 .',
+    'D6 . . . C6 . . . A5 . . .',
+    'G#5 . . . B5 . . . E6 . . .',
+    'A5 . . . . . E5 . A5 . C6 .',
+    'A5 . . . . . - . . . . .'
+  );
+  return {
+    bpm: 150,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_SOFT, gain: 0.13, vibrato: 0.2, echo: 0.35 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.06, duty: 0.5 }, steps: arp(ch, '. . . . 1 . . . 2 . . .', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . . . . . . . . . . .', 2, W) },
+    drums: { steps: drumLoop('K . . . H . . . H . . .', 16), gain: 0.035 },
+  };
+}
+
 // ---------------------------------------------------------------------------
+// ESTRELLA PRISMA// ---------------------------------------------------------------------------
 // ESTRELLA PRISMA — "Carrera Prisma" (la menor, 168 bpm: diez segundos a toda
 // velocidad; el arpegio sube como un arcoíris y el bajo salta de octava)
 // ---------------------------------------------------------------------------
@@ -1445,6 +1484,7 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   fair: fairSong,
   flipper: flipperSong,
   highlands: highlandsSong,
+  theater: theaterSong,
   power: powerSong,
   boss: bossSong,
 };

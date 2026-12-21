@@ -1244,6 +1244,38 @@ export function buildBackgrounds(): BgLayer[] {
     out.push({ name: 'bg_reverie_far', pc: far });
     out.push({ name: 'bg_reverie_clouds', pc: cloudStrip(W, 56, 1037, hex('#ffffff', 230), hex('#fbe4f3', 210)) });
   }
+  // R-32 Shadow Playhouse: the auditorium in the dark, two tiers of gilded
+  // balconies with little lamps, and rows of red seats in front
+  {
+    const far = new PixelCanvas(W, 120);
+    // Balcony fronts with gold rails and boxes
+    for (const [y0, hgt] of [
+      [18, 10],
+      [48, 10],
+    ]) {
+      for (let x = 0; x < W; x++) {
+        for (let y = y0; y < y0 + hgt; y++) {
+          const rail = y === y0 || y === y0 + hgt - 1;
+          far.set(x, y, rail ? hex('#d4a017') : (x + y) % 9 === 0 ? hex('#7f1d1d') : hex('#5f1220'));
+        }
+        if (x % 32 === 0) far.rect(x, y0 - 6, 2, hgt + 6, hex('#b45309'));
+      }
+      for (let x = 8; x < W; x += 32) {
+        far.rect(x, y0 - 4, 3, 3, hex('#fde68a'));
+        far.set(x + 1, y0 - 5, hex('#fff7d6'));
+      }
+    }
+    // Rows of seats, backs catching a little light
+    for (let row = 0; row < 5; row++) {
+      const y = 78 + row * 8;
+      for (let x = (row % 2) * 4; x < W; x += 8) {
+        far.rect(x, y, 6, 5, hex('#991b1b'));
+        far.rect(x, y, 6, 1, hex('#dc2626'));
+        far.rect(x + 1, y + 5, 4, 2, hex('#3f0a12'));
+      }
+    }
+    out.push({ name: 'bg_theater_far', pc: far });
+  }
   // R-31 Windmill Highlands: rolling green hills patched with fields, a line
   // of far windmills, hedgerows and a flock of sheep, and soft white clouds
   {

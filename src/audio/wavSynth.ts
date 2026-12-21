@@ -2676,6 +2676,69 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.35
       );
+    case 'lamp_click':
+      // R-32: a stage lamp clicks on and its carbon arc hums to life
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.03, freqStart: 4000, gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.03, durSec: 0.22, freqStart: midiFreq(43), freqEnd: midiFreq(45), gain: 0.04, decay: true },
+          { wave: 'triangle', startSec: 0.04, durSec: 0.2, freqStart: midiFreq(84), gain: 0.04, decay: true },
+        ],
+        0.28
+      );
+    case 'house_lights':
+      // R-32: the house lights come up: a soft rising shimmer
+      return renderToneEvents(
+        [0, 1, 2, 3].map((i) => ({ wave: 'triangle' as WaveKind, startSec: i * 0.06, durSec: 0.3, freqStart: midiFreq(69 + [0, 4, 7, 12][i]), gain: 0.045, decay: true })),
+        0.5
+      );
+    case 'shadow_stretch':
+      // R-32: shadows slide across the boards: a low, breathy swish
+      return renderToneEvents([{ wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 300, freqEnd: 700, gain: 0.025, decay: true }], 0.14);
+    case 'puppet_drop':
+      // R-32: a marionette drops on its string: a whizz and a wooden clack
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.18, freqStart: midiFreq(84), freqEnd: midiFreq(60), gain: 0.04 },
+          { wave: 'noise', startSec: 0.18, durSec: 0.05, freqStart: 2500, gain: 0.08, decay: true },
+        ],
+        0.26
+      );
+    case 'puppet_windup':
+      // R-32: the Grand Marionette is hoisted: strings creak upward
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.4, freqStart: midiFreq(50), freqEnd: midiFreq(62), gain: 0.04 },
+          { wave: 'triangle', startSec: 0.1, durSec: 0.3, freqStart: midiFreq(86), freqEnd: midiFreq(90), gain: 0.03, decay: true },
+        ],
+        0.45
+      );
+    case 'puppet_stamp':
+      // R-32: it stamps the boards: a heavy thud and a spray of sparks
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.25, freqStart: midiFreq(40), freqEnd: midiFreq(28), gain: 0.14, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 1200, freqEnd: 300, gain: 0.08, decay: true },
+          { wave: 'pulse12', startSec: 0.05, durSec: 0.1, freqStart: midiFreq(96), gain: 0.03, decay: true },
+        ],
+        0.3
+      );
+    case 'puppet_rise':
+      // R-32: pulled back up on its strings
+      return renderToneEvents(
+        [0, 1, 2].map((i) => ({ wave: 'pulse25' as WaveKind, startSec: i * 0.07, durSec: 0.08, freqStart: midiFreq(60 + i * 5), gain: 0.04, decay: true })),
+        0.3
+      );
+    case 'puppet_slump':
+      // R-32: its strings go slack and it crumples: a falling sigh of strings
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.45, freqStart: midiFreq(79), freqEnd: midiFreq(55), gain: 0.06, decay: true },
+          { wave: 'noise', startSec: 0.35, durSec: 0.12, freqStart: 900, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.4, durSec: 0.15, freqStart: midiFreq(36), gain: 0.1, decay: true },
+        ],
+        0.6
+      );
     case 'target_hit':
       // R-30: a steel ball dims one of the Warden's targets: a bright ding
       return renderToneEvents(

@@ -367,6 +367,11 @@ interface StepDelta {
   updraftRides?: number;
   ramStops?: number;
   kiteDrops?: number;
+  lamp?: number;
+  lampCool?: number;
+  puppetDir?: number;
+  lampTurns?: number;
+  puppetSlumps?: number;
   wonder?: number[];
   wonderOrbs?: number[];
   wisp?: number[];
@@ -800,6 +805,11 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     updraftRides: 0,
     ramStops: 0,
     kiteDrops: 0,
+    lamp: 0,
+    lampCool: 0,
+    puppetDir: -1,
+    lampTurns: 0,
+    puppetSlumps: 0,
     wonder: { kind: 0, timer: 0, total: 0 },
     wonderOrbs: [],
     wisp: null,
@@ -1199,6 +1209,11 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.updraftRides = d.updraftRides ?? 0;
   w.ramStops = d.ramStops ?? 0;
   w.kiteDrops = d.kiteDrops ?? 0;
+  w.lamp = d.lamp ?? 0;
+  w.lampCool = d.lampCool ?? 0;
+  w.puppetDir = d.puppetDir ?? -1;
+  w.lampTurns = d.lampTurns ?? 0;
+  w.puppetSlumps = d.puppetSlumps ?? 0;
   {
     // 3.41 Wonders
     const wd = d.wonder ?? [];

@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair' | 'flipper' | 'highlands';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair' | 'flipper' | 'highlands' | 'theater';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -57,6 +57,7 @@ export type BgmTrackId =
   | 'fair'
   | 'flipper'
   | 'highlands'
+  | 'theater'
   | 'power'
   | 'boss';
 
@@ -97,6 +98,7 @@ export const ALL_BGM: BgmTrackId[] = [
   'fair',
   'flipper',
   'highlands',
+  'theater',
   'power',
   'boss',
 ];
@@ -363,6 +365,14 @@ export const ALL_SFX = [
   'wish_star_fall',
   'wish_star_land',
   'wisp_chime',
+  'lamp_click',
+  'house_lights',
+  'shadow_stretch',
+  'puppet_drop',
+  'puppet_windup',
+  'puppet_stamp',
+  'puppet_rise',
+  'puppet_slump',
   'grow',
   'gargoyle',
   'gate_close',
@@ -763,8 +773,21 @@ export const T = {
   SAIL_EAST_UP: 180,
   /** Updraft vent (R-31): a solid grate; its warm air lifts an open glider */
   UPDRAFT: 181,
+  /** Stage boards and walls (R-32) */
+  STAGE_FLOOR: 182,
+  STAGE_WALL: 183,
+  /** Cardboard prop (R-32): solid; casts a shadow away from the lamp */
+  PROP: 184,
+  /** Shadow edge (R-32): one-way, the top row of a prop's shadow */
+  SHADOW: 185,
+  /** Paper screen (R-32): a wall while lit */
+  SCREEN: 186,
+  /** Paper screen in shadow (R-32): walk through it */
+  SCREEN_DARK: 187,
+  /** Shadow body (R-32): just darkness */
+  SHADOW_FILL: 188,
 } as const;
-export const TILE_COUNT = 182;
+export const TILE_COUNT = 189;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -830,7 +853,10 @@ export function isSolidTile(t: number): boolean {
     t === T.SAIL_WEST ||
     t === T.SAIL_WEST_UP ||
     t === T.SAIL_EAST ||
-    t === T.SAIL_EAST_UP
+    t === T.SAIL_EAST_UP ||
+    t === T.SHADOW ||
+    t === T.SHADOW_FILL ||
+    t === T.SCREEN_DARK
   );
 }
 
@@ -962,9 +988,13 @@ export type EnemyKind =
   | 'tumbleweed'
   | 'kestrel'
   | 'woolly_ram'
+  | 'shadow_hound'
+  | 'stage_rat'
+  | 'marionette'
+  | 'spotlight_moth'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff' | 'jackpot_warden' | 'tempest_kite';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff' | 'jackpot_warden' | 'tempest_kite' | 'grand_marionette';
 
 export type PickupKind =
   | 'orb'
@@ -1083,7 +1113,11 @@ export type DecorKind =
   | 'gear_spring'
   | 'arcade_stool'
   | 'windmill'
-  | 'hay_bale';
+  | 'hay_bale'
+  | 'curtain'
+  | 'footlights'
+  | 'costume_rack'
+  | 'prompt_box';
 
 export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel' | 'confetti' | 'tilt_spark';
 
@@ -1848,6 +1882,14 @@ export interface RealmView {
   updraftRides: number;
   ramStops: number;
   kiteDrops: number;
+  /** R-32: the lamp (-1 left wing, 0 house lights, 1 right wing), the
+   * cooldown of switching it and where the Grand Marionette faces */
+  lamp: number;
+  lampCool: number;
+  puppetDir: number;
+  /** R-32: lamps switched and times the Marionette's strings went slack */
+  lampTurns: number;
+  puppetSlumps: number;
   /** 3.41 Wonders (any realm): the wonder going on (kind 0 none, 1 Orb
    * Shower, 2 Moon Hop, 3 Guiding Wisp, 4 Lucky Hour, 5 Wishing Star), its
    * frames left and how long it lasts; the shower orbs, the wisp (with what
@@ -2204,6 +2246,16 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'WIND',
     accent: '#7dd3fc',
   },
+  {
+    id: 'theater',
+    code: 'R-32',
+    name: 'SHADOW PLAYHOUSE',
+    tagline: 'Light the lamps in the wings and the scenery casts solid shadows: stand on them, slip through darkened paper screens and climb the rigging',
+    guardianName: 'GRAND MARIONETTE',
+    toolX: 'LEFT LAMP',
+    toolY: 'RIGHT LAMP',
+    accent: '#a78bfa',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -2317,6 +2369,8 @@ export interface PlayerStats {
   wonders: number;
   showerOrbs: number;
   wishStars: number;
+  /** 3.42: lamps switched in R-32 */
+  lamps: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

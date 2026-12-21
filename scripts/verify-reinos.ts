@@ -62,7 +62,7 @@ console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.41 (${jsEngine.version()}) ===`
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 31, '31 reinos');
+check(REALM_COUNT === 32, '32 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -3141,6 +3141,103 @@ for (let i = 0; i < REALM_COUNT; i++) {
   put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
   idle(30);
   check(w.guardian!.hp < hp0, `R-31: you stomp the grounded Kite (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
+// R-32 Shadow Playhouse (3.42): X lights the left lamp, Y the right one (the
+// same again brings the house lights up). Every cardboard prop casts its
+// shadow away from the lamp: you stand on its top edge, and a paper screen
+// in shadow lets you through. The Grand Marionette only takes stomps once a
+// shadow makes its strings go slack
+{
+  const THEATER = 31;
+  const s = createRealmSession(THEATER, jsEngine);
+  const w = s.world;
+  check(w.realm === 'theater' && w.name === 'SHADOW PLAYHOUSE' && w.code === 'R-32', 'R-32: Shadow Playhouse');
+  const count = (t: number) => w.tiles.filter((v) => v === t).length;
+  check(count(T.PROP) >= 30 && count(T.SCREEN) >= 20, `R-32: props and paper screens (${count(T.PROP)}, ${count(T.SCREEN)})`);
+  check(count(T.SHADOW) + count(T.SHADOW_FILL) + count(T.SCREEN_DARK) === 0, 'R-32: no shadows under the house lights');
+  for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
+  check(w.lamp === 0, 'R-32: the house lights are up at the start');
+  check(w.guardian?.kind === 'grand_marionette' && w.guardian.name === 'GRAND MARIONETTE', 'R-32: guardian Grand Marionette');
+  for (const k of ['shadow_hound', 'stage_rat', 'marionette', 'spotlight_moth'] as const) check(w.enemies.some((e) => e.kind === k), `R-32: ${k}`);
+  check(w.music === 'theater' && BGM.has('theater'), `R-32: Waltz of the Strings plays (${w.music})`);
+  for (const id of ['lamp_click', 'house_lights', 'shadow_stretch', 'puppet_drop', 'puppet_windup', 'puppet_stamp', 'puppet_rise', 'puppet_slump']) check(SFX.has(id), `R-32: sound ${id}`);
+  const tileAt = (c: number, r: number) => w.tiles[r * w.cols + c];
+  const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
+  const idle = (n: number) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const press = (p: Partial<InputState>) => {
+    const evs = stepRealmSession(s, input(p), 700, 360);
+    evs.push(...idle(2));
+    return evs;
+  };
+  const walk = (right: boolean, n: number) => {
+    for (let f = 0; f < n; f++) stepRealmSession(s, input(right ? { right: true } : { left: true }), 700, 360);
+  };
+  const col = () => Math.floor((w.player.x + w.player.w / 2) / REALM_TILE);
+  const foot = () => Math.round((w.player.y + w.player.h) / REALM_TILE);
+  const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  // X lights the left lamp: the wave's shadow bridges the orchestra pit
+  put(60, 74);
+  idle(20);
+  let evs = press({ fire: true });
+  check(sfx(evs, 'lamp_click') && w.lamp === -1 && w.lampTurns === 1, `R-32: X lights the left lamp (${w.lamp})`);
+  check(w.lampCool > 0, 'R-32: switching lamps has a cooldown');
+  idle(40);
+  check(tileAt(64, 72) === T.SHADOW && tileAt(75, 72) === T.SHADOW && tileAt(70, 73) === T.SHADOW_FILL, 'R-32: the shadow bridges the pit');
+  put(63, 72);
+  idle(5);
+  walk(true, 150);
+  check(col() > 75 && foot() === 74 && w.player.hp === w.player.maxHp, `R-32: across the pit on the shadow (col ${col()}, row ${foot()})`);
+  // The paper screen is a wall until the right lamp darkens it
+  put(82, 74);
+  idle(10);
+  walk(true, 40);
+  check(col() < 84, `R-32: the lit screen is a wall (col ${col()})`);
+  evs = press({ spin: true });
+  check(sfx(evs, 'lamp_click') && w.lamp === 1, 'R-32: Y lights the right lamp');
+  idle(50);
+  check(tileAt(84, 73) === T.SCREEN_DARK && tileAt(84, 70) === T.SCREEN, 'R-32: the screen darkens in shadow');
+  check(tileAt(70, 72) === T.AIR, 'R-32: the pit bridge is gone');
+  walk(true, 40);
+  check(col() > 84, `R-32: through the dark screen (col ${col()})`);
+  // The same lamp again: house lights, no shadows
+  idle(20);
+  evs = press({ spin: true });
+  check(sfx(evs, 'house_lights') && w.lamp === 0, 'R-32: Y again brings the house lights up');
+  idle(60);
+  check(count(T.SHADOW) + count(T.SHADOW_FILL) === 0, 'R-32: no shadows under the house lights');
+  // Debug 28 sets the lamp and every shadow at once
+  Engine.pe_debug(s.handle, 28, 0);
+  idle(1);
+  check(w.lamp === -1 && tileAt(75, 72) === T.SHADOW, 'R-32: debug 28 lights the left lamp');
+  Engine.pe_debug(s.handle, 28, 1);
+  idle(1);
+  check(w.lamp === 0 && count(T.SHADOW) === 0, 'R-32: debug 28 brings the house lights up');
+  // The Grand Marionette: lit, stomps bounce off; in a shadow it slumps
+  Engine.pe_debug(s.handle, 3, 0);
+  put(250, 74);
+  idle(60);
+  let slumped = false;
+  for (let f = 0; f < 900 && !slumped; f++) {
+    if (f % 30 === 0) {
+      put(243, 74);
+      if (w.lamp !== -1) Engine.pe_debug(s.handle, 28, 0);
+    }
+    idle(1);
+    slumped = w.guardian!.state === 3;
+  }
+  check(slumped && w.puppetSlumps >= 1, `R-32: in the shadow its strings go slack (${w.puppetSlumps})`);
+  idle(20);
+  const hp0 = w.guardian!.hp;
+  const g = w.guardian!;
+  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  idle(30);
+  check(w.guardian!.hp < hp0, `R-32: you stomp the slumped Marionette (${w.guardian!.hp}/${hp0})`);
   destroyRealmSession(s);
 }
 

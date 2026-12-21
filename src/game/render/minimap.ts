@@ -178,6 +178,12 @@ const TILE_RGB: Record<number, [number, number, number]> = {
   [T.SAIL_WEST]: [236, 226, 200],
   [T.SAIL_EAST]: [236, 226, 200],
   [T.UPDRAFT]: [150, 160, 170],
+  [T.STAGE_FLOOR]: [160, 105, 58],
+  [T.STAGE_WALL]: [31, 27, 36],
+  [T.PROP]: [216, 183, 125],
+  [T.SHADOW]: [76, 61, 120],
+  [T.SCREEN]: [255, 247, 214],
+  [T.SCREEN_DARK]: [46, 37, 80],
 };
 
 /** Con el Detector de Vetas (3.11) las vetas brillan aunque la zona no esté explorada. */

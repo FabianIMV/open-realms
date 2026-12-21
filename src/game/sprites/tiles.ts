@@ -3290,6 +3290,90 @@ export function buildTileArt(): TileArt[] {
       add('bg_cabinet', pc);
     }
   }
+  // R-32 SHADOW PLAYHOUSE: worn stage boards, the painted black walls of the
+  // wings, cardboard flats, the shadows they cast (a crisp violet edge you
+  // stand on over a soft body of darkness) and the paper screens, lit and in
+  // shadow
+  {
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const seam = (x + (Math.floor(y / 4) % 2) * 8 + v * 4) % 16 === 0;
+          const grain = hash2(x, y, 771 + v) > 0.82;
+          let c = y % 4 === 3 ? hex('#5b3416') : seam ? hex('#4a2a12') : grain ? hex('#8a5a2e') : hex('#a0693a');
+          if (y === 0) c = hex('#d9a066');
+          if (y === 1 && !seam) c = hex('#b97d45');
+          pc.set(x, y, c);
+        }
+      }
+      pc.set(3 + v * 7, 2, hex('#2b1608'));
+      add(`t_stage_floor_${v}`, pc);
+    }
+    {
+      const pc = canvas();
+      speckle(pc, 781, hex('#1f1b24'), hex('#15121a'), hex('#2c2733'), 0.12, 0.08);
+      for (let x = 0; x < S; x++) if (hash2(x, 0, 783) > 0.7) pc.set(x, 7, hex('#2c2733'));
+      add('t_stage_wall', pc);
+    }
+    for (let v = 0; v < 2; v++) {
+      // Cardboard painted on its face: corrugated edges and a brush stroke
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const flute = (x + y * 0) % 3 === 0;
+          pc.set(x, y, flute ? hex('#c8a46a') : hex('#d8b77d'));
+        }
+      }
+      const paint = v === 0 ? hex('#4f7fb8') : hex('#c7553f');
+      for (let x = 2; x < 14; x++) {
+        const y0 = 4 + Math.round(Math.sin((x + v * 3) * 0.6) * 2);
+        for (let y = y0; y < y0 + 4; y++) pc.set(x, y, hash2(x, y, 787 + v) > 0.2 ? paint : shade(paint, 0.8));
+      }
+      pc.rect(0, 0, S, 1, hex('#efd9a8'));
+      pc.rect(0, S - 1, S, 1, hex('#8c6a3a'));
+      pc.rect(0, 0, 1, S, hex('#b08a52'));
+      pc.rect(S - 1, 0, 1, S, hex('#8c6a3a'));
+      add(`t_prop_${v}`, pc);
+    }
+    {
+      // The edge of a shadow: solid dark violet with a faint lit rim on top
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const a = y === 0 ? 255 : y === 1 ? 240 : 205;
+          const c = y === 0 ? hex('#a78bfa') : y === 1 ? hex('#4c3d78') : hex('#1a1530');
+          pc.set(x, y, [c[0], c[1], c[2], a]);
+        }
+      }
+      for (let x = 0; x < S; x += 4) pc.set(x + 1, 0, hex('#ddd6fe'));
+      add('t_shadow', pc);
+      // The body of a shadow: see-through darkness
+      const body = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const n = hash2(x, y, 791) > 0.92 ? 175 : 150;
+          body.set(x, y, [20, 16, 38, n]);
+        }
+      }
+      add('t_shadow_fill', body);
+    }
+    for (const dark of [false, true]) {
+      // A paper screen in a wooden lattice: glowing cream while lit, a dim
+      // violet you can walk through in shadow
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const frame = x === 0 || x === S - 1 || y % 8 === 0;
+          const bar = x === 8;
+          if (frame || bar) pc.set(x, y, dark ? hex('#3b2a1c', 220) : hex('#7c5a3a'));
+          else if (dark) pc.set(x, y, hex('#2e2550', 120));
+          else pc.set(x, y, hash2(x, y, 797) > 0.9 ? hex('#fde68a') : hex('#fff7d6'));
+        }
+      }
+      add(dark ? 't_screen_dark' : 't_screen', pc);
+    }
+  }
   // R-31 WINDMILL HIGHLANDS: meadow grass with clover and daisies, the
   // sail-bridges (striped sailcloth on a wooden spar: red for the west wind,
   // blue for the east wind) and their folded outline, and the iron grate of

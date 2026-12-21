@@ -42,6 +42,12 @@ const pillar: Step[] = [];
 for (let k = 0; k < 4; k++) pillar.push([{ jump: true }, 6], [{ build: true }, 1], [{}, 14]);
 
 const plan: Array<{
+  /** 3.40 (R-31): the wind after placing the player (pe_debug 26: 0 west, 1 calm, 2 east) */
+  wind?: number;
+  /** 3.41: a wonder to start after placing the player (pe_debug 27) and the frames to wait */
+  wonder?: number;
+  /** 3.42 (R-32): the lamp after placing the player (pe_debug 28: 0 left, 1 house lights, 2 right) */
+  lamp?: number;
   realm: number;
   name: string;
   shrine?: number;
@@ -379,6 +385,20 @@ const plan: Array<{
   { realm: 28, name: 'frame_fair_arches', frames: 30, pos: [168, 34], inflate: [[172, 34, 1], [186, 33, 2]] },
   { realm: 28, name: 'frame_fair_works', frames: 30, pos: [66, 85], inflate: [[70, 85, 1]] },
   { realm: 28, name: 'frame_fair_boss', frames: 110, boss: true, pos: [316, 74] },
+  { realm: 30, name: 'frame_highlands_village', frames: 60, input: { right: true } },
+  { realm: 30, name: 'frame_highlands_bridge', frames: 30, pos: [64, 66], wind: 2, input: { right: true } },
+  { realm: 30, name: 'frame_highlands_updraft', frames: 1, pos: [44, 74], actions: [[{ fire: true }, 1], [{}, 70]] },
+  { realm: 30, name: 'frame_highlands_boss', frames: 100, boss: true, pos: [250, 66] },
+  { realm: 31, name: 'frame_theater_foyer', frames: 60, input: { right: true } },
+  { realm: 31, name: 'frame_theater_pit', frames: 40, pos: [62, 72], lamp: 0, input: { right: true } },
+  { realm: 31, name: 'frame_theater_screen', frames: 30, pos: [80, 74], lamp: 2 },
+  { realm: 31, name: 'frame_theater_loft', frames: 30, pos: [121, 59], lamp: 0 },
+  { realm: 31, name: 'frame_theater_catwalk', frames: 30, pos: [164, 39], lamp: 0 },
+  { realm: 31, name: 'frame_theater_boss', frames: 100, boss: true, pos: [250, 74], lamp: 2 },
+  { realm: 0, name: 'frame_wonder_shower', frames: 150, pos: [60, 38], wonder: 1 },
+  { realm: 0, name: 'frame_wonder_moon', frames: 1, pos: [60, 38], wonder: 2, actions: [[{ jump: true }, 40]] },
+  { realm: 0, name: 'frame_wonder_wisp', frames: 70, pos: [60, 38], wonder: 3 },
+  { realm: 0, name: 'frame_wonder_star', frames: 45, pos: [60, 38], wonder: 5 },
   { realm: 29, name: 'frame_flipper_village', frames: 60, input: { right: true } },
   { realm: 29, name: 'frame_flipper_launch', frames: 1, pos: [55, 96], actions: [[{}, 20], [{ fire: true }, 1], [{}, 16]] },
   { realm: 29, name: 'frame_flipper_garden', frames: 3, pos: [84, 96], swing: 3 },
@@ -495,6 +515,9 @@ for (const p of plan) {
     Engine.pe_debug(s.handle, 5, (p.pos[0] << 16) | p.pos[1]);
     for (let f = 0; f < 20; f++) stepRealmSession(s, blank(), VW, VH);
   }
+  if (p.wind != null) Engine.pe_debug(s.handle, 26, p.wind);
+  if (p.wonder != null) Engine.pe_debug(s.handle, 27, p.wonder);
+  if (p.lamp != null) Engine.pe_debug(s.handle, 28, p.lamp);
   if (p.lights != null) Engine.pe_debug(s.handle, 21, p.lights);
   if (p.clip != null) Engine.pe_debug(s.handle, 22, p.clip);
   if (p.esc != null) Engine.pe_debug(s.handle, 23, p.esc);

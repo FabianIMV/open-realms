@@ -1,11 +1,12 @@
 // ============================================================================
-// R-32 SHADOW PLAYHOUSE (310 x 90): an old theatre after closing time.
+// R-32 SHADOW PLAYHOUSE (360 x 90): an old theatre after closing time.
 // The Foyer (a fountain, the box seat and the Dressing Room), Stage One (an
 // orchestra pit and a paper screen), the Rigging Loft (a shaft you climb on
 // the shadows of the hanging flats), the Catwalk high over a pit of spikes
 // (a screen and two gaps), the fly ladder down to Stage Two (two screens and
 // a ledge only a shadow reaches), the Grand Marionette's stage between two
-// tall flats, and the Green Room.
+// tall flats, Prop Storage (climb three flats' shadows over a wall) and the
+// Green Room with its goldfish pond.
 //  - X lights the left lamp, Y the right one (the same again: house lights).
 //  - Every cardboard prop casts its shadow away from the lamp: you stand on
 //    the top edge of a shadow, and a paper screen in shadow lets you through.
@@ -15,7 +16,7 @@ use super::Gen;
 use crate::sim::theater::{ARENA_L, ARENA_R, G, PUPPET_H, PUPPET_W};
 use crate::types::*;
 
-const COLS: usize = 310;
+const COLS: usize = 360;
 const ROWS: usize = 90;
 /// The catwalk of the Rigging Loft
 const CAT: i32 = 41;
@@ -112,22 +113,39 @@ pub fn build() -> RealmWorld {
     prop(&mut g, ARENA_L, 62, 2, 9, 22);
     prop(&mut g, ARENA_R - 1, 62, 2, 9, 22);
 
+    // ------------------------------------------------------------------
+    // 8. Prop Storage: a wall too tall to jump. A flat on the floor, then a
+    //    hanging flat casting left (right lamp) and one casting right (left
+    //    lamp) make a staircase of shadows up to its top; planks lead back
+    // ------------------------------------------------------------------
+    prop(&mut g, 288, 71, 2, 4, 6);
+    prop(&mut g, 297, 68, 2, 1, 6);
+    prop(&mut g, 288, 65, 2, 1, 10);
+    g.rect(299, 64, 2, G - 64, tile::STAGE_WALL);
+    g.rect(302, 70, 3, 1, tile::PLANK);
+    g.rect(302, 67, 2, 1, tile::PLANK);
+
+    // ------------------------------------------------------------------
+    // 9. The Green Room: a goldfish pond
+    // ------------------------------------------------------------------
+    g.rect(330, G, 5, 3, tile::WATER);
+
     g.compute_surface();
 
     // ------------------------------------------------------------------
     // Shrines, portal, Combat Challenge and guardian
     // ------------------------------------------------------------------
     g.shrine(6, G, "THE FOYER", tile::STAGE_FLOOR);
-    g.shrine(288, G, "THE GREEN ROOM", tile::STAGE_FLOOR);
+    g.shrine(315, G, "THE GREEN ROOM", tile::STAGE_FLOOR);
     g.shrine(57, G, "STAGE ONE", tile::STAGE_FLOOR);
     g.shrine(154, CAT, "THE FLIES", tile::STAGE_FLOOR);
     g.shrine(219, G, "STAGE TWO", tile::STAGE_FLOOR);
     g.shrine(233, G, "THE WINGS", tile::STAGE_FLOOR);
     g.portal_at_shrine(1);
-    // Combat Challenge: firm boards in 292..=306 with open air above
+    // Combat Challenge: firm boards in 339..=353 with open air above
     g.brawl(
         "CURTAIN BRAWL",
-        299,
+        346,
         G,
         &[EnemyKind::StageRat, EnemyKind::ShadowHound, EnemyKind::SpotlightMoth, EnemyKind::Bat],
     );
@@ -146,7 +164,7 @@ pub fn build() -> RealmWorld {
     g.fragment(121, 43, "At the top of the Rigging Loft");
     g.fragment(166, 38, "Over the gap in the Catwalk");
     g.fragment(219, 67, "On the ledge only a shadow reaches, in Stage Two");
-    g.fragment(234, 70, "Past the second screen of Stage Two");
+    g.fragment(300, 62, "On top of the wall in Prop Storage");
     g.w.fragments_needed = 6;
 
     // ------------------------------------------------------------------
@@ -216,9 +234,12 @@ pub fn build() -> RealmWorld {
     g.decor(DecorKind::Curtain, 108, G);
     g.decor(DecorKind::Footlights, 216, G);
     g.decor(DecorKind::Curtain, 235, G);
-    g.decor(DecorKind::Curtain, 283, G);
-    g.decor(DecorKind::CostumeRack, 293, G);
-    g.decor(DecorKind::Footlights, 306, G);
+    g.decor(DecorKind::CostumeRack, 284, G);
+    g.decor(DecorKind::PromptBox, 294, G);
+    g.decor(DecorKind::Curtain, 308, G);
+    g.decor(DecorKind::Footlights, 322, G);
+    g.decor(DecorKind::CostumeRack, 338, G);
+    g.decor(DecorKind::Curtain, 356, G);
 
     // 2 ring trials
     g.trial(
@@ -243,7 +264,7 @@ pub fn build() -> RealmWorld {
     g.pickup(PickupKind::Relic, 134, 37, 0);
     g.pickup(PickupKind::Relic, 218, 67, 0);
     g.pickup(PickupKind::Relic, 104, 73, 0);
-    g.pickup(PickupKind::Relic, 304, 73, 0);
+    g.pickup(PickupKind::Relic, 303, 69, 0);
 
     g.chest(36, G, ChestLoot::Orbs(15), false);
     g.chest(77, G, ChestLoot::Orbs(20), false);
@@ -251,7 +272,8 @@ pub fn build() -> RealmWorld {
     g.chest(126, CAT, ChestLoot::Orbs(25), false);
     g.chest(175, CAT, ChestLoot::Orbs(25), false);
     g.chest(222, G, ChestLoot::HeartContainer, false);
-    g.chest(284, G, ChestLoot::Orbs(25), false);
+    g.chest(312, G, ChestLoot::Orbs(25), false);
+    g.chest(286, G, ChestLoot::Orbs(20), false);
     g.chest(10, G, ChestLoot::Orbs(30), true);
     g.chest(135, 38, ChestLoot::Orbs(30), true);
 
@@ -282,18 +304,23 @@ pub fn build() -> RealmWorld {
     g.orbs(214, 73, 10, 1, 0);
     g.orbs(240, 73, 6, 1, 0);
     g.orbs(272, 73, 6, 1, 0);
-    g.orbs(290, 73, 12, 1, 0);
+    g.orbs(290, 70, 5, 1, 0);
+    g.orbs(291, 67, 5, 1, 0);
+    g.orbs(291, 64, 7, 1, 0);
+    g.orbs(318, 73, 10, 1, 0);
+    g.orb_arc(330, 72, 5, 1.5);
 
-    for (c, r) in [(24, 72), (70, 70), (120, 42), (170, 38), (227, 72), (300, 72)] {
+    for (c, r) in [(24, 72), (70, 70), (120, 42), (170, 38), (227, 72), (326, 72)] {
         g.pickup(PickupKind::BigOrb, c, r, 0);
     }
-    for (c, r) in [(52, 72), (58, 72), (93, 72), (135, 40), (198, 40), (286, 72)] {
+    for (c, r) in [(52, 72), (58, 72), (93, 72), (135, 40), (198, 40), (318, 72)] {
         g.pickup(PickupKind::Heart, c, r, 420);
     }
-    for (c, r) in [(45, 72), (99, 72), (283, 72)] {
+    for (c, r) in [(45, 72), (99, 72), (310, 72)] {
         g.pickup(PickupKind::BlockCrate, c, r, 900);
     }
     g.fishing_spot(38, G, 1);
+    g.fishing_spot(328, G, 1);
     g.w.player.blocks = 10;
 
     // ------------------------------------------------------------------
@@ -302,13 +329,13 @@ pub fn build() -> RealmWorld {
     for (c, r) in [(52, G), (95, G), (105, G), (215, G), (231, G)] {
         g.enemy(EnemyKind::StageRat, c, r, -1.0);
     }
-    for (c, r) in [(80, G), (102, G), (222, G), (296, G)] {
+    for (c, r) in [(97, G), (102, G), (222, G), (322, G)] {
         g.enemy(EnemyKind::ShadowHound, c, r, -1.0);
     }
     for (c, r) in [(92, 68), (176, 36), (195, 36), (220, 66)] {
         g.enemy(EnemyKind::Marionette, c, r, 1.0);
     }
-    for (c, r) in [(121, 58), (166, 32), (210, 62), (302, 66)] {
+    for (c, r) in [(121, 58), (166, 32), (210, 62), (336, 66), (293, 60)] {
         g.enemy(EnemyKind::SpotlightMoth, c, r, -1.0);
     }
 
