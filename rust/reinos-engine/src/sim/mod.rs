@@ -35,6 +35,7 @@ pub(crate) mod plaza;
 pub(crate) mod fair;
 pub(crate) mod flipper;
 pub(crate) mod highlands;
+pub(crate) mod wonders;
 pub mod home;
 mod fishing;
 mod interact;
@@ -410,6 +411,7 @@ impl RealmWorld {
         self.fair_reset();
         self.flipper_reset();
         self.highlands_reset();
+        self.wonders_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
         self.player.vx = 0.0;
@@ -444,6 +446,7 @@ impl RealmWorld {
         self.fair_reset();
         self.flipper_reset();
         self.highlands_reset();
+        self.wonders_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
         self.player.y = s.y - self.player.h;
@@ -760,6 +763,7 @@ impl RealmWorld {
         self.update_fair(&mut events);
         self.update_flipper(&mut events, input);
         self.update_highlands(&mut events);
+        self.update_wonders(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
         self.update_symphony(&mut events);
@@ -1086,6 +1090,7 @@ impl RealmWorld {
             } else if self.manor_float(input) {
                 // R-23: a ghost floats down and a possessed bat flies
             } else {
+                let moon = self.wonder_gravity();
                 let p = &mut self.player;
                 p.gliding = !p.on_ground
                     && p.vy > 0.0
@@ -1094,6 +1099,9 @@ impl RealmWorld {
                     && !p.slamming;
                 if p.gliding {
                     p.vy = (p.vy + 0.15).min(2.0) - updraft * 0.55;
+                } else if moon < 1.0 {
+                    // 3.41 Moon Hop: light as the moon, and a gentler fall
+                    p.vy = (p.vy + GRAVITY * moon - updraft).min(MAX_FALL * 0.7);
                 } else {
                     p.vy = (p.vy + GRAVITY - updraft).min(MAX_FALL);
                 }

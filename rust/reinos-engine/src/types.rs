@@ -2312,6 +2312,28 @@ pub struct Rod {
     pub glow: i32,
 }
 
+/// 3.41 Wonders: a golden orb of an Orb Shower (falling, or resting on the
+/// ground until `life` runs out)
+#[derive(Clone, Copy, Debug)]
+pub struct WonderOrb {
+    pub x: f32,
+    pub y: f32,
+    pub vy: f32,
+    pub life: i32,
+    pub resting: bool,
+}
+
+/// 3.41 Wonders: the Wishing Star (falling, then on the ground for `life`
+/// frames)
+#[derive(Clone, Copy, Debug)]
+pub struct WishStar {
+    pub x: f32,
+    pub y: f32,
+    pub vy: f32,
+    pub landed: bool,
+    pub life: i32,
+}
+
 /// Rayo: aviso en la columna `x` y luego impacto.
 #[derive(Clone, Debug)]
 pub struct Strike {
@@ -3279,6 +3301,23 @@ pub struct RealmWorld {
     pub updraft_rides: i32,
     pub ram_stops: i32,
     pub kite_drops: i32,
+    /// 3.41 Wonders (every realm): the wonder going on (0 none) and its
+    /// frames left, the frames before the next one can start, how far you
+    /// walked since the last one (and your x last frame), the orbs of an
+    /// Orb Shower, the Guiding Wisp and the Wishing Star. None of it is saved
+    pub wonder: u8,
+    pub wonder_timer: i32,
+    pub wonder_wait: i32,
+    pub wonder_walk: f32,
+    pub wonder_last_x: f32,
+    pub wonder_orbs: Vec<WonderOrb>,
+    pub wisp: Option<(f32, f32)>,
+    pub wish_star: Option<WishStar>,
+    /// 3.41: wonders seen, orbs caught from Orb Showers and Wishing Stars
+    /// caught (saved under "maravillas")
+    pub wonders_seen: i32,
+    pub shower_orbs: i32,
+    pub wish_stars: i32,
     /// 3.32: the little houses you can walk into and decorate (R-1 has two,
     /// 3.33: every other realm one; see `sim/home.rs`)
     pub home: Home,

@@ -485,6 +485,10 @@ impl RealmWorld {
         // R-31 (3.40): the wind, times it was turned, glider opens, updrafts
         // ridden, rams stopped by a headwind and times the Kite was grounded.
         // The sail-bridges follow the wind when the game loads.
+        // 3.41 Wonders: seen, shower orbs caught and Wishing Stars caught
+        if self.wonders_seen > 0 {
+            kv("maravillas", format!("{},{},{}", self.wonders_seen, self.shower_orbs, self.wish_stars));
+        }
         if self.realm == RealmId::Highlands {
             kv(
                 "altos",
@@ -975,6 +979,15 @@ impl RealmWorld {
         }
         if self.realm == RealmId::Highlands {
             self.set_sails_now();
+        }
+        // Wonders (3.41): optional, older saves don't have it
+        if let Some(v) = map.get("maravillas") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 3 {
+                self.wonders_seen = f[0].max(0);
+                self.shower_orbs = f[1].max(0);
+                self.wish_stars = f[2].max(0);
+            }
         }
         if let Some(v) = map.get("portapapeles") {
             if let Ok(k) = v.trim().parse::<u8>() {

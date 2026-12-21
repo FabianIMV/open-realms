@@ -32,9 +32,9 @@ fn worlds() -> &'static Mutex<HashMap<u32, RealmWorld>> {
     WORLDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub const VERSION: &str = "reinos-abiertos-rust 3.40.0";
+pub const VERSION: &str = "reinos-abiertos-rust 3.41.0";
 #[cfg(not(target_arch = "wasm32"))]
-static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.40.0\0";
+static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.41.0\0";
 
 fn create(level_index: u32) -> u32 {
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
@@ -308,6 +308,8 @@ pub extern "C" fn pe_load(handle: u32, len: u32) -> u32 {
 /// ones, 2 the right ones, 3 both (as a tap of X, Y or both).
 /// cmd 26: sets the wind of the Windmill Highlands (R-31) at once: `arg` 0
 /// west, 1 calm, 2 east; the sail-bridges go where it wants them.
+/// cmd 27: starts a wonder at once (3.41, any realm): `arg` 1 Orb Shower, 2
+/// Moon Hop, 3 Guiding Wisp, 4 Lucky Hour, 5 Wishing Star; 0 ends it.
 /// Returns 1 if it worked.
 #[no_mangle]
 pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
@@ -394,6 +396,15 @@ pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
                 25 => {
                     // 3.39 (R-30): swings the flippers
                     return w.debug_swing(arg) as u32;
+                }
+                27 => {
+                    // 3.41: starts (or with 0 ends) a wonder at once
+                    let mut ev = Vec::new();
+                    if arg == 0 {
+                        w.wonder_timer = w.wonder_timer.min(1);
+                        return 1;
+                    }
+                    return w.start_wonder(&mut ev, arg as u8) as u32;
                 }
                 26 => {
                     // 3.40 (R-31): sets the wind at once, sails included

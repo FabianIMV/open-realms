@@ -947,6 +947,56 @@ impl RealmWorld {
             j.kint("domeChain", self.dome_chain as i64);
             j.kf("puffFace", self.puff_face);
         }
+        // 3.41 Wonders: [kind, frames left, frames it lasts] (kind 0: none)
+        j.key("wonder");
+        j.ch('[');
+        j.int(self.wonder as i64);
+        j.ch(',');
+        j.int(self.wonder_timer as i64);
+        j.ch(',');
+        j.int(crate::sim::wonders::W_TIME[self.wonder.min(5) as usize] as i64);
+        j.raw("],");
+        if !self.wonder_orbs.is_empty() {
+            // [x, y, life] of each shower orb (flat)
+            j.key("wonderOrbs");
+            j.ch('[');
+            for (k, o) in self.wonder_orbs.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(o.x);
+                j.ch(',');
+                j.f1(o.y);
+                j.ch(',');
+                j.int(o.life as i64);
+            }
+            j.raw("],");
+        }
+        if let Some((x, y)) = self.wisp {
+            let (tx, ty) = self.wisp_target().unwrap_or((x, y));
+            j.key("wisp");
+            j.ch('[');
+            j.f1(x);
+            j.ch(',');
+            j.f1(y);
+            j.ch(',');
+            j.f1(tx);
+            j.ch(',');
+            j.f1(ty);
+            j.raw("],");
+        }
+        if let Some(s) = self.wish_star {
+            j.key("wishStar");
+            j.ch('[');
+            j.f1(s.x);
+            j.ch(',');
+            j.f1(s.y);
+            j.ch(',');
+            j.int(s.landed as i64);
+            j.ch(',');
+            j.int(s.life as i64);
+            j.raw("],");
+        }
         if self.realm == RealmId::Highlands {
             j.kint("wind", self.wind as i64);
             j.kint("windCool", self.wind_cool as i64);
@@ -1172,6 +1222,9 @@ impl RealmWorld {
         j.kint("updraftRides", self.updraft_rides as i64);
         j.kint("ramStops", self.ram_stops as i64);
         j.kint("kiteDrops", self.kite_drops as i64);
+        j.kint("wondersSeen", self.wonders_seen as i64);
+        j.kint("showerOrbs", self.shower_orbs as i64);
+        j.kint("wishStars", self.wish_stars as i64);
         let (banks_down, banks_total) = self.banks_down();
         j.kint("banksDown", banks_down as i64);
         j.kint("banksTotal", banks_total as i64);
