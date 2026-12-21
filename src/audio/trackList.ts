@@ -52,6 +52,10 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   { id: 'theater', name: 'Waltz of the Strings', desc: 'R-32: a music-box waltz in 3/4 for an empty theatre, with a creaky barrel organ under it and a celesta that twinkles like the footlights', icon: '🎭' },
   { id: 'foundry', name: 'Anvil Shuffle', desc: 'R-33: a swinging industrial shuffle in D minor, with anvil hits on the off-beats, a puffing tuba bass and a whistle that blows at the end of every shift', icon: '⚙️' },
   { id: 'savanna', name: 'Sun on the Grass', desc: 'R-34: a warm, rolling groove in F with a kalimba melody, a marimba bass and hand drums that answer each other across the plain', icon: '🪃' },
+  { id: 'apiary', name: 'Golden Comb Rag', desc: 'R-35: a cheerful sunlit ragtime in G with syncopated honeycomb chords and a bouncy walking bass', icon: '🍯' },
+  { id: 'caldera', name: 'Thermal Current', desc: 'R-36: an upbeat island reef groove in D with bubbling arpeggios and a bright marimba lead', icon: '🪸' },
+  { id: 'citadel', name: 'Cathedral of Light', desc: 'R-37: a baroque harpsichord toccata in C minor with shimmering stained-glass arpeggios', icon: '💎' },
+  { id: 'alchemy', name: 'Bubbling Flasks', desc: 'R-38: a mischievous cellar groove in E minor with staccato flask chimes and a prowling bass', icon: '🧪' },
   { id: 'power', name: 'Prism Rush', desc: 'Invincible with the Prism Star!', icon: '🌈' },
   { id: 'boss', name: 'Guardian', desc: 'The battle against the bosses', icon: '🔥' },
 ];

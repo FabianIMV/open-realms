@@ -1495,6 +1495,154 @@ function savannaSong(): Song {
   };
 }
 
+/**
+ * R-35 Honeycomb Apiary: "Golden Comb Rag", a cheerful sunlit ragtime in G at
+ * 116 bpm. A syncopated square lead hops from cell to cell over a walking bass
+ * and crisp off-beat honeycomb chords.
+ */
+function apiarySong(): Song {
+  const W = 16;
+  const ch = ['G', 'D', 'Em', 'C', 'G', 'D7', 'C', 'D', 'G', 'Bm', 'C', 'G', 'Am', 'D', 'C', 'G'];
+  const lead = barsOf(
+    W,
+    'B4 . D5 . G5 . . B5 . A5 . G5 . D5 . .',
+    'F#5 . A5 . D6 . . C6 . A5 . F#5 . D5 . .',
+    'E5 . G5 . B5 . . G5 . E5 . B4 . E5 . .',
+    'C5 . E5 . G5 . . E5 . G5 . C6 . . . .',
+    'B5 . G5 . D5 . . G5 . B5 . D6 . . . .',
+    'C6 . A5 . F#5 . . A5 . C6 . A5 . F#5 . .',
+    'E5 . G5 . C6 . . B5 . A5 . G5 . E5 . .',
+    'D5 . F#5 . A5 . . . - . . . D5 . . .',
+    'G5 . B5 . D6 . . B5 . G5 . D5 . G5 . .',
+    'F#5 . B5 . D6 . . B5 . F#5 . D5 . F#5 . .',
+    'E5 . G5 . C6 . . G5 . E5 . C5 . E5 . .',
+    'D5 . G5 . B5 . . . G5 . . . - . . .',
+    'A5 . C6 . E6 . . C6 . A5 . E5 . A5 . .',
+    'D6 . . . C6 . A5 . F#5 . A5 . D6 . . .',
+    'E6 . . . C6 . G5 . E5 . G5 . C6 . . .',
+    'B5 . . . G5 . D5 . G5 . . . - . . .'
+  );
+  return {
+    bpm: 116,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD, gain: 0.15, duty: 0.25, vibrato: 0.2 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.065, duty: 0.125 }, steps: arp(ch, '. . 0 1 . . 2 . . . 0 1 . . 2 .', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . . . 5 . . . 3 . . . 5 . . .', 2, W) },
+    drums: { steps: drumLoop('K . . H S . H . K . H . S . H .', 16, 'K . H S K . H S K H S H S . S .'), gain: 0.055 },
+  };
+}
+
+/**
+ * R-36 Coral Caldera: "Thermal Current", an upbeat island reef groove in D at
+ * 112 bpm. A bright marimba-like lead dances above sparkling bubbling arpeggios
+ * and a buoyant syncopated bass.
+ */
+function calderaSong(): Song {
+  const W = 16;
+  const ch = ['D', 'G', 'A', 'D', 'Bm', 'G', 'Em', 'A', 'D', 'F#m', 'G', 'A', 'Bm', 'G', 'A', 'D'];
+  const lead = barsOf(
+    W,
+    'F#5 . . A5 . . D6 . A5 . F#5 . D5 . . .',
+    'G5 . . B5 . . D6 . B5 . G5 . D5 . . .',
+    'E5 . . A5 . . C#6 . A5 . E5 . C#5 . . .',
+    'D5 . F#5 . A5 . . . D6 . . . - . . .',
+    'B5 . . F#5 . . D5 . F#5 . B5 . D6 . . .',
+    'G5 . . B5 . . D6 . G6 . D6 . B5 . . .',
+    'E5 . . G5 . . B5 . E6 . B5 . G5 . . .',
+    'A5 . . . E5 . A5 . C#6 . . . A5 . . .',
+    'D6 . . A5 . . F#5 . D5 . F#5 . A5 . . .',
+    'C#6 . . A5 . . F#5 . C#5 . F#5 . A5 . . .',
+    'B5 . . G5 . . D5 . G5 . B5 . D6 . . .',
+    'C#6 . . A5 . . E5 . A5 . C#6 . E6 . . .',
+    'D6 . . B5 . . F#5 . B5 . D6 . F#6 . . .',
+    'G6 . . D6 . . B5 . G5 . B5 . D6 . . .',
+    'E6 . . C#6 . . A5 . E5 . A5 . C#6 . . .',
+    'D6 . . . A5 . F#5 . D5 . . . - . . .'
+  );
+  return {
+    bpm: 112,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_SOFT, gain: 0.15, duty: 0.5, echo: 0.25 }, steps: lead },
+    harmony: { inst: { ...ARP_ECHO, gain: 0.065, duty: 0.125 }, steps: arp(ch, '0 . 1 2 . 0+ . 2 1 . 0 2 . 1 0+ .', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . . R . . 5 . . R . . 8 . 5 .', 2, W) },
+    drums: { steps: drumLoop('K . H . . H K H . . K . S . H .', 16, 'K . H H K H S . K H K H S . S H'), gain: 0.055 },
+  };
+}
+
+/**
+ * R-37 Prism Citadel: "Cathedral of Light", a baroque harpsichord toccata in
+ * C minor at 120 bpm. Cascading stained-glass arpeggios shimmer beneath a crisp
+ * narrow-pulse melody and resonant bass pedals.
+ */
+function citadelSong(): Song {
+  const W = 16;
+  const ch = ['Cm', 'G', 'Ab', 'Eb', 'Fm', 'Cm', 'Ddim', 'G', 'Cm', 'Bb', 'Ab', 'G', 'Fm', 'Eb', 'G7', 'Cm'];
+  const lead = barsOf(
+    W,
+    'C5 . Eb5 . G5 . C6 . B5 . G5 . Eb5 . C5 .',
+    'D5 . G5 . B5 . D6 . C6 . B5 . G5 . D5 .',
+    'Eb5 . Ab5 . C6 . Eb6 . D6 . C6 . Ab5 . Eb5 .',
+    'G5 . . . Eb5 . Bb4 . Eb5 . G5 . Bb5 . . .',
+    'F5 . Ab5 . C6 . F6 . Eb6 . C6 . Ab5 . F5 .',
+    'G5 . Eb5 . C5 . G5 . Eb5 . C5 . G4 . . .',
+    'F5 . D5 . Ab5 . F5 . D5 . Ab4 . D5 . F5 .',
+    'G5 . . . B5 . . . D6 . . . - . . .',
+    'C6 . G5 . Eb5 . C5 . G5 . Eb5 . C6 . . .',
+    'Bb5 . F5 . D5 . Bb4 . F5 . D5 . Bb5 . . .',
+    'Ab5 . Eb5 . C5 . Ab4 . Eb5 . C5 . Ab5 . . .',
+    'G5 . D5 . B4 . G4 . B4 . D5 . G5 . . .',
+    'Ab5 . . . F5 . C5 . F5 . Ab5 . C6 . . .',
+    'G5 . . . Eb5 . Bb4 . Eb5 . G5 . Bb5 . . .',
+    'D6 . . . B5 . G5 . F5 . D5 . B4 . G4 .',
+    'C5 . . . Eb5 . G5 . C6 . . . - . . .'
+  );
+  return {
+    bpm: 120,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_BRIGHT, gain: 0.14, duty: 0.125, slide: 0 }, steps: lead },
+    harmony: { inst: { ...ARP_ECHO, gain: 0.07, duty: 0.25 }, steps: arp(ch, '0 1 2 0+ 2 1 0 1 2 0+ 2 1 0 2 1 0+', 4, W) },
+    bass: { inst: BASS_LONG, steps: bassLine(ch, 'R . . . - . . . 5 . . . 8 . . .', 2, W) },
+    drums: { steps: drumLoop('K . . H . . H . S . . H . . H .', 16, 'K . H . S . H . K H S H S . S .'), gain: 0.045 },
+  };
+}
+
+/**
+ * R-38 Alchemist's Cellar: "Bubbling Flasks", a mischievous cellar groove in
+ * E minor at 118 bpm. A sneaky staccato melody tips over bubbling stabs and a
+ * prowling walking bass.
+ */
+function alchemySong(): Song {
+  const W = 16;
+  const ch = ['Em', 'B7', 'Em', 'D', 'C', 'G', 'Am', 'B7', 'Em', 'Am', 'D', 'G', 'C', 'Am', 'B7', 'Em'];
+  const lead = barsOf(
+    W,
+    'E5 . . G5 . . B5 . A5 . G5 . F#5 . E5 .',
+    'D#5 . . F#5 . . B5 . A5 . F#5 . D#5 . B4 .',
+    'E5 . G5 . B5 . E6 . D6 . B5 . G5 . E5 .',
+    'D5 . F#5 . A5 . . . F#5 . A5 . D6 . . .',
+    'C6 . . G5 . . E5 . C5 . E5 . G5 . C6 .',
+    'B5 . . G5 . . D5 . B4 . D5 . G5 . B5 .',
+    'A5 . . E5 . . C5 . E5 . A5 . C6 . . .',
+    'B5 . . . F#5 . D#5 . B4 . . . - . . .',
+    'E6 . B5 . G5 . E5 . G5 . B5 . E6 . . .',
+    'E6 . C6 . A5 . E5 . A5 . C6 . E6 . . .',
+    'D6 . A5 . F#5 . D5 . F#5 . A5 . D6 . . .',
+    'B5 . G5 . D5 . B4 . D5 . G5 . B5 . . .',
+    'C6 . G5 . E5 . C5 . E5 . G5 . C6 . . .',
+    'A5 . E5 . C5 . A4 . C5 . E5 . A5 . . .',
+    'F#5 . A5 . B5 . D#6 . F#6 . D#6 . B5 . F#5 .',
+    'E6 . . . B5 . G5 . E5 . . . - . . .'
+  );
+  return {
+    bpm: 118,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD, gain: 0.14, duty: 0.25, vibrato: 0.25 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.065, duty: 0.125 }, steps: arp(ch, '. 0 . 2 . 1 . 0+ . 2 . 1 . 0 . 2', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . 5 . 3 . 5 . R . 8 . 5 . 3 .', 2, W) },
+    drums: { steps: drumLoop('K . H . S . H . K H . . S . H H', 16, 'K . H S K . H S K S H S S S . .'), gain: 0.055 },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // ESTRELLA PRISMA — "Carrera Prisma" (la menor, 168 bpm: diez segundos a toda
 // velocidad; el arpegio sube como un arcoíris y el bajo salta de octava)
@@ -1561,6 +1709,10 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   theater: theaterSong,
   foundry: foundrySong,
   savanna: savannaSong,
+  apiary: apiarySong,
+  caldera: calderaSong,
+  citadel: citadelSong,
+  alchemy: alchemySong,
   power: powerSong,
   boss: bossSong,
 };

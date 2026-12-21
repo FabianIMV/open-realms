@@ -1220,6 +1220,26 @@ impl RealmWorld {
                     EnemyKind::Hornbill => self.hornbill_step(idx, dx, dy),
                     EnemyKind::Warthog => self.warthog_step(events, idx, dx, dy),
                     EnemyKind::TermiteSoldier => self.termite_step(idx),
+                    // R-35: Honeycomb Apiary
+                    EnemyKind::DroneBee => self.drone_bee_step(idx),
+                    EnemyKind::WaxGrub => self.wax_grub_step(idx),
+                    EnemyKind::PollenMite => self.pollen_mite_step(idx, dx),
+                    EnemyKind::WaspGuard => self.wasp_guard_step(idx, dx, dy),
+                    // R-36: Coral Caldera
+                    EnemyKind::PufferOrb => self.puffer_orb_step(idx),
+                    EnemyKind::ReefShrimp => self.reef_shrimp_step(idx, dx),
+                    EnemyKind::VentCrab => self.vent_crab_step(idx),
+                    EnemyKind::AnemoneJelly => self.anemone_jelly_step(idx),
+                    // R-37: Prism Citadel
+                    EnemyKind::GlassMoth => self.glass_moth_step(idx),
+                    EnemyKind::GargoyleImp => self.gargoyle_imp_step(idx, dx),
+                    EnemyKind::BellWisp => self.bell_wisp_step(idx),
+                    EnemyKind::ShardKnight => self.shard_knight_step(idx),
+                    // R-38: Alchemist's Cellar
+                    EnemyKind::FlaskSlime => self.flask_slime_step(idx),
+                    EnemyKind::Homunculus => self.homunculus_step(idx, dx),
+                    EnemyKind::FumeBat => self.fume_bat_step(idx),
+                    EnemyKind::MortarGolem => self.mortar_golem_step(idx),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1382,6 +1402,7 @@ impl RealmWorld {
                 let e = &self.enemies[idx];
                 let p = &self.player;
                 let spiky = (e.kind == EnemyKind::Puffer && e.state == 1)
+                    || (e.kind == EnemyKind::PufferOrb && e.state == 1)
                     || (e.kind == EnemyKind::Eel && e.state == 2)
                     || e.kind == EnemyKind::Pendulum
                     || e.kind == EnemyKind::Urchin
@@ -1710,6 +1731,34 @@ impl RealmWorld {
         } else if g.kind == GuardianKind::GrandMarionette {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "PUT IT IN A SHADOW!", fxc::PURPLE);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = (g.stun - 60).max(1);
+        } else if g.kind == GuardianKind::RoyalHornet {
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "GUM ITS WINGS WITH HONEY (X)!", fxc::GOLD);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = (g.stun - 60).max(1);
+        } else if g.kind == GuardianKind::SteamNautilus {
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "FLIP IT WITH A GEYSER (Y)!", fxc::CYAN);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = (g.stun - 60).max(1);
+        } else if g.kind == GuardianKind::PrismGargoyle {
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "MATCH ITS COLOR (X) + RAY (Y)!", fxc::MAGENTA);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            g.stun = (g.stun - 60).max(1);
+        } else if g.kind == GuardianKind::GrandAlembic {
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "TOSS A FLASK (X) INTO IT!", fxc::MINT);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
@@ -2408,6 +2457,18 @@ impl RealmWorld {
                 GuardianKind::ThunderRhino => {
                     // R-34: moves in update_savanna (trots, paws, charges, sits dizzy)
                 }
+                GuardianKind::RoyalHornet => {
+                    // R-35: moves in update_apiary (buzzes, swoops, sits gummed)
+                }
+                GuardianKind::SteamNautilus => {
+                    // R-36: moves in update_caldera (glides, vents foam, flips over)
+                }
+                GuardianKind::PrismGargoyle => {
+                    // R-37: moves in update_citadel (cycles stained glass, sits dazed)
+                }
+                GuardianKind::GrandAlembic => {
+                    // R-38: moves in update_alchemy (strides, splashes, foams over)
+                }
                 GuardianKind::BrassColossus => {
                     // R-33: moves in update_foundry (stomps, vents rivets, sits dazed)
                 }
@@ -2656,6 +2717,10 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::GrandMarionette && g.stun > 0)
                 || (g.kind == GuardianKind::BrassColossus && g.stun > 0)
                 || (g.kind == GuardianKind::ThunderRhino && g.stun > 0)
+                || (g.kind == GuardianKind::RoyalHornet && g.stun > 0)
+                || (g.kind == GuardianKind::SteamNautilus && g.stun > 0)
+                || (g.kind == GuardianKind::PrismGargoyle && g.stun > 0)
+                || (g.kind == GuardianKind::GrandAlembic && g.stun > 0)
                 || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE))
                 || (g.kind == GuardianKind::MarbleBust
                     && (g.state == super::plaza::BUST_FALL || g.state == super::plaza::BUST_SURFACE));

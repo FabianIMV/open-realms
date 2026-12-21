@@ -38,6 +38,10 @@ pub(crate) mod highlands;
 pub(crate) mod theater;
 pub(crate) mod foundry;
 pub(crate) mod savanna;
+pub(crate) mod apiary;
+pub(crate) mod caldera;
+pub(crate) mod citadel;
+pub(crate) mod alchemy;
 pub(crate) mod wonders;
 pub mod home;
 mod fishing;
@@ -313,6 +317,34 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "savanna"
             }
         }
+        RealmId::Apiary => {
+            if pr > 80 {
+                "caves"
+            } else {
+                "apiary"
+            }
+        }
+        RealmId::Caldera => {
+            if pr > 80 {
+                "caves"
+            } else {
+                "caldera"
+            }
+        }
+        RealmId::Citadel => {
+            if pr > 80 {
+                "caves"
+            } else {
+                "citadel"
+            }
+        }
+        RealmId::Alchemy => {
+            if pr > 80 {
+                "caves"
+            } else {
+                "alchemy"
+            }
+        }
     }
 }
 
@@ -438,6 +470,10 @@ impl RealmWorld {
         self.theater_reset();
         self.foundry_reset();
         self.savanna_reset();
+        self.apiary_reset();
+        self.caldera_reset();
+        self.citadel_reset();
+        self.alchemy_reset();
         self.wonders_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
@@ -476,6 +512,10 @@ impl RealmWorld {
         self.theater_reset();
         self.foundry_reset();
         self.savanna_reset();
+        self.apiary_reset();
+        self.caldera_reset();
+        self.citadel_reset();
+        self.alchemy_reset();
         self.wonders_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
@@ -796,6 +836,10 @@ impl RealmWorld {
         self.update_theater(&mut events);
         self.update_foundry(&mut events);
         self.update_savanna(&mut events);
+        self.update_apiary(&mut events);
+        self.update_caldera(&mut events);
+        self.update_citadel(&mut events);
+        self.update_alchemy(&mut events);
         self.update_wonders(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
@@ -1120,6 +1164,10 @@ impl RealmWorld {
                 p.vy = (p.vy - GRAVITY).max(-MAX_FALL);
             } else if self.highlands_float() {
                 // R-31: the pinwheel glider (and the warm air of the vents)
+            } else if self.caldera_float() {
+                // R-36: rising hydrothermal geyser plume
+            } else if self.apiary_cling(input, jump_pressed, events) {
+                // R-35: clinging to a honey-coated wax wall
             } else if self.manor_float(input) {
                 // R-23: a ghost floats down and a possessed bat flies
             } else {

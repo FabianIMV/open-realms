@@ -50,7 +50,11 @@ impl RealmWorld {
             | RealmId::Highlands
             | RealmId::Theater
             | RealmId::Foundry
-            | RealmId::Savanna => tile::BUILT,
+            | RealmId::Savanna
+            | RealmId::Apiary
+            | RealmId::Caldera
+            | RealmId::Citadel
+            | RealmId::Alchemy => tile::BUILT,
             RealmId::Magnet => {
                 if self.player.polarity == 1 {
                     tile::MAGNET_BLUE
@@ -169,7 +173,11 @@ impl RealmWorld {
             | RealmId::Highlands
             | RealmId::Theater
             | RealmId::Foundry
-            | RealmId::Savanna => fxc::ORANGE,
+            | RealmId::Savanna
+            | RealmId::Apiary
+            | RealmId::Caldera
+            | RealmId::Citadel
+            | RealmId::Alchemy => fxc::ORANGE,
             RealmId::Magnet => {
                 if t == tile::MAGNET_RED {
                     fxc::RED
@@ -275,6 +283,18 @@ impl RealmWorld {
                 }
                 RealmId::Savanna => {
                     "Grass crate! The boomerang bounces off it • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Apiary => {
+                    "Beehive crate! Honey globs bounce right off it • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Caldera => {
+                    "Reef crate! Careful: it caps a geyser if you put it over a vent • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Citadel => {
+                    "Prism crate! Solid under every lens color • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Alchemy => {
+                    "Apothecary crate! Solid stone and wood, immune to flasks • B (Dash) or ▼ in the air takes it back"
                 }
             };
             self.show_hint(tip, 300);

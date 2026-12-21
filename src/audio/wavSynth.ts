@@ -3442,5 +3442,240 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.18
       );
+    // ---- R-35 Honeycomb Apiary ----
+    case 'honey_splat':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.12, freqStart: 360, freqEnd: 170, gain: 0.24, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.06, freqStart: 1200, freqEnd: 450, gain: 0.08, decay: true },
+        ],
+        0.15
+      );
+    case 'honey_coat':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.1, freqStart: 240, freqEnd: 480, gain: 0.2, decay: true },
+          { wave: 'pulse25', startSec: 0.04, durSec: 0.1, freqStart: midiFreq(74), freqEnd: midiFreq(79), gain: 0.09, decay: true },
+        ],
+        0.18
+      );
+    case 'honey_climb':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.06, freqStart: 320, freqEnd: 440, gain: 0.12, decay: true },
+        ],
+        0.08
+      );
+    case 'smoke_puff':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.28, freqStart: 1900, freqEnd: 380, gain: 0.18, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.18, freqStart: 260, freqEnd: 140, gain: 0.12, decay: true },
+        ],
+        0.3
+      );
+    case 'valve_fill':
+      return renderToneEvents(
+        [
+          ...[67, 71, 74, 79].map((m, i) => ({
+            wave: 'triangle' as WaveKind,
+            startSec: i * 0.055,
+            durSec: 0.12,
+            freqStart: midiFreq(m),
+            gain: 0.18,
+            decay: true,
+          })),
+        ],
+        0.34
+      );
+    case 'hornet_drop':
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.24, freqStart: 620, freqEnd: 160, gain: 0.16, decay: true },
+          { wave: 'triangle', startSec: 0.18, durSec: 0.16, freqStart: 130, freqEnd: 65, gain: 0.28, decay: true },
+        ],
+        0.36
+      );
+    case 'hornet_sting':
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.12, freqStart: 880, freqEnd: 420, gain: 0.14, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.08, freqStart: 4200, gain: 0.09, decay: true },
+        ],
+        0.15
+      );
+    // ---- R-36 Coral Caldera ----
+    case 'thermal_jet':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.24, freqStart: 650, freqEnd: 3600, gain: 0.2, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.2, freqStart: 220, freqEnd: 740, gain: 0.18, decay: true },
+        ],
+        0.26
+      );
+    case 'geyser_on':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.34, freqStart: 400, freqEnd: 2800, gain: 0.16, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.28, freqStart: 160, freqEnd: 520, gain: 0.2, decay: true },
+        ],
+        0.36
+      );
+    case 'geyser_off':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.24, freqStart: 2000, freqEnd: 300, gain: 0.12, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.2, freqStart: 420, freqEnd: 140, gain: 0.16, decay: true },
+        ],
+        0.26
+      );
+    case 'coral_break':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 3400, freqEnd: 900, gain: 0.18, decay: true },
+          { wave: 'pulse25', startSec: 0.02, durSec: 0.1, freqStart: midiFreq(74), freqEnd: midiFreq(62), gain: 0.12, decay: true },
+        ],
+        0.16
+      );
+    case 'turbine_spin':
+      return renderToneEvents(
+        [
+          ...[62, 66, 69, 74, 78].map((m, i) => ({
+            wave: 'pulse25' as WaveKind,
+            startSec: i * 0.045,
+            durSec: 0.1,
+            freqStart: midiFreq(m),
+            gain: 0.13,
+            decay: true,
+          })),
+        ],
+        0.34
+      );
+    case 'nautilus_flip':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.22, freqStart: 190, freqEnd: 580, gain: 0.24, decay: true },
+          { wave: 'pulse25', startSec: 0.1, durSec: 0.18, freqStart: midiFreq(74), freqEnd: midiFreq(67), gain: 0.12, decay: true },
+        ],
+        0.32
+      );
+    case 'nautilus_steam':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.22, freqStart: 3200, freqEnd: 1200, gain: 0.15, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.18, freqStart: 180, freqEnd: 110, gain: 0.18, decay: true },
+        ],
+        0.24
+      );
+    // ---- R-37 Prism Citadel ----
+    case 'lens_shift':
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.07, freqStart: midiFreq(84), gain: 0.1, decay: true },
+          { wave: 'triangle', startSec: 0.04, durSec: 0.16, freqStart: midiFreq(88), freqEnd: midiFreq(91), gain: 0.16, decay: true },
+        ],
+        0.22
+      );
+    case 'prism_ray':
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0, durSec: 0.14, freqStart: 1400, freqEnd: 720, gain: 0.12, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.12, freqStart: midiFreq(84), freqEnd: midiFreq(96), gain: 0.12, decay: true },
+        ],
+        0.16
+      );
+    case 'prism_chime':
+      return renderToneEvents(
+        [
+          ...[72, 75, 79, 84, 87].map((m, i) => ({
+            wave: 'triangle' as WaveKind,
+            startSec: i * 0.05,
+            durSec: 0.2,
+            freqStart: midiFreq(m),
+            gain: 0.16,
+            decay: true,
+          })),
+        ],
+        0.46
+      );
+    case 'gargoyle_shatter':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.16, freqStart: 6400, freqEnd: 1800, gain: 0.22, decay: true },
+          ...[96, 91, 87, 79].map((m, i) => ({
+            wave: 'pulse12' as WaveKind,
+            startSec: i * 0.04,
+            durSec: 0.14,
+            freqStart: midiFreq(m),
+            gain: 0.12,
+            decay: true,
+          })),
+        ],
+        0.36
+      );
+    // ---- R-38 Alchemist's Cellar ----
+    case 'flask_toss':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.12, freqStart: 380, freqEnd: 740, gain: 0.16, decay: true },
+          { wave: 'pulse12', startSec: 0.03, durSec: 0.06, freqStart: 1600, gain: 0.06, decay: true },
+        ],
+        0.15
+      );
+    case 'flask_splash':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.14, freqStart: 4800, freqEnd: 1200, gain: 0.16, decay: true },
+          { wave: 'triangle', startSec: 0.02, durSec: 0.12, freqStart: 560, freqEnd: 240, gain: 0.16, decay: true },
+        ],
+        0.18
+      );
+    case 'acid_cure':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.18, freqStart: 5200, freqEnd: 2200, gain: 0.14, decay: true },
+          ...[76, 79, 83, 88].map((m, i) => ({
+            wave: 'pulse12' as WaveKind,
+            startSec: 0.02 + i * 0.04,
+            durSec: 0.1,
+            freqStart: midiFreq(m),
+            gain: 0.1,
+            decay: true,
+          })),
+        ],
+        0.28
+      );
+    case 'cauldron_lit':
+      return renderToneEvents(
+        [
+          ...[64, 67, 71, 76].map((m, i) => ({
+            wave: 'triangle' as WaveKind,
+            startSec: i * 0.055,
+            durSec: 0.18,
+            freqStart: midiFreq(m),
+            gain: 0.18,
+            decay: true,
+          })),
+          { wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 1600, gain: 0.08, decay: true },
+        ],
+        0.4
+      );
+    case 'fizz_boost':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 2400, freqEnd: 6200, gain: 0.14, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.18, freqStart: 280, freqEnd: 920, gain: 0.22, decay: true },
+        ],
+        0.22
+      );
+    case 'alembic_foam':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.3, freqStart: 3000, freqEnd: 900, gain: 0.18, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.24, freqStart: 260, freqEnd: 520, gain: 0.2, decay: true },
+          { wave: 'pulse25', startSec: 0.12, durSec: 0.18, freqStart: midiFreq(76), freqEnd: midiFreq(64), gain: 0.1, decay: true },
+        ],
+        0.34
+      );
   }
 }

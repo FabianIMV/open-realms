@@ -3912,6 +3912,253 @@ export function buildTileArt(): TileArt[] {
     add(`t_ashbrick_${v}`, pc);
   }
   // ---------------------------------------------------------------------------
+  // R-35 HONEYCOMB APIARY tiles
+  // ---------------------------------------------------------------------------
+  {
+    for (let v = 0; v < 2; v++) {
+      const pc = canvas();
+      speckle(pc, 1101 + v, hex('#f59e0b'), hex('#d97706'), hex('#fde047'), 0.14, 0.12);
+      // Hexagonal comb pattern
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const hexEdge = (y % 6 === 0) || ((x + (Math.floor(y / 6) % 2) * 4) % 8 === 0);
+          if (hexEdge) pc.set(x, y, hex('#b45309'));
+        }
+      }
+      pc.rect(0, 0, S, 2, hex('#fef08a'));
+      add(`t_comb_floor_${v}`, pc);
+    }
+    // WAX_WALL & HONEY_WALL
+    {
+      const pc = canvas();
+      speckle(pc, 1105, hex('#f5e0a0'), hex('#e2c87e'), hex('#fef3c7'), 0.1, 0.1);
+      pc.rect(0, 0, S, 1, hex('#fef9c3'));
+      pc.rect(0, S - 1, S, 1, hex('#d4b468'));
+      add('t_wax_wall', pc);
+
+      const hw = canvas();
+      speckle(hw, 1107, hex('#d97706'), hex('#b45309'), hex('#f59e0b'), 0.12, 0.14);
+      // Glossy honey drips along both edges
+      hw.rect(0, 0, 3, S, hex('#fde047'));
+      hw.rect(S - 3, 0, 3, S, hex('#fde047'));
+      hw.rect(1, 0, 1, S, hex('#ffffff', 180));
+      hw.rect(S - 2, 0, 1, S, hex('#ffffff', 180));
+      hw.rect(0, 0, S, 2, hex('#fef08a'));
+      add('t_honey_wall', hw);
+    }
+    // SWARM & SWARM_CALM (2 frames)
+    for (let f = 0; f < 2; f++) {
+      const sw = canvas();
+      for (let k = 0; k < 10; k++) {
+        const bx = (k * 5 + f * 3) % 13 + 1;
+        const by = (k * 7 + f * 2) % 13 + 1;
+        sw.rect(bx, by, 2, 2, hex('#facc15'));
+        sw.set(bx + 1, by, hex('#1c1917'));
+        sw.set(bx, by - 1, hex('#e0f2fe', 190));
+      }
+      add(`t_swarm_${f}`, sw);
+
+      const sc = canvas();
+      for (let k = 0; k < 5; k++) {
+        const bx = (k * 6 + f) % 12 + 2;
+        const by = 4 + (k * 3) % 10;
+        sc.rect(bx, by, 2, 1, hex('#fef08a', 150));
+      }
+      add(`t_swarm_calm_${f}`, sc);
+    }
+    // HIVE_VALVE & HIVE_FULL
+    for (const full of [false, true]) {
+      const pc = canvas();
+      speckle(pc, 1111, hex('#b45309'), hex('#78350f'), hex('#d97706'), 0.1, 0.1);
+      pc.rect(2, 2, 12, 12, hex('#451a03'));
+      pc.rect(3, 3, 10, 10, full ? hex('#fde047') : hex('#78350f'));
+      if (full) {
+        pc.rect(4, 4, 8, 3, hex('#ffffff', 200));
+      } else {
+        pc.rect(6, 6, 4, 4, hex('#f59e0b', 120));
+      }
+      add(full ? 't_hive_full' : 't_hive_valve', pc);
+    }
+    // WAX_GATE
+    {
+      const pc = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const bar = x % 4 === 0 || x % 4 === 1;
+          pc.set(x, y, bar ? (y % 4 === 0 ? hex('#fde047') : hex('#d97706')) : hex('#78350f'));
+        }
+      }
+      pc.rect(0, 7, S, 2, hex('#fef08a'));
+      add('t_wax_gate', pc);
+    }
+  }
+  // ---------------------------------------------------------------------------
+  // R-36 CORAL CALDERA tiles
+  // ---------------------------------------------------------------------------
+  {
+    const rock = canvas();
+    speckle(rock, 1121, hex('#1e3a4c'), hex('#112330'), hex('#335c75'), 0.14, 0.1);
+    rock.rect(0, 0, S, 1, hex('#38bdf8', 90));
+    add('t_coral_rock', rock);
+
+    for (let v = 0; v < 2; v++) {
+      const sand = canvas();
+      speckle(sand, 1123 + v, hex('#2299b5'), hex('#15738c'), hex('#67e8f9'), 0.14, 0.12);
+      sand.rect(0, 0, S, 2, hex('#a5f3fc'));
+      add(`t_reef_sand_${v}`, sand);
+    }
+    for (let f = 0; f < 2; f++) {
+      const vent = canvas();
+      speckle(vent, 1127, hex('#334155'), hex('#1e293b'), hex('#64748b'), 0.1, 0.1);
+      vent.rect(1, 0, 14, 4, hex('#475569'));
+      for (let x = 2; x < 14; x += 3) vent.rect(x, 1, 2, 4, f === 0 ? hex('#67e8f9') : hex('#22d3ee'));
+      add(`t_geyser_vent_${f}`, vent);
+
+      const plume = canvas();
+      for (let y = 0; y < S; y++) {
+        for (let x = 2; x < 14; x++) {
+          const w = ((x + y + f * 3) % 4) === 0;
+          plume.set(x, y, w ? hex('#ffffff', 200) : hex('#67e8f9', 150));
+        }
+      }
+      add(`t_geyser_plume_${f}`, plume);
+    }
+    const brittle = canvas();
+    speckle(brittle, 1131, hex('#fb7185'), hex('#be123c'), hex('#fda4af'), 0.18, 0.14);
+    brittle.line(2, 3, 7, 9, hex('#881337'));
+    brittle.line(9, 4, 13, 12, hex('#881337'));
+    brittle.rect(0, 0, S, 1, hex('#ffe4e6'));
+    add('t_brittle_coral', brittle);
+
+    for (const on of [false, true]) {
+      const pc = canvas();
+      speckle(pc, 1133, hex('#334155'), hex('#1e293b'), hex('#64748b'), 0.1, 0.1);
+      pc.disc(8, 8, 6, on ? hex('#06b6d4') : hex('#64748b'));
+      pc.line(3, 8, 13, 8, on ? hex('#ffffff') : hex('#cbd5e1'));
+      pc.line(8, 3, 8, 13, on ? hex('#ffffff') : hex('#cbd5e1'));
+      pc.disc(8, 8, 2, on ? hex('#fde047') : hex('#1e293b'));
+      add(on ? 't_turbine_on' : 't_turbine', pc);
+    }
+    const rg = canvas();
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        rg.set(x, y, x % 4 < 2 ? hex('#e11d48') : hex('#4c0519'));
+      }
+    }
+    rg.rect(0, 7, S, 2, hex('#fda4af'));
+    add('t_reef_gate', rg);
+  }
+  // ---------------------------------------------------------------------------
+  // R-37 PRISM CITADEL tiles
+  // ---------------------------------------------------------------------------
+  {
+    for (let v = 0; v < 2; v++) {
+      const st = canvas();
+      speckle(st, 1141 + v, hex('#cbd5e1'), hex('#94a3b8'), hex('#f1f5f9'), 0.1, 0.1);
+      st.rect(0, 0, S, 1, hex('#ffffff'));
+      st.rect(0, S - 1, S, 1, hex('#64748b'));
+      st.rect(v === 0 ? 7 : 11, 0, 1, S, hex('#94a3b8'));
+      add(`t_citadel_stone_${v}`, st);
+    }
+    for (const [name, c, cl, cd] of [
+      ['ruby', hex('#f43f5e'), hex('#fda4af'), hex('#9f1239')],
+      ['emerald', hex('#10b981'), hex('#6ee7b7'), hex('#065f46')],
+      ['sapphire', hex('#3b82f6'), hex('#93c5fd'), hex('#1d4ed8')],
+    ] as Array<[string, RGBA, RGBA, RGBA]>) {
+      const on = canvas();
+      on.rect(0, 0, S, S, c);
+      on.rect(1, 1, S - 2, S - 2, cl);
+      on.rect(2, 2, S - 4, S - 4, c);
+      on.line(2, 2, 13, 13, cl);
+      on.rect(0, 0, S, 1, cd);
+      on.rect(0, S - 1, S, 1, cd);
+      on.rect(0, 0, 1, S, cd);
+      on.rect(S - 1, 0, 1, S, cd);
+      add(`t_${name}_on`, on);
+
+      const off = canvas();
+      const faint: RGBA = [c[0], c[1], c[2], 70];
+      const edge: RGBA = [cl[0], cl[1], cl[2], 170];
+      off.rect(2, 2, S - 4, S - 4, faint);
+      for (let i = 0; i < S; i += 2) {
+        off.set(i, 0, edge);
+        off.set(i, S - 1, edge);
+        off.set(0, i, edge);
+        off.set(S - 1, i, edge);
+      }
+      add(`t_${name}_off`, off);
+    }
+    for (const lit of [false, true]) {
+      const pc = canvas();
+      speckle(pc, 1149, hex('#475569'), hex('#334155'), hex('#94a3b8'), 0.1, 0.1);
+      pc.disc(8, 8, 5, lit ? hex('#fde047') : hex('#7c3aed'));
+      pc.disc(8, 8, 2, lit ? hex('#ffffff') : hex('#c4b5fd'));
+      add(lit ? 't_prism_lit' : 't_prism_lock', pc);
+    }
+    const cg = canvas();
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        cg.set(x, y, x % 4 < 2 ? hex('#c084fc') : hex('#3b0764'));
+      }
+    }
+    cg.rect(0, 7, S, 2, hex('#f5d0fe'));
+    add('t_crystal_gate', cg);
+  }
+  // ---------------------------------------------------------------------------
+  // R-38 ALCHEMIST'S CELLAR tiles
+  // ---------------------------------------------------------------------------
+  {
+    const wall = canvas();
+    speckle(wall, 1161, hex('#334155'), hex('#1e293b'), hex('#475569'), 0.12, 0.1);
+    wall.rect(0, 7, S, 1, hex('#0f172a'));
+    wall.rect(7, 0, 1, 8, hex('#0f172a'));
+    wall.rect(13, 8, 1, 8, hex('#0f172a'));
+    add('t_cellar_stone', wall);
+
+    for (let v = 0; v < 2; v++) {
+      const fl = canvas();
+      speckle(fl, 1163 + v, hex('#475569'), hex('#334155'), hex('#64748b'), 0.12, 0.1);
+      fl.rect(0, 0, S, 2, hex('#34d399', 130));
+      fl.rect(0, 2, S, 1, hex('#94a3b8'));
+      add(`t_cellar_floor_${v}`, fl);
+    }
+    for (let f = 0; f < 2; f++) {
+      const ac = canvas();
+      speckle(ac, 1167 + f, hex('#10b981'), hex('#047857'), hex('#34d399'), 0.18, 0.14);
+      ac.rect(0, 0, S, 2, hex('#a7f3d0'));
+      ac.disc(4 + f * 6, 6, 2, hex('#d1fae5'));
+      ac.disc(11 - f * 5, 11, 1, hex('#d1fae5'));
+      add(`t_acid_pool_${f}`, ac);
+    }
+    const salt = canvas();
+    speckle(salt, 1171, hex('#fef3c7'), hex('#fde68a'), hex('#ffffff'), 0.15, 0.15);
+    salt.rect(0, 0, S, 2, hex('#ffffff'));
+    salt.rect(0, S - 2, S, 2, hex('#34d399', 160));
+    add('t_salt_crust', salt);
+
+    for (const lit of [false, true]) {
+      const pc = canvas();
+      speckle(pc, 1173, hex('#334155'), hex('#1e293b'), hex('#475569'), 0.1, 0.1);
+      pc.rect(2, 5, 12, 10, hex('#78350f'));
+      pc.rect(3, 6, 10, 8, hex('#b45309'));
+      pc.rect(2, 4, 12, 2, lit ? hex('#fde047') : hex('#d97706'));
+      if (lit) {
+        pc.rect(4, 1, 8, 3, hex('#34d399'));
+        pc.set(6, 2, hex('#ffffff'));
+        pc.set(10, 1, hex('#fde047'));
+      }
+      add(lit ? 't_cauldron_lit' : 't_cauldron', pc);
+    }
+    const rg2 = canvas();
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        rg2.set(x, y, x % 4 < 2 ? hex('#7c3aed') : hex('#1e1b4b'));
+      }
+    }
+    rg2.rect(0, 7, S, 2, hex('#34d399'));
+    add('t_rune_gate', rg2);
+  }
+  // ---------------------------------------------------------------------------
   // Vetas (3.11): roca blanda con estratos diagonales que el Super Taladro, el
   // pisotón y el dash rompen. Cada reino tiene sus colores; las vetas de gemas
   // llevan dos gemas facetadas. El cuadro 1 es un destello (con el Detector).
@@ -3948,6 +4195,10 @@ export function buildTileArt(): TileArt[] {
     ['plaza', '#e8d3e6', '#a3809f', '#fff4fd', '#2dd4bf'],
     ['fair', '#f4a6c6', '#b03a6e', '#ffe3ee', '#facc15'],
     ['flipper', '#4c3b8f', '#221a4a', '#8b7fd0', '#22d3ee'],
+    ['apiary', '#e8c468', '#a16207', '#fef08a', '#f59e0b'],
+    ['caldera', '#5fb8cc', '#155e75', '#a5f3fc', '#fb7185'],
+    ['citadel', '#94a3b8', '#475569', '#e2e8f0', '#f43f5e'],
+    ['alchemy', '#5a6b82', '#1e293b', '#a7f3d0', '#34d399'],
   ];
   const gemAt = (pc: PixelCanvas, cx: number, cy: number, gem: RGBA) => {
     for (let dy = -2; dy <= 2; dy++) {

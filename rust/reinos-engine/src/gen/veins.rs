@@ -78,6 +78,10 @@ fn realm_veins(realm: RealmId) -> RealmVeins {
         RealmId::Halls => ("MINER GROUT", "I'm Grout, a miner. Under the carpet there are veins of old plaster, and gems nobody has dusted in years."),
         RealmId::Reverie => ("MINER TAFFY", "I'm Taffy, a miner. Under the meadow there are veins of pastel quartz: they hum a little if you listen."),
         RealmId::Fireworks => ("MINER SULFUR", "I'm Sulfur, a miner. Under the fair there are veins of soft coal: don't even think about bringing a spark near them!"),
+        RealmId::Apiary => ("MINER BEESWAX", "I'm Beeswax, a miner. Under the apiary there are veins of honey-gold calcite that smell faintly of clover."),
+        RealmId::Caldera => ("MINER CORALINE", "I'm Coraline, a miner. Under the caldera there are veins of sea-glass and warm volcanic pearl."),
+        RealmId::Citadel => ("MINER PRISMA", "I'm Prisma, a miner. Under the citadel there are veins of stained quartz that shine in three colors."),
+        RealmId::Alchemy => ("MINER SALTPETER", "I'm Saltpeter, a miner. Under the cellar there are veins of glowing crystal salt from old experiments."),
     };
     RealmVeins {
         miner,
@@ -110,6 +114,13 @@ pub fn plain(t: u8) -> bool {
             | tile::FOUNDRY_WALL
             | tile::SAVANNA_GRASS
             | tile::SAVANNA_DIRT
+            | tile::COMB_FLOOR
+            | tile::WAX_WALL
+            | tile::CORAL_ROCK
+            | tile::REEF_SAND
+            | tile::CITADEL_STONE
+            | tile::CELLAR_STONE
+            | tile::CELLAR_FLOOR
     )
 }
 
@@ -166,6 +177,18 @@ fn walkable_eventually(t: u8) -> bool {
                 | tile::ARM
                 | tile::REED_GATE
                 | tile::TOTEM
+                | tile::WAX_GATE
+                | tile::HIVE_VALVE
+                | tile::BRITTLE_CORAL
+                | tile::REEF_GATE
+                | tile::TURBINE
+                | tile::RUBY_ON
+                | tile::EMERALD_ON
+                | tile::SAPPHIRE_ON
+                | tile::CRYSTAL_GATE
+                | tile::PRISM_LOCK
+                | tile::RUNE_GATE
+                | tile::CAULDRON
         )
 }
 

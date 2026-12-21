@@ -1271,6 +1271,85 @@ export function buildBackgrounds(): BgLayer[] {
     }
     out.push({ name: 'bg_savanna_far', pc: far });
   }
+  // R-35 Honeycomb Apiary: sunlit amber hills with distant giant hives and clover fields
+  {
+    const far = new PixelCanvas(W, 120);
+    const hillsFar = ridge(W, 120, 3.7, 52, 12, 2);
+    const hills = ridge(W, 120, 6.9, 82, 8, 3);
+    fillRidge(far, hillsFar, hex('#f6c453'), hex('#e2a534'));
+    for (const hx of [38, 124, 208]) {
+      const base = hillsFar[hx] + 2;
+      for (let r = 0; r < 4; r++) {
+        const half = r === 0 ? 4 : r === 3 ? 6 : 7;
+        far.rect(hx - half, base - 16 + r * 4, half * 2, 4, r % 2 === 0 ? hex('#d97706') : hex('#b45309'));
+      }
+      far.rect(hx - 2, base - 5, 4, 4, hex('#451a03'));
+    }
+    fillRidge(far, hills, hex('#a3c948'), hex('#65a30d'));
+    for (let x = 8; x < W; x += 14) {
+      const y = hills[x] + 4 + (x % 9);
+      if (y < 118) far.set(x, y, x % 28 === 0 ? hex('#f472b6') : hex('#fef08a'));
+    }
+    out.push({ name: 'bg_apiary_far', pc: far });
+  }
+  // R-36 Coral Caldera: turquoise underwater arches, coral spires and rising bubble trails
+  {
+    const far = new PixelCanvas(W, 120);
+    const reefFar = ridge(W, 120, 2.9, 58, 16, 2);
+    const reef = ridge(W, 120, 5.4, 86, 10, 3);
+    fillRidge(far, reefFar, hex('#0e7490'), hex('#155e75'));
+    for (const cx of [32, 98, 168, 224]) {
+      const base = reefFar[cx];
+      far.rect(cx - 2, base - 14, 4, 14, hex('#e11d48'));
+      far.rect(cx - 5, base - 10, 3, 2, hex('#fb7185'));
+      far.rect(cx + 2, base - 12, 3, 2, hex('#fb7185'));
+      for (let by = base - 18; by > 12; by -= 12) {
+        far.set(cx + (by % 24 === 0 ? 1 : -1), by, hex('#a5f3fc', 180));
+      }
+    }
+    fillRidge(far, reef, hex('#164e63'), hex('#083344'));
+    out.push({ name: 'bg_caldera_far', pc: far });
+  }
+  // R-37 Prism Citadel: twilight gothic spires and glowing stained-glass lancets
+  {
+    const far = new PixelCanvas(W, 120);
+    const roof = ridge(W, 120, 2.5, 68, 8, 2);
+    fillRidge(far, roof, hex('#312e81'), hex('#1e1b4b'));
+    const colors = [hex('#f43f5e'), hex('#10b981'), hex('#3b82f6')];
+    for (let i = 0; i < 6; i++) {
+      const sx = 20 + i * 42;
+      const base = roof[Math.min(W - 1, sx)];
+      far.rect(sx - 8, base - 34, 16, 36, hex('#1e1b4b'));
+      far.line(sx - 8, base - 34, sx, base - 48, hex('#312e81'));
+      far.line(sx + 7, base - 34, sx, base - 48, hex('#312e81'));
+      far.rect(sx - 3, base - 26, 6, 16, colors[i % 3]);
+      far.rect(sx - 1, base - 24, 2, 12, hex('#fef3c7', 160));
+    }
+    out.push({ name: 'bg_citadel_far', pc: far });
+  }
+  // R-38 Alchemist's Cellar: vaulted stone arches, glowing potion shelves and copper pipes
+  {
+    const far = new PixelCanvas(W, 120);
+    for (let y = 0; y < 120; y++) {
+      for (let x = 0; x < W; x++) {
+        const mortar = y % 8 === 7 || ((x + (Math.floor(y / 8) % 2) * 8) % 16 === 0);
+        far.set(x, y, mortar ? hex('#0f172a') : hash2(x, y, 1087) > 0.9 ? hex('#243047') : hex('#1b2436'));
+      }
+    }
+    for (let x = 16; x < W; x += 48) {
+      far.rect(x, 38, 24, 62, hex('#0b1120'));
+      far.rect(x + 2, 42, 20, 2, hex('#78350f'));
+      far.rect(x + 2, 62, 20, 2, hex('#78350f'));
+      far.rect(x + 2, 82, 20, 2, hex('#78350f'));
+      far.rect(x + 5, 48, 4, 12, hex('#34d399', 200));
+      far.rect(x + 13, 50, 5, 10, hex('#a855f7', 200));
+      far.rect(x + 6, 68, 5, 12, hex('#fbbf24', 190));
+      far.rect(x + 14, 70, 4, 10, hex('#10b981', 200));
+    }
+    far.rect(0, 22, W, 3, hex('#b45309'));
+    far.rect(0, 22, W, 1, hex('#fbbf24'));
+    out.push({ name: 'bg_alchemy_far', pc: far });
+  }
   // R-33 Gearwork Foundry: a long brick hall with furnace mouths glowing
   // orange, pipes along the walls and chains hanging from the girders
   {

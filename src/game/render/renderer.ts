@@ -589,6 +589,72 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       return 't_rope';
     case T.DECK:
       return 't_deck';
+    case T.COMB_FLOOR:
+      return `t_comb_floor_${v % 2}`;
+    case T.WAX_WALL:
+      return 't_wax_wall';
+    case T.HONEY_WALL:
+      return 't_honey_wall';
+    case T.SWARM:
+      return `t_swarm_${Math.floor(frame / 8 + c) % 2}`;
+    case T.SWARM_CALM:
+      return `t_swarm_calm_${Math.floor(frame / 16 + c) % 2}`;
+    case T.HIVE_VALVE:
+      return 't_hive_valve';
+    case T.HIVE_FULL:
+      return 't_hive_full';
+    case T.WAX_GATE:
+      return 't_wax_gate';
+    case T.CORAL_ROCK:
+      return 't_coral_rock';
+    case T.REEF_SAND:
+      return `t_reef_sand_${v % 2}`;
+    case T.GEYSER_VENT:
+      return `t_geyser_vent_${Math.floor(frame / 12 + c) % 2}`;
+    case T.GEYSER_PLUME:
+      return `t_geyser_plume_${Math.floor(frame / 6 + r) % 2}`;
+    case T.BRITTLE_CORAL:
+      return 't_brittle_coral';
+    case T.TURBINE:
+      return 't_turbine';
+    case T.TURBINE_ON:
+      return 't_turbine_on';
+    case T.REEF_GATE:
+      return 't_reef_gate';
+    case T.CITADEL_STONE:
+      return `t_citadel_stone_${v % 2}`;
+    case T.RUBY_ON:
+      return 't_ruby_on';
+    case T.RUBY_OFF:
+      return 't_ruby_off';
+    case T.EMERALD_ON:
+      return 't_emerald_on';
+    case T.EMERALD_OFF:
+      return 't_emerald_off';
+    case T.SAPPHIRE_ON:
+      return 't_sapphire_on';
+    case T.SAPPHIRE_OFF:
+      return 't_sapphire_off';
+    case T.PRISM_LOCK:
+      return 't_prism_lock';
+    case T.PRISM_LIT:
+      return 't_prism_lit';
+    case T.CRYSTAL_GATE:
+      return 't_crystal_gate';
+    case T.CELLAR_STONE:
+      return 't_cellar_stone';
+    case T.CELLAR_FLOOR:
+      return `t_cellar_floor_${v % 2}`;
+    case T.ACID_POOL:
+      return `t_acid_pool_${Math.floor(frame / 14 + c) % 2}`;
+    case T.SALT_CRUST:
+      return 't_salt_crust';
+    case T.CAULDRON:
+      return 't_cauldron';
+    case T.CAULDRON_LIT:
+      return 't_cauldron_lit';
+    case T.RUNE_GATE:
+      return 't_rune_gate';
     case T.ARM: {
       // R-33: lying flat when its neighbours left or right are arm or hub
       const left = c > 0 ? w.tiles[r * w.cols + c - 1] : T.AIR;
@@ -2115,6 +2181,69 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
     }
     layer(c, a, 'bg_reverie_far', w.cameraX, 0.14, 132 + parY, 240, viewW);
     rect(c, 0, 132 + parY + 236, viewW, viewH, '#a7ecc0');
+    return;
+  }
+  if (w.realm === 'apiary') {
+    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
+    if (w.cameraY > 82 * TS) {
+      skyBands(c, viewW, viewH, ['#361f08', '#42260a', '#4f2e0c', '#5c360e']);
+      return;
+    }
+    // Warm honey-gold sky with a sunlit disc and distant giant hives
+    skyBands(c, viewW, viewH, ['#fbbf24', '#fcd34d', '#fde68a', '#fef3c7', '#fffbeb']);
+    const sx = viewW * 0.72;
+    const sy = 105 + parY * 0.15;
+    fill.setColor(col('#fffbeb'));
+    fill.setAlphaf(0.32);
+    c.drawCircle(sx, sy, 68, fill);
+    fill.setAlphaf(1);
+    circle(c, sx, sy, 38, '#fef9c3');
+    layer(c, a, 'bg_apiary_far', w.cameraX, 0.12, 110 + parY, 240, viewW);
+    rect(c, 0, 110 + parY + 236, viewW, viewH, '#b45309');
+    return;
+  }
+  if (w.realm === 'caldera') {
+    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
+    if (w.cameraY > 82 * TS) {
+      skyBands(c, viewW, viewH, ['#071e2b', '#0a293a', '#0d3449', '#103f58']);
+      return;
+    }
+    // Turquoise reef-blue caldera with diagonal sunbeams and coral ridges
+    skyBands(c, viewW, viewH, ['#0284c7', '#0ea5e9', '#38bdf8', '#22d3ee', '#67e8f9', '#a5f3fc']);
+    for (let i = 0; i < 4; i++) {
+      const bx = ((i * 230 - w.cameraX * 0.08) % (viewW + 160) + viewW + 160) % (viewW + 160) - 80;
+      fill.setColor(col('#e0f2fe'));
+      fill.setAlphaf(0.11);
+      c.drawRect(Skia.XYWHRect(bx, 0, 38, viewH), fill);
+    }
+    fill.setAlphaf(1);
+    layer(c, a, 'bg_caldera_far', w.cameraX, 0.12, 110 + parY, 240, viewW);
+    rect(c, 0, 110 + parY + 236, viewW, viewH, '#0f766e');
+    return;
+  }
+  if (w.realm === 'citadel') {
+    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
+    if (w.cameraY > 82 * TS) {
+      skyBands(c, viewW, viewH, ['#110a24', '#180f33', '#201542', '#281a52']);
+      return;
+    }
+    // Twilight cathedral sky shifting subtly with the active stained-glass lens
+    const accent = w.lens === 2 ? '#065f46' : w.lens === 3 ? '#1d4ed8' : '#9f1239';
+    skyBands(c, viewW, viewH, ['#1e1b4b', '#312e81', '#4338ca', '#4f46e5', accent]);
+    layer(c, a, 'bg_citadel_far', w.cameraX, 0.12, 100 + parY, 240, viewW);
+    rect(c, 0, 100 + parY + 236, viewW, viewH, '#1e1b4b');
+    return;
+  }
+  if (w.realm === 'alchemy') {
+    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
+    if (w.cameraY > 82 * TS) {
+      skyBands(c, viewW, viewH, ['#0a1912', '#0d2219', '#112c20', '#163628']);
+      return;
+    }
+    // Deep emerald-indigo cellar vaults with glowing distillation arches
+    skyBands(c, viewW, viewH, ['#0f172a', '#132238', '#153237', '#144335', '#165539']);
+    layer(c, a, 'bg_alchemy_far', w.cameraX, 0.12, 100 + parY, 240, viewW);
+    rect(c, 0, 100 + parY + 236, viewW, viewH, '#14261f');
     return;
   }
   if (w.realm === 'savanna') {
@@ -3647,7 +3776,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         break;
       case 'quest_item':
         batch.center(
-          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : w.realm === 'fair' ? 'o_quest_hoop' : w.realm === 'flipper' ? 'o_quest_lucky_token' : w.realm === 'highlands' ? 'o_quest_sheepbell' : w.realm === 'theater' ? 'o_quest_script' : w.realm === 'foundry' ? 'o_quest_wrench' : w.realm === 'savanna' ? 'o_quest_bead' : 'o_quest_gear',
+          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : w.realm === 'fair' ? 'o_quest_hoop' : w.realm === 'flipper' ? 'o_quest_lucky_token' : w.realm === 'highlands' ? 'o_quest_sheepbell' : w.realm === 'theater' ? 'o_quest_script' : w.realm === 'foundry' ? 'o_quest_wrench' : w.realm === 'savanna' ? 'o_quest_bead' : w.realm === 'apiary' ? 'o_quest_jelly' : w.realm === 'caldera' ? 'o_quest_compass' : w.realm === 'citadel' ? 'o_quest_shard' : w.realm === 'alchemy' ? 'o_quest_elixir' : 'o_quest_gear',
           pk.x,
           pk.y + bob
         );
@@ -3665,6 +3794,10 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   // 3.41 Wonders: shower orbs, the Guiding Wisp and the Wishing Star
   drawWonders(c, batch, w, viewW, viewH);
   if (w.realm === 'savanna') drawSavanna(c, batch, w);
+  if (w.realm === 'apiary') drawApiary(c, batch, w);
+  if (w.realm === 'caldera') drawCaldera(c, w);
+  if (w.realm === 'citadel') drawCitadel(c, w);
+  if (w.realm === 'alchemy') drawAlchemy(c, batch, w);
   // Brillos de objetos especiales
   for (const pk of w.pickups) {
     if (pk.taken || !inView(pk.x, pk.y, 40)) continue;
@@ -3971,6 +4104,54 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         // Shuffles, lunges with its arms out, or waddles as a little mummy
         fr = e.state === 8 ? 3 + flap(8) : e.state === 1 ? 2 : flap(14);
         break;
+      case 'drone_bee':
+        fr = flap(6);
+        break;
+      case 'wax_grub':
+        fr = flap(10);
+        break;
+      case 'pollen_mite':
+        fr = flap(6);
+        break;
+      case 'wasp_guard':
+        fr = e.state === 1 ? 2 : flap(5);
+        break;
+      case 'puffer_orb':
+        fr = e.state === 1 ? 1 : 0;
+        break;
+      case 'reef_shrimp':
+        fr = flap(7);
+        break;
+      case 'vent_crab':
+        fr = flap(9);
+        break;
+      case 'anemone_jelly':
+        fr = flap(10);
+        break;
+      case 'glass_moth':
+        fr = flap(6);
+        break;
+      case 'gargoyle_imp':
+        fr = flap(8);
+        break;
+      case 'bell_wisp':
+        fr = flap(9);
+        break;
+      case 'shard_knight':
+        fr = flap(9);
+        break;
+      case 'flask_slime':
+        fr = flap(8);
+        break;
+      case 'homunculus':
+        fr = flap(7);
+        break;
+      case 'fume_bat':
+        fr = flap(6);
+        break;
+      case 'mortar_golem':
+        fr = flap(10);
+        break;
       case 'meerkat':
         // Scampers, or stands up on its hind legs to look around
         fr = e.state === 1 ? 2 : flap(5);
@@ -4206,6 +4387,15 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       e.kind === 'termite_soldier' ||
       e.kind === 'cog_crab' ||
       e.kind === 'stage_rat' ||
+      e.kind === 'wax_grub' ||
+      e.kind === 'pollen_mite' ||
+      e.kind === 'reef_shrimp' ||
+      e.kind === 'vent_crab' ||
+      e.kind === 'gargoyle_imp' ||
+      e.kind === 'shard_knight' ||
+      e.kind === 'flask_slime' ||
+      e.kind === 'homunculus' ||
+      e.kind === 'mortar_golem' ||
       (e.kind === 'bumblebee' && e.state === 2)
     ) {
       batch.foot(name, cx, e.y + e.h + 2);
@@ -4703,6 +4893,58 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         if (g.state === 1 && t % 10 < 6) text(c, font, '!', gx - 3, g.y - 10, '#c4b5fd', 0.9);
       }
     }
+    if (g.kind === 'royal_hornet') {
+      if (g.state === 3) {
+        // R-35: honey-gummed on the floor: dizzy stars and stun arc
+        for (let i = 0; i < 3; i++) {
+          const ang = t * 0.16 + i * 2.1;
+          diamond(c, gx + Math.cos(ang) * 22, g.y + 2 + Math.sin(ang) * 5, 3, '#fde047');
+        }
+        arc(c, gx, g.y - 10, 12, '#f59e0b', 3, Math.min(1, g.stun / 210) * 360);
+      } else if (g.state === 1 && t % 10 < 6) {
+        text(c, font, '!', gx - 3, g.y - 12, '#f87171', 0.9);
+      }
+    }
+    if (g.kind === 'steam_nautilus') {
+      if (g.state === 3) {
+        // R-36: flipped by a geyser plume: stars and stun arc
+        for (let i = 0; i < 3; i++) {
+          const ang = t * 0.16 + i * 2.1;
+          diamond(c, gx + Math.cos(ang) * 24, g.y + 4 + Math.sin(ang) * 5, 3, '#fde047');
+        }
+        arc(c, gx, g.y - 10, 12, '#38bdf8', 3, Math.min(1, g.stun / 210) * 360);
+      } else if (g.state === 1 && t % 10 < 6) {
+        text(c, font, '!', gx - 3, g.y - 12, '#38bdf8', 0.9);
+      }
+    }
+    if (g.kind === 'prism_gargoyle') {
+      if (g.state === 3) {
+        // R-37: prism shield shattered: dizzy stars and stun arc
+        for (let i = 0; i < 3; i++) {
+          const ang = t * 0.16 + i * 2.1;
+          diamond(c, gx + Math.cos(ang) * 24, g.y + 2 + Math.sin(ang) * 5, 3, '#fde047');
+        }
+        arc(c, gx, g.y - 12, 12, '#c084fc', 3, Math.min(1, g.stun / 210) * 360);
+      } else {
+        // Colored prism shield halo matching the required lens color
+        const sh = w.gargoyleColor === 2 ? '#10b981' : w.gargoyleColor === 3 ? '#3b82f6' : '#f43f5e';
+        ring(c, gx, g.y + g.h / 2, 42 + Math.sin(t * 0.18) * 3, sh, 3);
+        diamond(c, gx, g.y - 14, 7, sh);
+        diamond(c, gx, g.y - 14, 3.5, '#ffffff');
+      }
+    }
+    if (g.kind === 'grand_alembic') {
+      if (g.state === 3) {
+        // R-38: foaming over dizzy: emerald bubbles, stars and stun arc
+        for (let i = 0; i < 3; i++) {
+          const ang = t * 0.16 + i * 2.1;
+          diamond(c, gx + Math.cos(ang) * 24, g.y + 2 + Math.sin(ang) * 5, 3, '#4ade80');
+        }
+        arc(c, gx, g.y - 12, 12, '#4ade80', 3, Math.min(1, g.stun / 210) * 360);
+      } else if (g.state === 1 && t % 10 < 6) {
+        text(c, font, '!', gx - 3, g.y - 12, '#4ade80', 0.9);
+      }
+    }
     if (g.kind === 'thunder_rhino') {
       if (g.state === 3) {
         // R-34: dizzy under the log: stars, and the time it stays so
@@ -5087,6 +5329,14 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     ? `b_grand_puff${g.hurtTimer > 0 || g.state === 4 ? 4 : g.state === 1 ? 1 : g.state === 2 ? 2 : g.state === 3 ? 3 : g.state === 5 ? 5 : 0}${w.puffFace < 0 ? '_l' : ''}`
                                     : g.kind === 'jackpot_warden'
                                     ? `b_jackpot_warden${g.hurtTimer > 0 ? 2 : w.warden && w.warden.relight > 0 ? 3 : Math.floor(t / 12) % 2}${w.player.x + w.player.w / 2 < gx ? '_l' : ''}`
+                                    : g.kind === 'royal_hornet'
+                                    ? `b_royal_hornet${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 6) % 2}${w.hornetDir < 0 ? '_l' : ''}`
+                                    : g.kind === 'steam_nautilus'
+                                    ? `b_steam_nautilus${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : Math.floor(t / 12) % 2}${w.nautilusDir < 0 ? '_l' : ''}`
+                                    : g.kind === 'prism_gargoyle'
+                                    ? `b_prism_gargoyle${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : Math.floor(t / 10) % 2}${w.gargoyleDir < 0 ? '_l' : ''}`
+                                    : g.kind === 'grand_alembic'
+                                    ? `b_grand_alembic${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 12) % 2}${w.alembicDir < 0 ? '_l' : ''}`
                                     : g.kind === 'thunder_rhino'
                                     ? `b_thunder_rhino${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / (g.state === 2 ? 4 : 12)) % 2}${w.rhinoDir < 0 ? '_l' : ''}`
                                     : g.kind === 'brass_colossus'
@@ -6173,6 +6423,95 @@ function drawSavanna(c: SkCanvas, batch: Batch, w: RealmView): void {
   }
 }
 
+/** R-35: flying honey globs and the beeswax smoker cloud */
+function drawApiary(c: SkCanvas, batch: Batch, w: RealmView): void {
+  for (let i = 0; i + 1 < w.honeyShots.length; i += 2) {
+    const sx = w.honeyShots[i];
+    const sy = w.honeyShots[i + 1];
+    fill.setColor(col('#fbbf24'));
+    fill.setAlphaf(0.3);
+    c.drawCircle(sx, sy, 10, fill);
+    fill.setAlphaf(1);
+    batch.center('o_honey_glob', sx, sy);
+  }
+  if (w.honeyShots.length) batch.flush(c);
+  if (w.smokeTimer > 0) {
+    const p = w.player;
+    const cx = p.x + p.w / 2;
+    const cy = p.y + p.h / 2;
+    const k = (18 - w.smokeTimer) / 18;
+    const rad = 24 + k * 76;
+    stroke.setColor(col('#f8fafc'));
+    stroke.setAlphaf(Math.max(0, 0.7 * (1 - k)));
+    stroke.setStrokeWidth(4);
+    c.drawCircle(cx, cy, rad, stroke);
+    fill.setColor(col('#e2e8f0'));
+    fill.setAlphaf(Math.max(0, 0.2 * (1 - k)));
+    c.drawCircle(cx, cy, rad * 0.85, fill);
+    stroke.setAlphaf(1);
+    fill.setAlphaf(1);
+  }
+}
+
+/** R-36: turquoise thermal jet wake behind Rumbo */
+function drawCaldera(c: SkCanvas, w: RealmView): void {
+  if (w.jetTimer > 0) {
+    const p = w.player;
+    const cx = p.x + p.w / 2;
+    const cy = p.y + p.h / 2;
+    for (let i = 0; i < 3; i++) {
+      const k = ((w.frame + i * 3) % 9) / 9;
+      stroke.setColor(col(i % 2 === 0 ? '#67e8f9' : '#e0f2fe'));
+      stroke.setAlphaf(0.75 * (1 - k));
+      stroke.setStrokeWidth(2.5);
+      c.drawCircle(cx - p.vx * (1.2 + i * 1.4), cy - p.vy * (1.2 + i * 1.4), 10 + k * 14, stroke);
+    }
+    stroke.setAlphaf(1);
+  }
+}
+
+/** R-37: colored prism rays traveling from Rumbo */
+function drawCitadel(c: SkCanvas, w: RealmView): void {
+  for (let i = 0; i + 2 < w.prismRays.length; i += 3) {
+    const rx = w.prismRays[i];
+    const ry = w.prismRays[i + 1];
+    const rc = w.prismRays[i + 2];
+    const hex = rc === 2 ? '#10b981' : rc === 3 ? '#3b82f6' : '#f43f5e';
+    const lit = rc === 2 ? '#a7f3d0' : rc === 3 ? '#bfdbfe' : '#fecdd3';
+    fill.setColor(col(hex));
+    fill.setAlphaf(0.32);
+    c.drawCircle(rx, ry, 13, fill);
+    fill.setAlphaf(1);
+    diamond(c, rx, ry, 7, hex);
+    diamond(c, rx, ry, 3.5, lit);
+  }
+}
+
+/** R-38: arcing transmutation flasks and emerald Fizz Boost rings */
+function drawAlchemy(c: SkCanvas, batch: Batch, w: RealmView): void {
+  for (let i = 0; i + 1 < w.flasks.length; i += 2) {
+    const fx = w.flasks[i];
+    const fy = w.flasks[i + 1];
+    fill.setColor(col('#4ade80'));
+    fill.setAlphaf(0.28);
+    c.drawCircle(fx, fy, 10, fill);
+    fill.setAlphaf(1);
+    batch.center('o_transmute_flask', fx, fy);
+  }
+  if (w.flasks.length) batch.flush(c);
+  if (w.fizzTimer > 0) {
+    const p = w.player;
+    const cx = p.x + p.w / 2;
+    const cy = p.y + p.h;
+    const k = (14 - w.fizzTimer) / 14;
+    stroke.setColor(col('#4ade80'));
+    stroke.setAlphaf(Math.max(0, 0.8 * (1 - k)));
+    stroke.setStrokeWidth(3);
+    c.drawOval(Skia.XYWHRect(cx - (14 + k * 24), cy - 4 + k * 8, 28 + k * 48, 10), stroke);
+    stroke.setAlphaf(1);
+  }
+}
+
 function drawWonders(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH: number): void {
   const t = w.frame;
   const x0 = w.cameraX - 40;
@@ -6376,8 +6715,14 @@ function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH:
     y0 = 80 * TS;
     y1 = 89.5 * TS;
     n = 46;
-  } else if (w.realm === 'savanna') {
-    // R-34: tilapia in the waterhole and in the pond at Sunset Rock
+  } else if (
+    w.realm === 'savanna' ||
+    w.realm === 'apiary' ||
+    w.realm === 'caldera' ||
+    w.realm === 'citadel' ||
+    w.realm === 'alchemy'
+  ) {
+    // R-34..R-38: fish in the twin ponds (west camp & east overlook)
     const west = w.cameraX < 200 * TS;
     x0 = (west ? 40.3 : 330.3) * TS;
     x1 = (west ? 43.7 : 334.7) * TS;
@@ -6864,6 +7209,58 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
       fill.setColor(col(i % 3 === 0 ? '#fbcfe8' : i % 3 === 1 ? '#e0f2fe' : '#fef9c3'));
       fill.setAlphaf((w.eyesClosed ? 0.4 : 0.2) + 0.12 * Math.sin(t * 0.05 + i));
       c.drawCircle(x, y, 1.2 + (i % 2), fill);
+    }
+    fill.setAlphaf(1);
+    return;
+  }
+  if (w.realm === 'apiary') {
+    // R-35: golden pollen motes drifting through the warm hive sunlight
+    fill.setColor(col('#fde047'));
+    for (let i = 0; i < 16; i++) {
+      const x = ((i * 139 + t * (0.25 + (i % 3) * 0.12) - w.cameraX * 0.3) % viewW + viewW) % viewW;
+      const y = ((i * 73 + Math.sin(t * 0.025 + i) * 14 - w.cameraY * 0.15) % viewH + viewH) % viewH;
+      fill.setAlphaf(0.35 + (i % 3) * 0.12);
+      c.drawCircle(x, y, 1.4, fill);
+    }
+    fill.setAlphaf(1);
+    return;
+  }
+  if (w.realm === 'caldera') {
+    // R-36: rising coral bubbles and warm turquoise shimmer
+    for (let i = 0; i < 16; i++) {
+      const x = ((i * 127 + Math.sin(t * 0.03 + i) * 16 - w.cameraX * 0.3) % viewW + viewW) % viewW;
+      const y = viewH - (((i * 61 + t * (0.5 + (i % 4) * 0.2) + w.cameraY * 0.1) % (viewH + 20)) + viewH + 20) % (viewH + 20);
+      stroke.setColor(col(w.pressure ? '#a5f3fc' : '#67e8f9'));
+      stroke.setAlphaf(0.45);
+      stroke.setStrokeWidth(1.2);
+      c.drawCircle(x, y, 2 + (i % 3), stroke);
+    }
+    stroke.setAlphaf(1);
+    return;
+  }
+  if (w.realm === 'citadel') {
+    // R-37: slow prism dust tinted by the active stained-glass lens
+    const tint = w.lens === 2 ? '#6ee7b7' : w.lens === 3 ? '#93c5fd' : '#fda4af';
+    fill.setColor(col(tint));
+    fill.setAlphaf(0.05);
+    c.drawRect(Skia.XYWHRect(0, 0, viewW, viewH), fill);
+    for (let i = 0; i < 16; i++) {
+      const x = ((i * 151 + Math.sin(t * 0.015 + i * 1.4) * 24 - w.cameraX * 0.25) % viewW + viewW) % viewW;
+      const y = ((i * 67 + t * 0.18 - w.cameraY * 0.12) % viewH + viewH) % viewH;
+      fill.setAlphaf(0.32 + 0.2 * Math.sin(t * 0.06 + i));
+      c.drawCircle(x, y, 1.3 + (i % 2) * 0.5, fill);
+    }
+    fill.setAlphaf(1);
+    return;
+  }
+  if (w.realm === 'alchemy') {
+    // R-38: drifting emerald and violet cellar fumes
+    for (let i = 0; i < 16; i++) {
+      const x = ((i * 131 + Math.sin(t * 0.02 + i * 1.7) * 22 - w.cameraX * 0.28) % viewW + viewW) % viewW;
+      const y = viewH - (((i * 59 + t * (0.35 + (i % 3) * 0.15) + w.cameraY * 0.1) % (viewH + 20)) + viewH + 20) % (viewH + 20);
+      fill.setColor(col(i % 3 === 0 ? '#c084fc' : '#4ade80'));
+      fill.setAlphaf(0.32 + (i % 3) * 0.1);
+      c.drawCircle(x, y, 1.5 + (i % 2), fill);
     }
     fill.setAlphaf(1);
     return;
@@ -7751,6 +8148,33 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
     rect(c, bx - 1, 12, 3, 3, cB);
     if (w.boomCool > 0 && !out) arc(c, bx, 18, 13, '#94a3b8', 2, (1 - w.boomCool / 10) * 360);
     text(c, font, out ? 'AWAY' : 'READY', tx + 36, 24, out ? '#94a3b8' : '#fde68a', 0.36);
+  } else if (w.realm === 'apiary') {
+    const bx = tx + 18;
+    circle(c, bx, 18, 7, w.honeyCool > 0 ? '#92400e' : '#f59e0b');
+    circle(c, bx - 2, 16, 2.5, '#fef08a');
+    if (w.honeyCool > 0) arc(c, bx, 18, 11, '#fde047', 2, (1 - w.honeyCool / 14) * 360);
+    text(c, font, w.honeyCling ? 'CLING' : w.smokeTimer > 0 ? 'SMOKE' : 'HONEY', tx + 34, 24, '#fde047', 0.36);
+  } else if (w.realm === 'caldera') {
+    const bx = tx + 18;
+    circle(c, bx, 18, 7, w.pressure ? '#06b6d4' : '#334155');
+    circle(c, bx, 18, 3.5, w.pressure ? '#a5f3fc' : '#64748b');
+    if (w.jetCool > 0) arc(c, bx, 18, 11, '#67e8f9', 2, (1 - w.jetCool / 20) * 360);
+    text(c, font, w.pressure ? 'GEYSER' : 'CALM', tx + 34, 24, w.pressure ? '#67e8f9' : '#94a3b8', 0.36);
+  } else if (w.realm === 'citadel') {
+    const bx = tx + 18;
+    const lc = w.lens === 1 ? '#f43f5e' : w.lens === 2 ? '#10b981' : '#3b82f6';
+    const ln = w.lens === 1 ? 'RUBY' : w.lens === 2 ? 'EMER.' : 'SAPPH.';
+    diamond(c, bx, 18, 8, lc);
+    diamond(c, bx, 18, 4, '#ffffff');
+    if (w.prismCool > 0) arc(c, bx, 18, 11, lc, 2, (1 - w.prismCool / 16) * 360);
+    text(c, font, ln, tx + 34, 24, lc, 0.36);
+  } else if (w.realm === 'alchemy') {
+    const bx = tx + 18;
+    circle(c, bx, 20, 6, '#10b981');
+    rect(c, bx - 2, 11, 4, 4, '#d97706');
+    circle(c, bx - 2, 19, 2, '#a7f3d0');
+    if (w.flaskCool > 0) arc(c, bx, 18, 11, '#34d399', 2, (1 - w.flaskCool / 16) * 360);
+    text(c, font, w.fizzUsed ? 'FIZZ..' : 'READY', tx + 34, 24, w.fizzUsed ? '#94a3b8' : '#a7f3d0', 0.36);
   } else if (w.realm === 'foundry') {
     // A brass gear that shows its last quarter turn, with the cooldown
     const gxh = tx + 18;

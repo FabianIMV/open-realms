@@ -142,7 +142,7 @@ fn reachable(w: &RealmWorld) -> Vec<bool> {
         // Corrupted gates (R-27) open when a heavy byte presses their plate
         // Inflatables (R-29) go flat with the valve
         // Drop targets and lit gates (R-30) go down and open
-        if !is_solid(t) || t == tile::CRACKED || t == tile::VEIN || t == tile::GEM_VEIN || t == tile::GATE || t == tile::BEAT_RED || t == tile::BEAT_BLUE || t == tile::ICE_WALL || t == tile::BRAZIER || t == tile::UMBRA || t == tile::RATONERA || t == tile::GALLETA || t == tile::METEOR || t == tile::PAPER || t == tile::FOLD || t == tile::DUNE || t == tile::NIGHTMARE || t == tile::POWDER || t == tile::GIFT || t == tile::BAMBOO || t == tile::HAUNTED || t == tile::IRON_GATE || t == tile::RUIN || t == tile::WAKE_SOLID || t == tile::SEAM || t == tile::GLITCH_GATE || t == tile::SHUTTER || t == tile::PUFF_SOFT || t == tile::PUFF_TAUT || t == tile::DOME_SOFT || t == tile::DOME_TAUT || t == tile::TUBE_SOFT || t == tile::TUBE_TAUT || t == tile::DROP_TARGET || t == tile::FLIP_GATE || t == tile::SCREEN || t == tile::ARM || t == tile::REED_GATE {
+        if !is_solid(t) || t == tile::CRACKED || t == tile::VEIN || t == tile::GEM_VEIN || t == tile::GATE || t == tile::BEAT_RED || t == tile::BEAT_BLUE || t == tile::ICE_WALL || t == tile::BRAZIER || t == tile::UMBRA || t == tile::RATONERA || t == tile::GALLETA || t == tile::METEOR || t == tile::PAPER || t == tile::FOLD || t == tile::DUNE || t == tile::NIGHTMARE || t == tile::POWDER || t == tile::GIFT || t == tile::BAMBOO || t == tile::HAUNTED || t == tile::IRON_GATE || t == tile::RUIN || t == tile::WAKE_SOLID || t == tile::SEAM || t == tile::GLITCH_GATE || t == tile::SHUTTER || t == tile::PUFF_SOFT || t == tile::PUFF_TAUT || t == tile::DOME_SOFT || t == tile::DOME_TAUT || t == tile::TUBE_SOFT || t == tile::TUBE_TAUT || t == tile::DROP_TARGET || t == tile::FLIP_GATE || t == tile::SCREEN || t == tile::ARM || t == tile::REED_GATE || t == tile::WAX_GATE || t == tile::BRITTLE_CORAL || t == tile::REEF_GATE || t == tile::RUBY_ON || t == tile::EMERALD_ON || t == tile::SAPPHIRE_ON || t == tile::CRYSTAL_GATE || t == tile::RUNE_GATE {
             return true;
         }
         w.realm == RealmId::Roots && tile_hardness(t, true) < i32::MAX
@@ -3729,3 +3729,107 @@ fn you_go_in_only_in_your_normal_form() {
         assert!(w.home_room_at(w.pcx(), w.pcy()) < 0);
     }
 }
+
+#[test]
+fn tile_encoding_roundtrips_all_u8_values() {
+    let mut w = build_realm_world(35);
+    for t in 0u8..=255 {
+        if t == 44 {
+            continue;
+        }
+        w.tiles[t as usize] = t;
+    }
+    let snap = w.to_snapshot_json();
+    let v: serde_json::Value = serde_json::from_str(&snap).expect("valid snapshot JSON with high tile IDs");
+    let chars: Vec<char> = v["tiles"].as_str().unwrap().chars().collect();
+    for t in 0u8..=255 {
+        if t == 44 {
+            continue;
+        }
+        assert_eq!(
+            chars[t as usize] as u32 - 48,
+            t as u32,
+            "tile ID {t} should roundtrip cleanly through UTF-8 JSON"
+        );
+    }
+}
+
+#[test]
+fn realms_35_to_38_core_mechanics_and_saves() {
+    // R-35 Honeycomb Apiary
+    {
+        let mut w = build_realm_world(34);
+        assert_eq!(w.realm, RealmId::Apiary);
+        place_on(&mut w, 109.0 * TS + 16.0, 74.0 * TS);
+        assert_eq!(w.tile_at(110, 72), tile::SWARM);
+        w.debug_apiary(0);
+        assert_eq!(w.tile_at(110, 72), tile::SWARM_CALM);
+        assert!(w.apiary_puffs >= 1);
+        place_on(&mut w, 62.0 * TS + 16.0, 74.0 * TS);
+        w.player.facing = 1.0;
+        w.debug_apiary(1);
+        run(&mut w, 0, 20);
+        assert!(w.apiary_shots >= 1);
+        let save = w.to_save_string();
+        assert!(save.contains("colmena="));
+        let mut w2 = build_realm_world(34);
+        assert!(w2.apply_save(&save));
+        assert_eq!(w2.apiary_shots, w.apiary_shots);
+        assert_eq!(w2.apiary_puffs, w.apiary_puffs);
+    }
+    // R-36 Coral Caldera
+    {
+        let mut w = build_realm_world(35);
+        assert_eq!(w.realm, RealmId::Caldera);
+        assert!(!w.pressure);
+        assert_eq!(w.tile_at(46, 73), tile::AIR);
+        w.debug_caldera(1);
+        assert!(w.pressure);
+        assert_eq!(w.tile_at(46, 73), tile::GEYSER_PLUME);
+        let save = w.to_save_string();
+        assert!(save.contains("caldera="));
+        let mut w2 = build_realm_world(35);
+        assert!(w2.apply_save(&save));
+        assert!(w2.pressure);
+        assert_eq!(w2.tile_at(46, 73), tile::GEYSER_PLUME);
+    }
+    // R-37 Prism Citadel
+    {
+        let mut w = build_realm_world(36);
+        assert_eq!(w.realm, RealmId::Citadel);
+        assert_eq!(w.lens, 1);
+        assert_eq!(w.tile_at(65, 71), tile::RUBY_ON);
+        assert_eq!(w.tile_at(70, 68), tile::EMERALD_OFF);
+        w.debug_citadel(2);
+        assert_eq!(w.lens, 2);
+        assert_eq!(w.tile_at(65, 71), tile::RUBY_OFF);
+        assert_eq!(w.tile_at(70, 68), tile::EMERALD_ON);
+        let save = w.to_save_string();
+        assert!(save.contains("ciudadela="));
+        let mut w2 = build_realm_world(36);
+        assert!(w2.apply_save(&save));
+        assert_eq!(w2.lens, 2);
+        assert_eq!(w2.tile_at(70, 68), tile::EMERALD_ON);
+    }
+    // R-38 Alchemist's Cellar
+    {
+        let mut w = build_realm_world(37);
+        assert_eq!(w.realm, RealmId::Alchemy);
+        assert_eq!(w.tile_at(68, 74), tile::ACID_POOL);
+        place_on(&mut w, 65.0 * TS + 16.0, 74.0 * TS);
+        w.player.facing = 1.0;
+        w.debug_alchemy(0);
+        run(&mut w, 0, 55);
+        assert_eq!(w.tile_at(68, 74), tile::SALT_CRUST);
+        assert!(w.acid_cured >= 1);
+        w.debug_alchemy(1);
+        assert!(w.fizz_used);
+        let save = w.to_save_string();
+        assert!(save.contains("alquimia="));
+        let mut w2 = build_realm_world(37);
+        assert!(w2.apply_save(&save));
+        assert_eq!(w2.acid_cured, w.acid_cured);
+        assert_eq!(w2.tile_at(68, 74), tile::SALT_CRUST);
+    }
+}
+

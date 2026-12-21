@@ -38,6 +38,10 @@ mod highlands;
 mod theater;
 mod foundry;
 mod savanna;
+mod apiary;
+mod caldera;
+mod citadel;
+mod alchemy;
 
 use crate::types::*;
 
@@ -553,6 +557,48 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         ropes_cut: 0,
         rhino_drops: 0,
         boomerang_orbs: 0,
+        honey_shots: Vec::new(),
+        honey_cool: 0,
+        smoke_cool: 0,
+        smoke_timer: 0,
+        swarm_calm: Vec::new(),
+        honey_cling: false,
+        hornet_dir: -1.0,
+        apiary_shots: 0,
+        apiary_puffs: 0,
+        apiary_valves: 0,
+        hornet_drops: 0,
+        pressure: false,
+        pressure_cool: 0,
+        jet_cool: 0,
+        jet_timer: 0,
+        geyser_vents: Vec::new(),
+        nautilus_dir: -1.0,
+        caldera_jets: 0,
+        caldera_valves: 0,
+        corals_broken: 0,
+        nautilus_flips: 0,
+        lens: 1,
+        lens_cool: 0,
+        prism_cool: 0,
+        prism_rays: Vec::new(),
+        lens_pending: Vec::new(),
+        gargoyle_dir: -1.0,
+        gargoyle_color: 1,
+        lens_shifts: 0,
+        prism_shots: 0,
+        prisms_lit: 0,
+        gargoyle_drops: 0,
+        flasks: Vec::new(),
+        flask_cool: 0,
+        fizz_used: false,
+        fizz_timer: 0,
+        alembic_dir: -1.0,
+        flasks_thrown: 0,
+        acid_cured: 0,
+        cauldrons_lit: 0,
+        fizz_boosts: 0,
+        alembic_drops: 0,
         wonder: 0,
         wonder_timer: 0,
         wonder_wait: crate::sim::wonders::FIRST_WAIT,
@@ -1415,7 +1461,11 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         30 => highlands::build(),
         31 => theater::build(),
         32 => foundry::build(),
-        _ => savanna::build(),
+        33 => savanna::build(),
+        34 => apiary::build(),
+        35 => caldera::build(),
+        36 => citadel::build(),
+        _ => alchemy::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los
