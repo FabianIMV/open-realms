@@ -3504,6 +3504,16 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.15
       );
+    case 'hornet_buzz':
+      // R-35: it winds up: an angry buzz that climbs
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0, durSec: 0.16, freqStart: 150, freqEnd: 210, gain: 0.13 },
+          { wave: 'pulse25', startSec: 0.16, durSec: 0.22, freqStart: 210, freqEnd: 330, gain: 0.15, decay: true },
+          { wave: 'pulse12', startSec: 0, durSec: 0.36, freqStart: 300, freqEnd: 620, gain: 0.05, decay: true },
+        ],
+        0.4
+      );
     // ---- R-36 Coral Caldera ----
     case 'thermal_jet':
       return renderToneEvents(

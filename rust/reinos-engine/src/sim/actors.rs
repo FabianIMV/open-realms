@@ -1720,7 +1720,10 @@ impl RealmWorld {
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // 3.49: one hit and it throws you off, back on its feet
+            g.stun = 0;
+            g.state = super::savanna::RHINO_SHAKE;
+            g.state_timer = 0;
         } else if g.kind == GuardianKind::BrassColossus {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "SWING A GEAR ARM ONTO IT!", fxc::ORANGE);
@@ -1741,14 +1744,20 @@ impl RealmWorld {
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // 3.49: one hit and it takes off, out of reach for a while
+            g.stun = 0;
+            g.state = super::apiary::HORNET_AWAY;
+            g.state_timer = 0;
         } else if g.kind == GuardianKind::SteamNautilus {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "FLIP IT WITH A GEYSER (Y)!", fxc::CYAN);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // 3.49: one hit and it drifts off, out of reach for a while
+            g.stun = 0;
+            g.state = super::caldera::NAUT_AWAY;
+            g.state_timer = 0;
         } else if g.kind == GuardianKind::PrismGargoyle {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "MATCH ITS COLOR (X) + RAY (Y)!", fxc::MAGENTA);
@@ -2716,9 +2725,9 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::TempestKite && g.stun > 0)
                 || (g.kind == GuardianKind::GrandMarionette && g.stun > 0)
                 || (g.kind == GuardianKind::BrassColossus && g.stun > 0)
-                || (g.kind == GuardianKind::ThunderRhino && g.stun > 0)
-                || (g.kind == GuardianKind::RoyalHornet && g.stun > 0)
-                || (g.kind == GuardianKind::SteamNautilus && g.stun > 0)
+                || (g.kind == GuardianKind::ThunderRhino && (g.stun > 0 || g.state == super::savanna::RHINO_SHAKE))
+                || (g.kind == GuardianKind::RoyalHornet && (g.stun > 0 || g.state == super::apiary::HORNET_AWAY))
+                || (g.kind == GuardianKind::SteamNautilus && (g.stun > 0 || g.state == super::caldera::NAUT_AWAY))
                 || (g.kind == GuardianKind::PrismGargoyle && g.stun > 0)
                 || (g.kind == GuardianKind::GrandAlembic && g.stun > 0)
                 || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE))

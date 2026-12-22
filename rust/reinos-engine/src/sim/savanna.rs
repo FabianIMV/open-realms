@@ -7,9 +7,12 @@
 //  - On its way it lights the sun totems (each one opens its reed gates for
 //    good), cuts ropes (a rope holding up a drawbridge lets it down), fetches
 //    orbs and bonks critters.
-//  - The Thunder Rhino charges back and forth across its plain. Stomps
-//    bounce off its hide; cut a rope over it and the log on the rope knocks
-//    it dizzy. The ropes over the plain grow back.
+//  - The Thunder Rhino trots after you, paws the ground and charges. Stomps
+//    bounce off its hide and it tosses a falling log aside with its horn,
+//    unless it is charging, head down: then the log knocks it dizzy for one
+//    stomp. In its second phase it turns round at the edge and charges again,
+//    and then rears up to call thunder down round you (rings on the ground
+//    say where). The ropes over the plain grow back.
 // ============================================================================
 
 use crate::types::*;
@@ -23,13 +26,30 @@ pub const BOOM_SPEED: f32 = 8.0;
 pub const BOOM_OUT: i32 = 28;
 /// The plain of the Thunder Rhino
 pub const G: i32 = 74;
-pub const ARENA_L: i32 = 252;
-pub const ARENA_R: i32 = 298;
+pub const ARENA_L: i32 = 17;
+pub const ARENA_R: i32 = 64;
+/// The columns of the two ropes with a log over the plain
+pub const LOG_COLS: [i32; 2] = [29, 52];
 pub const RHINO_W: f32 = 76.0;
 pub const RHINO_H: f32 = 52.0;
-pub const RHINO_DAZE: [i32; 2] = [220, 170];
+pub const RHINO_DAZE: [i32; 2] = [200, 150];
+/// What the Rhino is doing (`Guardian::state`): 0 trots, 1 paws the ground,
+/// 2 charges, 3 lies dizzy, 4 rears up to call the thunder, 5 gallops off after a stomp
+pub const RHINO_REAR: u8 = 4;
+pub const RHINO_SHAKE: u8 = 5;
+/// Frames it trots before it paws, and paws before it charges, per phase
+const RHINO_TROT: [i32; 2] = [130, 95];
+const RHINO_PAW: [i32; 2] = [48, 40];
+/// Frames it paws before the second charge of phase 2
+const RHINO_TURN: i32 = 30;
+const RHINO_SPEED: [f32; 2] = [5.6, 6.4];
+/// Frames it rears up before the thunder, and how far apart the bolts fall
+const RHINO_REAR_TIME: i32 = 50;
+/// Frames it gallops off after a stomp, harmless
+const RHINO_SHAKE_TIME: i32 = 130;
+const THUNDER_GAP: f32 = 4.0 * TS;
 /// Frames before a cut rope over the plain grows back with its log
-pub const ROPE_REGROW: i32 = 300;
+pub const ROPE_REGROW: i32 = 720;
 
 /// What a link does when its trigger is hit
 pub const LINK_TOTEM: u8 = 0;
@@ -377,7 +397,14 @@ impl RealmWorld {
                     && l.y + 12.0 > g.y
                     && l.y < g.y + g.h
                 {
-                    self.daze_rhino(events);
+                    if g.state == 2 {
+                        self.daze_rhino(events);
+                    } else {
+                        // Head up, it sees the log coming
+                        self.text(l.x, l.y - 30.0, "TOSSED ASIDE! WAIT FOR ITS CHARGE", fxc::YELLOW);
+                        self.fx(fxk::DEBRIS, l.x, l.y, fxc::BROWN, 10);
+                        events.push(RealmEvent::Sfx("log_thud"));
+                    }
                     gone = true;
                 }
             }
@@ -431,17 +458,19 @@ impl RealmWorld {
         let floor = G as f32 * TS;
         let (lo, hi) = (ARENA_L as f32 * TS + 4.0, ARENA_R as f32 * TS - g.w - 4.0);
         let px = self.pcx();
+        let toward = if px < g.x + g.w * 0.5 { -1.0 } else { 1.0 };
         let mut sfx: Vec<&'static str> = Vec::new();
+        let mut thunder = false;
         g.y = floor - g.h;
         match g.state {
             0 => {
                 // Trotting toward you
                 g.stun = 0;
-                let dir = if px < g.x + g.w * 0.5 { -1.0 } else { 1.0 };
-                g.vx = dir * 1.1;
+                self.rhino_charges = 0;
+                g.vx = toward * 1.1;
                 g.x = (g.x + g.vx).clamp(lo, hi);
-                self.rhino_dir = dir;
-                if g.state_timer >= if ph == 1 { 70 } else { 100 } {
+                self.rhino_dir = toward;
+                if g.state_timer >= RHINO_TROT[ph] {
                     g.state = 1;
                     g.state_timer = 0;
                     sfx.push("rhino_paw");
@@ -449,10 +478,12 @@ impl RealmWorld {
             }
             1 => {
                 // Pawing the ground before the charge
-                if g.state_timer >= 40 {
+                let wait = if self.rhino_charges > 0 { RHINO_TURN } else { RHINO_PAW[ph] };
+                if g.state_timer >= wait {
                     g.state = 2;
                     g.state_timer = 0;
-                    g.vx = self.rhino_dir * if ph == 1 { 6.5 } else { 5.2 };
+                    g.vx = self.rhino_dir * RHINO_SPEED[ph];
+                    self.rhino_charges += 1;
                     sfx.push("rhino_charge");
                 }
             }
@@ -461,10 +492,20 @@ impl RealmWorld {
                 g.x += g.vx;
                 if g.x <= lo || g.x >= hi {
                     g.x = g.x.clamp(lo, hi);
-                    g.state = 0;
                     g.state_timer = 0;
                     self.shake = self.shake.max(4.0);
                     sfx.push("rhino_crash");
+                    if ph == 0 {
+                        g.state = 0;
+                    } else if self.rhino_charges < 2 {
+                        // Phase 2: it turns round and comes back
+                        self.rhino_dir = toward;
+                        g.state = 1;
+                        sfx.push("rhino_paw");
+                    } else {
+                        g.state = RHINO_REAR;
+                        sfx.push("thunder_warn");
+                    }
                 }
             }
             3 => {
@@ -477,12 +518,47 @@ impl RealmWorld {
                     sfx.push("rhino_shake");
                 }
             }
+            RHINO_REAR => {
+                // Up on its hind legs: the thunder comes when it lands
+                self.rhino_dir = toward;
+                if g.state_timer >= RHINO_REAR_TIME {
+                    g.state = 0;
+                    g.state_timer = 0;
+                    self.shake = self.shake.max(5.0);
+                    thunder = true;
+                }
+            }
+            RHINO_SHAKE => {
+                // After a stomp: it gallops off to the far edge, harmless, to
+                // get its breath back
+                g.stun = 0;
+                if g.state_timer <= 1 {
+                    self.rhino_dir = if g.x > (lo + hi) * 0.5 { -1.0 } else { 1.0 };
+                    sfx.push("rhino_shake");
+                }
+                g.x = (g.x + self.rhino_dir * 5.0).clamp(lo, hi);
+                if g.state_timer >= RHINO_SHAKE_TIME {
+                    g.state = 0;
+                    g.state_timer = 0;
+                }
+            }
             _ => {
                 g.state = 0;
                 g.state_timer = 0;
             }
         }
         self.guardian = Some(g);
+        if thunder {
+            // One bolt where you stand and one to each side: there is always
+            // room between two of them
+            for k in [-1.0, 0.0, 1.0] {
+                let x = px + k * THUNDER_GAP;
+                if x > ARENA_L as f32 * TS && x < ARENA_R as f32 * TS {
+                    self.spawn_strike(x, floor - 11.0 * TS, false);
+                }
+            }
+            sfx.push("thunder_warn");
+        }
         for s in sfx {
             events.push(RealmEvent::Sfx(s));
         }
@@ -507,6 +583,7 @@ impl RealmWorld {
         }
         self.boomerang = None;
         self.boom_cool = 0;
+        self.strikes.clear();
         self.logs.clear();
         for (c, r0, r1, _) in std::mem::take(&mut self.rope_regrow) {
             for rr in r0..=r1 {
@@ -549,6 +626,8 @@ mod tests {
     use crate::gen::build_realm_world;
 
     pub const SAVANNA_LEVEL: usize = 33;
+    /// Right under one of the ropes of the plain
+    const ROPE_X: f32 = LOG_COLS[1] as f32 + 0.5;
 
     fn idle(w: &mut RealmWorld, n: usize) {
         for _ in 0..n {
@@ -595,7 +674,7 @@ mod tests {
     #[test]
     fn the_boomerang_flies_out_and_comes_back() {
         let mut w = savanna();
-        put(&mut w, 20.5, G, 1.0);
+        put(&mut w, 120.5, G, 1.0);
         throw(&mut w, false);
         assert!(w.boomerang.is_some());
         assert_eq!(w.boomerang_throws, 1);
@@ -616,126 +695,259 @@ mod tests {
     #[test]
     fn up_lights_the_high_totem_and_forward_the_low_one() {
         let mut w = savanna();
-        assert_eq!(w.tile_at(68, 70), tile::REED_GATE);
-        put(&mut w, 64.5, G, 1.0);
-        throw(&mut w, true);
-        idle(&mut w, 60);
-        assert_eq!(w.tile_at(64, 67), tile::TOTEM_LIT);
-        assert_eq!(w.tile_at(68, 70), tile::AIR, "the reed gate opened");
-        assert_eq!(w.totems_lit, 1);
-        put(&mut w, 81.5, G, 1.0);
+        // In the tunnel under the kopjes: the first totem is ahead...
+        assert_eq!(w.tile_at(100, 72), tile::REED_GATE);
+        put(&mut w, 109.5, G, -1.0);
         throw(&mut w, false);
         idle(&mut w, 60);
-        assert_eq!(w.tile_at(87, G - 1), tile::TOTEM_LIT);
-        assert_eq!(w.tile_at(90, 70), tile::AIR);
+        assert_eq!(w.tile_at(104, G - 1), tile::TOTEM_LIT);
+        assert_eq!(w.tile_at(100, 72), tile::AIR, "the reed gate opened");
+        assert_eq!(w.totems_lit, 1);
+        // ...and the second one hangs overhead, in the well
+        put(&mut w, 83.5, G, -1.0);
+        throw(&mut w, true);
+        idle(&mut w, 60);
+        assert_eq!(w.tile_at(83, 67), tile::TOTEM_LIT);
+        assert_eq!(w.tile_at(72, 72), tile::AIR);
     }
 
     #[test]
     fn cutting_the_rope_lets_the_drawbridge_down() {
         let mut w = savanna();
-        assert_eq!(w.tile_at(115, G), tile::AIR);
-        put(&mut w, 106.5, G, 1.0);
+        assert_eq!(w.tile_at(161, G), tile::AIR);
+        put(&mut w, 158.0, G, 1.0);
         throw(&mut w, false);
         idle(&mut w, 60);
         assert_eq!(w.ropes_cut, 1);
-        for c in 108..=123 {
+        for c in 159..=167 {
             assert_eq!(w.tile_at(c, G), tile::DECK, "deck at {c}");
         }
-        assert_eq!(w.tile_at(111, 70), tile::AIR, "the rope is gone");
+        assert_eq!(w.tile_at(163, 70), tile::AIR, "the rope is gone");
         // Walk across
-        for _ in 0..220 {
+        for _ in 0..110 {
             w.player.invuln = 600;
             w.step(RealmInput { right: true, ..Default::default() }, 760.0, 360.0);
         }
-        assert!(w.pcx() > 124.0 * TS);
-        // The high drawbridge: throw up at its rope
-        put(&mut w, 197.5, G, 1.0);
+        assert!(w.pcx() > 168.0 * TS && w.player.on_ground);
+        // The rope ladder of the cliff: throw up at it and two decks come down
+        put(&mut w, 306.5, 68, 1.0);
         throw(&mut w, true);
         idle(&mut w, 60);
-        assert_eq!(w.tile_at(190, 71), tile::DECK);
+        assert_eq!(w.tile_at(305, 62), tile::DECK);
+        assert_eq!(w.tile_at(309, 59), tile::DECK);
     }
 
     #[test]
     fn the_boomerang_fetches_orbs() {
         let mut w = savanna();
-        put(&mut w, 155.5, 68, 1.0);
+        put(&mut w, 158.0, 74, 1.0);
         let orbs = w.orbs;
         throw(&mut w, false);
         idle(&mut w, 80);
         assert!(w.boomerang_orbs >= 1 && w.orbs > orbs, "fetched {}", w.boomerang_orbs);
     }
 
+    /// The Rhino stands still under the rope, in `state`, while the log falls
+    fn drop_log_on(w: &mut RealmWorld, state: u8) {
+        put(w, ROPE_X, G, 1.0);
+        throw(w, true);
+        for _ in 0..60 {
+            let g = w.guardian.as_mut().unwrap();
+            if g.state == 3 {
+                return;
+            }
+            g.x = ROPE_X * TS - g.w * 0.5;
+            g.vx = 0.0;
+            g.state = state;
+            g.state_timer = 0;
+            idle(w, 1);
+        }
+    }
+
+    fn stomp(w: &mut RealmWorld) {
+        let g = w.guardian.as_ref().unwrap().clone();
+        w.player.x = g.x + g.w * 0.5 - w.player.w * 0.5;
+        w.player.y = g.y - w.player.h - 6.0;
+        w.player.vy = 6.0;
+        w.player.on_ground = false;
+        idle(w, 5);
+    }
+
     #[test]
-    fn a_log_on_the_rhino_leaves_it_dizzy_and_open_to_stomps() {
+    fn a_log_only_dazes_a_charging_rhino_and_one_stomp_wakes_it() {
         let mut w = savanna();
-        put(&mut w, 262.5, G, 1.0);
+        put(&mut w, ROPE_X, G, 1.0);
         w.guardian.as_mut().unwrap().active = true;
         idle(&mut w, 5);
         let hp = w.guardian.as_ref().unwrap().hp;
-        // Stomp bounces off its hide
-        let g = w.guardian.as_ref().unwrap().clone();
-        w.player.x = g.x + g.w * 0.5 - w.player.w * 0.5;
-        w.player.y = g.y - w.player.h - 6.0;
-        w.player.vy = 6.0;
-        w.player.on_ground = false;
-        idle(&mut w, 10);
+        // A stomp bounces off its hide
+        stomp(&mut w);
         assert_eq!(w.guardian.as_ref().unwrap().hp, hp);
-        // Hold the Rhino under the rope and cut it
-        {
-            let g = w.guardian.as_mut().unwrap();
-            g.x = 262.5 * TS - g.w * 0.5;
-            g.state = 1;
-            g.state_timer = 0;
+        // With its head up it tosses the log aside
+        idle(&mut w, 60);
+        drop_log_on(&mut w, 1);
+        assert_eq!((w.guardian.as_ref().unwrap().state, w.rhino_drops), (1, 0));
+        // The rope grows back; charging, the log knocks it dizzy
+        idle(&mut w, ROPE_REGROW as usize + 5);
+        assert_eq!(w.tile_at(LOG_COLS[1], 65), tile::ROPE);
+        drop_log_on(&mut w, 2);
+        assert_eq!((w.guardian.as_ref().unwrap().state, w.rhino_drops), (3, 1));
+        stomp(&mut w);
+        let g = w.guardian.as_ref().unwrap().clone();
+        assert_eq!((g.hp, g.state), (hp - 2, RHINO_SHAKE), "a stomp lands and wakes it");
+        // No second hit on the same daze
+        idle(&mut w, 30);
+        stomp(&mut w);
+        assert_eq!(w.guardian.as_ref().unwrap().hp, hp - 2);
+    }
+
+    #[test]
+    fn in_its_second_phase_the_rhino_charges_twice_and_calls_thunder() {
+        let mut w = savanna();
+        put(&mut w, 40.0, G, 1.0);
+        w.guardian.as_mut().unwrap().active = true;
+        let cycle = |w: &mut RealmWorld| {
+            let (mut charges, mut bolts, mut last) = (0, 0, 0);
+            for _ in 0..900 {
+                idle(w, 1);
+                let st = w.guardian.as_ref().unwrap().state;
+                charges += (st == 2 && last != 2) as i32;
+                bolts = bolts.max(w.strikes.len());
+                if st == 0 && last >= 2 {
+                    break;
+                }
+                last = st;
+            }
+            (charges, bolts)
+        };
+        assert_eq!(cycle(&mut w), (1, 0));
+        w.guardian.as_mut().unwrap().phase = 2;
+        idle(&mut w, 5);
+        let (charges, bolts) = cycle(&mut w);
+        assert_eq!((charges, bolts), (2, 3));
+        // The bolts fall where they said, and there is room between them
+        let xs: Vec<f32> = w.strikes.iter().map(|s| s.x).collect();
+        assert!(xs.windows(2).all(|p| p[1] - p[0] > 3.0 * TS));
+        put(&mut w, (xs[1] + THUNDER_GAP * 0.5) / TS, G, 1.0);
+        w.player.invuln = 0;
+        let hp = w.player.hp;
+        for _ in 0..90 {
+            w.guardian.as_mut().unwrap().x = 55.0 * TS;
+            w.step(RealmInput::default(), 760.0, 360.0);
         }
-        put(&mut w, 262.5, G, 1.0);
-        throw(&mut w, true);
-        let mut dazed = false;
-        for _ in 0..60 {
-            {
-                let g = w.guardian.as_mut().unwrap();
-                if g.state != 3 {
-                    g.x = 262.5 * TS - g.w * 0.5;
-                    g.state = 1;
-                    g.state_timer = 0;
+        assert!(w.strikes.is_empty());
+        assert_eq!(w.player.hp, hp, "safe between two bolts");
+    }
+
+    /// Plays the fight with real buttons (Y, jump and walk), like someone who
+    /// knows it: stands under a rope, throws up when the Rhino charges, jumps
+    /// it and lands on it. Returns (seconds, hits taken, stomps)
+    /// `late`: frames it takes to see what the Rhino does, as a person would
+    fn fight(w: &mut RealmWorld, late: usize) -> (f32, i32, i32) {
+        let mut seen = std::collections::VecDeque::new();
+        let (mut hits, mut hp, mut air) = (0, w.player.hp, 0);
+        let mut last = w.guardian.as_ref().unwrap().hp;
+        let mut stomps = 0;
+        for f in 0..60 * 240 {
+            let g = w.guardian.as_ref().unwrap().clone();
+            if g.defeated {
+                return (f as f32 / 60.0, hits, stomps);
+            }
+            seen.push_back((g, w.rhino_dir));
+            if seen.len() > late + 1 {
+                seen.pop_front();
+            }
+            let (g, rhino_dir) = seen[0].clone();
+            let lead = if g.state == 2 { g.vx * late as f32 } else { 0.0 };
+            let (px, gx) = (w.pcx(), g.x + g.w * 0.5 + lead);
+            let mut i = RealmInput::default();
+            let go = |i: &mut RealmInput, x: f32| {
+                i.right = x > px + 5.0;
+                i.left = x < px - 5.0;
+            };
+            // The rope with its log on, the nearest one to me that leaves the
+            // Rhino room to run
+            let rope = LOG_COLS
+                .iter()
+                .filter(|&&c| w.tile_at(c, G - 7) == tile::ROPE)
+                .map(|&c| c as f32 * TS + 16.0)
+                .min_by_key(|x| ((x - px).abs() - (x - gx).abs().min(300.0)) as i32);
+            let coming = (px - gx) * rhino_dir > 0.0;
+            match g.state {
+                3 => {
+                    // Dizzy: onto its head
+                    go(&mut i, gx);
+                    i.jump = w.player.on_ground && (px - gx).abs() < 110.0 || air > 0 && air < 14;
+                }
+                _ => {
+                    if let Some(s) = w.strikes.iter().find(|s| (s.x - px).abs() < 40.0) {
+                        go(&mut i, if s.x > px { px - 60.0 } else { px + 60.0 });
+                    } else if let Some(x) = rope {
+                        go(&mut i, x);
+                        if g.state == 2 && coming && (px - x).abs() < 20.0 {
+                            let d = (gx - x).abs();
+                            i.spin = w.boomerang.is_none() && d < 44.0 * g.vx.abs() && d > 34.0 * g.vx.abs();
+                        }
+                    } else {
+                        go(&mut i, if gx > 40.0 * TS { 24.0 * TS } else { 58.0 * TS });
+                    }
+                    let near = (px - gx).abs() - 38.0;
+                    if g.state == 2 && coming && near < 95.0 || g.state != 2 && near < 30.0 {
+                        i.jump = w.player.on_ground;
+                    }
+                    i.jump |= air > 0 && air < 14;
                 }
             }
-            idle(&mut w, 1);
-            if w.guardian.as_ref().unwrap().state == 3 {
-                dazed = true;
-                break;
+            air = if w.player.on_ground && !i.jump { 0 } else { air + 1 };
+            w.step(i, 760.0, 360.0);
+            if w.player.hp < hp {
+                hits += 1;
             }
+            // (the count goes on: this measures the fight, not the bot's luck)
+            if w.player.hp <= 1 {
+                w.player.hp = w.player.max_hp;
+            }
+            hp = w.player.hp;
+            let ghp = w.guardian.as_ref().unwrap().hp;
+            stomps += (ghp < last) as i32;
+            last = ghp;
         }
-        assert!(dazed, "the log knocked it dizzy");
-        assert_eq!(w.rhino_drops, 1);
-        let g = w.guardian.as_ref().unwrap().clone();
-        w.player.x = g.x + g.w * 0.5 - w.player.w * 0.5;
-        w.player.y = g.y - w.player.h - 6.0;
-        w.player.vy = 6.0;
-        w.player.on_ground = false;
-        idle(&mut w, 10);
-        assert!(w.guardian.as_ref().unwrap().hp < hp, "a stomp lands");
-        // The rope grows back
-        idle(&mut w, ROPE_REGROW as usize + 5);
-        assert_eq!(w.tile_at(262, 65), tile::ROPE);
+        (999.0, hits, stomps)
+    }
+
+    #[test]
+    fn the_rhino_falls_to_real_buttons() {
+        for (fury, late) in [(false, 0), (false, 8), (false, 15), (true, 0), (true, 8), (true, 15)] {
+            let mut w = savanna();
+            put(&mut w, 22.0, G, 1.0);
+            w.guardian.as_mut().unwrap().active = true;
+            if fury {
+                w.start_fury(&mut Vec::new());
+            }
+            w.player.invuln = 0;
+            let (secs, hits, stomps) = fight(&mut w, late);
+            println!("Thunder Rhino (fury {fury}, {late} late): {secs:.1} s, {hits} hits taken, {stomps} stomps");
+            assert!((40.0..120.0).contains(&secs), "{secs} s");
+        }
     }
 
     #[test]
     fn gates_and_bridges_are_saved_and_the_plain_ropes_grow_back() {
         let mut w = savanna();
-        put(&mut w, 106.5, G, 1.0);
+        put(&mut w, 158.0, G, 1.0);
         throw(&mut w, false);
         idle(&mut w, 60);
         // Cut a plain rope too
-        put(&mut w, 262.5, G, 1.0);
+        put(&mut w, ROPE_X, G, 1.0);
         throw(&mut w, true);
         idle(&mut w, 40);
-        assert_eq!(w.tile_at(262, 65), tile::AIR);
+        assert_eq!(w.tile_at(LOG_COLS[1], 65), tile::AIR);
         let save = w.to_save_string();
         assert!(save.contains("sabana"));
         let mut w2 = savanna();
         assert!(w2.apply_save(&save));
-        assert_eq!(w2.tile_at(115, G), tile::DECK, "the drawbridge stays down");
-        assert_eq!(w2.tile_at(262, 65), tile::ROPE, "the plain rope is back");
+        assert_eq!(w2.tile_at(161, G), tile::DECK, "the drawbridge stays down");
+        assert_eq!(w2.tile_at(LOG_COLS[1], 65), tile::ROPE, "the plain rope is back");
         assert_eq!(w2.ropes_cut, w.ropes_cut);
     }
 

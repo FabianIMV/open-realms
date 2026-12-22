@@ -8,6 +8,44 @@ use crate::types::*;
 
 const VERSION: u32 = 1;
 
+/// 3.49: number of the current map of each realm. Saves only store what is
+/// different from the generated map, by cell, so a save made on an older map
+/// can't be laid over a new one: `apply_save` then drops what belongs to the
+/// old map and keeps everything you earned. If a realm's map is ever redrawn
+/// again, add one to its number here (and look at `pickups_from_old_map`).
+/// Missing in the save = 1. The shrines, chests, secrets, goals, ring trials
+/// and villagers are saved by index: a new map keeps their number and order.
+pub fn layout_of(realm: RealmId) -> u32 {
+    match realm {
+        RealmId::Savanna | RealmId::Apiary | RealmId::Caldera | RealmId::Citadel | RealmId::Alchemy => 2,
+        _ => 1,
+    }
+}
+
+/// Keys of a save that only make sense on the map they were made on: changed
+/// tiles, paint and explored cells, and the mechanisms saved by position
+/// (R-9 mirrors, R-26 chalk marks).
+const MAP_KEYS: [&str; 5] = ["tiles", "paint", "explored", "espp", "tiza"];
+
+/// The collected-pickups flags of a save made on map 1 of R-34..R-38, moved to
+/// today's pickup list. There the quest item came first, then the 5 relics,
+/// and the Turbo Drill of the Vein Cave came last. The orbs of the new map are
+/// new, so they are all there to be picked up.
+fn pickups_from_old_map(old: &str, pickups: &mut [Pickup]) {
+    let mut relic = 0;
+    for p in pickups.iter_mut() {
+        match p.kind {
+            PickupKind::QuestItem => p.taken = bit(old, 0),
+            PickupKind::Relic => {
+                relic += 1;
+                p.taken = relic <= 5 && bit(old, relic);
+            }
+            PickupKind::UpTurboDrill => p.taken = old.trim_end().ends_with('1'),
+            _ => {}
+        }
+    }
+}
+
 fn flags<I: Iterator<Item = bool>>(it: I) -> String {
     it.map(|b| if b { '1' } else { '0' }).collect()
 }
@@ -67,6 +105,10 @@ impl RealmWorld {
         };
         kv("v", VERSION.to_string());
         kv("level", self.level_index.to_string());
+        // 3.49: which map of the realm the cells below belong to
+        if layout_of(self.realm) != 1 {
+            kv("layout", layout_of(self.realm).to_string());
+        }
         kv("frame", self.frame.to_string());
         kv("clock", self.clock.to_string());
         kv("orbs", self.orbs.to_string());
@@ -225,7 +267,8 @@ impl RealmWorld {
             if let Some(&p) = self.pristine_tiles.get(i) {
                 if *t == tile::SWARM_CALM {
                     *t = tile::SWARM;
-                } else if *t == tile::GEYSER_PLUME {
+                } else if *t == tile::GEYSER_PLUME || (*t == tile::BRITTLE_CORAL && p == tile::AIR) {
+                    // (and the coral the Nautilus clogs its vents with)
                     *t = tile::AIR;
                 } else if matches!(
                     p,
@@ -707,6 +750,18 @@ impl RealmWorld {
         {
             return false;
         }
+        // 3.49: a save made on an older map of this realm. What belongs to the
+        // old map goes (you wake up at the first shrine, on the new one, with
+        // its gates closed again: the tools that open them are always yours);
+        // orbs, relics, chests, upgrades, shrines, the quest, the guardian,
+        // the houses and the counters stay.
+        let old_map = num::<u32>(map.get("layout")).unwrap_or(1) != layout_of(self.realm);
+        if old_map {
+            for k in MAP_KEYS {
+                map.remove(k);
+            }
+            map.remove("respawn");
+        }
         self.frame = num(map.get("frame")).unwrap_or(self.frame);
         self.clock = num(map.get("clock")).unwrap_or(self.clock);
         self.orbs = num(map.get("orbs")).unwrap_or(0);
@@ -761,6 +816,11 @@ impl RealmWorld {
         if let Some(v) = map.get("explored") {
             for (i, e) in self.explored.iter_mut().enumerate() {
                 *e = bit(v, i) as u8;
+            }
+        }
+        if old_map {
+            if let Some(v) = map.remove("pk") {
+                pickups_from_old_map(v, &mut self.pickups);
             }
         }
         if let Some(v) = map.get("pk") {
@@ -1180,7 +1240,7 @@ impl RealmWorld {
         if let Some(v) = map.get("caldera") {
             let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
             if f.len() == 5 {
-                self.pressure = f[0] != 0;
+                self.pressure = f[0] != 0 && !old_map;
                 self.caldera_jets = f[1].max(0);
                 self.caldera_valves = f[2].max(0);
                 self.corals_broken = f[3].max(0);
@@ -1350,9 +1410,10 @@ impl RealmWorld {
             }
         }
         // Si quedó dentro de un bloque o fuera del mapa, vuelve a su santuario
+        // (3.49: también si la partida es de un mapa anterior de este reino)
         let pc = (self.pcx() / TS) as i32;
         let pr = (self.pcy() / TS) as i32;
-        if self.solid_at(pc, pr) || pr < 0 || pr >= self.rows as i32 || self.player.hp <= 0 {
+        if old_map || self.solid_at(pc, pr) || pr < 0 || pr >= self.rows as i32 || self.player.hp <= 0 {
             let s = &self.shrines[self.respawn_shrine];
             self.player.x = s.x - self.player.w * 0.5 + 26.0;
             self.player.y = s.y - self.player.h;
@@ -1371,10 +1432,14 @@ impl RealmWorld {
         self.dirty_explore.clear();
         self.dirty_pickups.clear();
         let place = self.shrines[self.respawn_shrine].name;
-        self.show_hint(
-            &format!("Game loaded • last shrine: {}", place),
-            220,
-        );
+        if old_map {
+            self.show_hint("This realm has a brand new map! Everything you earned is still yours", 420);
+        } else {
+            self.show_hint(
+                &format!("Game loaded • last shrine: {}", place),
+                220,
+            );
+        }
         self.music = crate::sim::music_for(self);
         self.music_candidate = self.music;
         true

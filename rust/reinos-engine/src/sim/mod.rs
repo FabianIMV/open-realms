@@ -317,22 +317,19 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "foundry"
             }
         }
-        RealmId::Savanna => {
-            if pr > 80 {
-                "caves"
-            } else {
-                "savanna"
-            }
-        }
+        // (3.49: the riverbed is under the open sky too)
+        RealmId::Savanna => "savanna",
+        // (3.49: the meadow is at the bottom of the map; only the cave is deeper)
         RealmId::Apiary => {
-            if pr > 80 {
+            if pr > 114 {
                 "caves"
             } else {
                 "apiary"
             }
         }
+        // (3.49: the crater is under the open sky down to its floor)
         RealmId::Caldera => {
-            if pr > 80 {
+            if pr > 111 {
                 "caves"
             } else {
                 "caldera"
@@ -1616,7 +1613,14 @@ impl RealmWorld {
                 };
                 if center_t == tile::LAVA {
                     self.fx(fxk::BURST, x, y, fxc::RED, 10);
-                    self.show_hint("Lava burns! Cross it by jumping, with crates or with the Eruption (Y)", 240);
+                    self.show_hint(
+                        if self.realm == RealmId::Caldera {
+                            "Lava burns! Cross it by jumping, or with the jet (X) out of a geyser"
+                        } else {
+                            "Lava burns! Cross it by jumping, with crates or with the Eruption (Y)"
+                        },
+                        240,
+                    );
                 }
                 if center_t == tile::STATIC {
                     self.fx(fxk::SPARKLE, x, y, fxc::WHITE, 10);

@@ -1007,6 +1007,122 @@ fn save_and_load_round_trip() {
 // Ronda 5: Cumbres del Trueno, pesca, enemigos nuevos y estrellas fugaces
 // ---------------------------------------------------------------------------
 
+/// 3.49: the maps of R-34 to R-38 were redrawn. Real saves made on the old
+/// maps (engine 3.48) load on the new ones with everything the player earned
+/// and nothing of the old terrain.
+#[test]
+fn saves_of_the_old_maps_of_r34_to_r38_keep_everything_earned() {
+    let fx: serde_json::Value = serde_json::from_str(include_str!("../../../scripts/fixtures/saves-3.48.json")).unwrap();
+    let realms = fx["realms"].as_array().unwrap();
+    assert_eq!(realms.len(), 10);
+    for r in realms {
+        let lvl = r["realm"].as_u64().unwrap() as usize;
+        let save = r["save"].as_str().unwrap();
+        let name = format!("R-{} {}", lvl + 1, r["name"].as_str().unwrap());
+        let old: std::collections::HashMap<&str, &str> = save.lines().filter_map(|l| l.split_once('=')).collect();
+        assert!(!old.contains_key("layout") && old["tiles"].len() > 50, "{name}: made on the old map");
+        let fresh = build_realm_world(lvl);
+        let mut w = build_realm_world(lvl);
+        assert!(w.apply_save(save), "{name}: loads");
+        // Nothing of the old terrain
+        assert!(w.tiles == fresh.tiles && w.paint == fresh.paint, "{name}: the new map is whole");
+        assert!(w.explored.iter().all(|&e| e == 0), "{name}: unexplored");
+        assert_eq!((w.player.x, w.player.y, w.respawn_shrine), (fresh.player.x, fresh.player.y, 0), "{name}: at the first shrine");
+        run(&mut w, 0, 5);
+        assert!(w.player.on_ground, "{name}: standing");
+        let mut w = build_realm_world(lvl);
+        assert!(w.apply_save(save));
+        // Everything earned
+        let n = |k: &str| old[k].parse::<i64>().unwrap();
+        let fl = |v: Vec<bool>| v.iter().map(|&b| if b { '1' } else { '0' }).collect::<String>();
+        assert_eq!(w.orbs as i64, n("orbs"), "{name}");
+        assert_eq!(w.score as i64, n("score"), "{name}");
+        assert_eq!(w.relics_collected as i64, n("relics"), "{name}");
+        assert_eq!(w.secrets_found as i64, n("secrets"), "{name}");
+        assert_eq!(w.chests_opened as i64, n("chests"), "{name}");
+        assert_eq!(w.frame as i64, n("frame"), "{name}");
+        assert_eq!(fl(w.shrines.iter().map(|s| s.active).collect()), old["shr"], "{name}: shrines");
+        assert_eq!(fl(w.chests.iter().map(|c| c.opened).collect()), old["chs"], "{name}: chests");
+        assert_eq!(fl(w.secrets.iter().map(|s| s.found).collect()), old["sec"], "{name}: secrets");
+        assert_eq!(fl(w.fragments.iter().map(|f| f.taken).collect()), old["frag"], "{name}: goals");
+        assert_eq!(fl(w.trials.iter().map(|t| t.state == TrialState::Done).collect()), old["trd"], "{name}: trials");
+        assert_eq!(fl(w.brawls.iter().map(|b| b.wins > 0).collect()), old["brw"], "{name}: brawl");
+        // Relics: as many gone from the map as the save had taken from it
+        let taken = |k: PickupKind| w.pickups.iter().filter(|p| p.kind == k && p.taken).count();
+        assert_eq!(taken(PickupKind::Relic), old["pk"][1..6].matches('1').count(), "{name}: relics");
+        assert_eq!(taken(PickupKind::QuestItem) == 1, old["pk"].starts_with('1'), "{name}: quest item");
+        assert_eq!(taken(PickupKind::UpTurboDrill) == 1, w.upgrades.turbo_drill, "{name}: Turbo Drill");
+        assert_eq!(w.pickups.iter().filter(|p| p.kind == PickupKind::Orb && p.taken).count(), 0, "{name}: new orbs");
+        let beaten = old["guardian"].starts_with('1');
+        assert_eq!(w.guardian.as_ref().unwrap().defeated, beaten, "{name}: guardian");
+        assert_eq!(w.portal_open, beaten, "{name}: portal");
+        // Saved again it belongs to the new map: every other key is the same
+        // and now the position and the terrain are kept
+        let again = w.to_save_string();
+        let new: std::collections::HashMap<&str, &str> = again.lines().filter_map(|l| l.split_once('=')).collect();
+        assert_eq!(new["layout"], "2", "{name}");
+        for (k, v) in &old {
+            if !["tiles", "paint", "explored", "pk", "player", "respawn"].contains(k) {
+                assert_eq!(new[k], *v, "{name}: key {k}");
+            }
+        }
+        let tail = |v: &str| v.splitn(3, ',').nth(2).unwrap().to_string();
+        assert_eq!(tail(new["player"]), tail(old["player"]), "{name}: health, blocks...");
+        let (c, rr) = ((w.pcx() / TS) as i32 + 3, 20);
+        w.set_tile(c, rr, tile::BUILT);
+        w.explored[7] = 1;
+        w.player.x += 40.0;
+        w.respawn_shrine = 2;
+        let mut w2 = build_realm_world(lvl);
+        assert!(w2.apply_save(&w.to_save_string()));
+        assert_eq!(w2.tile_at(c, rr), tile::BUILT, "{name}: today's saves keep the terrain");
+        assert!((w2.player.x - w.player.x).abs() < 1.0 && w2.respawn_shrine == 2 && w2.explored[7] == 1, "{name}");
+    }
+}
+
+/// 3.49: the odd cases of a save from an old map: the guardian awake and not
+/// beaten yet, a rematch record, and the geysers left on
+#[test]
+fn an_old_map_save_keeps_the_guardian_awake_and_the_fury_record() {
+    for lvl in 33..38 {
+        let mut w = build_realm_world(lvl);
+        for f in &mut w.fragments {
+            f.taken = true;
+        }
+        w.on_fragment_collected(&mut Vec::new());
+        w.pressure = true;
+        w.fury_wins = 2;
+        w.fury_best = 1500;
+        let old: String = w.to_save_string().lines().filter(|l| !l.starts_with("layout=")).map(|l| format!("{l}\n")).collect();
+        let mut w2 = build_realm_world(lvl);
+        assert!(w2.apply_save(&old));
+        let g = w2.guardian.as_ref().unwrap();
+        assert!(g.active && !g.defeated && !w2.portal_open, "{:?}: the guardian still waits", w2.realm);
+        assert!(w2.shrines[1].active, "{:?}: and you can travel next to it", w2.realm);
+        assert_eq!((w2.fury_wins, w2.fury_best), (2, 1500));
+        assert!(!w2.pressure && !w2.tiles.contains(&tile::GEYSER_PLUME), "{:?}: calm geysers", w2.realm);
+    }
+    // The realms whose map didn't change don't need the key
+    assert!(!build_realm_world(0).to_save_string().contains("layout="));
+}
+
+/// 3.49: a save of today's map keeps every pickup you already took, in every
+/// realm (only the saves of an older map go through `pickups_from_old_map`)
+#[test]
+fn every_realm_keeps_the_pickups_already_taken() {
+    for lvl in 0..REALM_COUNT {
+        let mut w = build_realm_world(lvl);
+        for (i, p) in w.pickups.iter_mut().enumerate() {
+            p.taken = p.respawn == 0 && i % 3 != 1;
+        }
+        let taken: Vec<bool> = w.pickups.iter().map(|p| p.taken).collect();
+        assert!(taken.iter().filter(|&&t| t).count() > 5);
+        let mut w2 = build_realm_world(lvl);
+        assert!(w2.apply_save(&w.to_save_string()));
+        assert_eq!(w2.pickups.iter().map(|p| p.taken).collect::<Vec<_>>(), taken, "{:?}", w.realm);
+    }
+}
+
 #[test]
 fn storm_hook_swings_and_releases_with_boost() {
     let mut w = build_realm_world(3);
@@ -4167,16 +4283,19 @@ fn realms_35_to_38_core_mechanics_and_saves() {
     {
         let mut w = build_realm_world(34);
         assert_eq!(w.realm, RealmId::Apiary);
-        place_on(&mut w, 109.0 * TS + 16.0, 74.0 * TS);
-        assert_eq!(w.tile_at(110, 72), tile::SWARM);
+        // The bee curtain of the brood cell
+        place_on(&mut w, 151.0 * TS + 16.0, 88.0 * TS);
+        assert_eq!(w.tile_at(153, 86), tile::SWARM);
         w.debug_apiary(0);
-        assert_eq!(w.tile_at(110, 72), tile::SWARM_CALM);
+        assert_eq!(w.tile_at(153, 86), tile::SWARM_CALM);
         assert!(w.apiary_puffs >= 1);
-        place_on(&mut w, 62.0 * TS + 16.0, 74.0 * TS);
+        // The wax stump
+        place_on(&mut w, 98.0 * TS + 16.0, 110.0 * TS);
         w.player.facing = 1.0;
         w.debug_apiary(1);
         run(&mut w, 0, 20);
         assert!(w.apiary_shots >= 1);
+        assert_eq!(w.tile_at(101, 109), tile::HONEY_WALL);
         let save = w.to_save_string();
         assert!(save.contains("colmena="));
         let mut w2 = build_realm_world(34);
@@ -4189,16 +4308,17 @@ fn realms_35_to_38_core_mechanics_and_saves() {
         let mut w = build_realm_world(35);
         assert_eq!(w.realm, RealmId::Caldera);
         assert!(!w.pressure);
-        assert_eq!(w.tile_at(46, 73), tile::AIR);
+        // The village geyser
+        assert_eq!(w.tile_at(36, 39), tile::AIR);
         w.debug_caldera(1);
         assert!(w.pressure);
-        assert_eq!(w.tile_at(46, 73), tile::GEYSER_PLUME);
+        assert_eq!(w.tile_at(36, 39), tile::GEYSER_PLUME);
         let save = w.to_save_string();
         assert!(save.contains("caldera="));
         let mut w2 = build_realm_world(35);
         assert!(w2.apply_save(&save));
         assert!(w2.pressure);
-        assert_eq!(w2.tile_at(46, 73), tile::GEYSER_PLUME);
+        assert_eq!(w2.tile_at(36, 39), tile::GEYSER_PLUME);
     }
     // R-37 Prism Citadel
     {

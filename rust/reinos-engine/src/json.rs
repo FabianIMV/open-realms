@@ -1073,6 +1073,8 @@ impl RealmWorld {
             j.kint("smokeTimer", self.smoke_timer as i64);
             j.kb("honeyCling", self.honey_cling);
             j.kint("hornetDir", if self.hornet_dir < 0.0 { -1 } else { 1 });
+            j.kint("hornetGum", self.hornet_gum as i64);
+            j.kint("hornetBees", self.hornet_bees as i64);
             j.key("honeyShots");
             j.ch('[');
             for (k, s) in self.honey_shots.iter().enumerate() {
@@ -1090,6 +1092,8 @@ impl RealmWorld {
             j.kint("pressureCool", self.pressure_cool as i64);
             j.kint("jetCool", self.jet_cool as i64);
             j.kint("jetTimer", self.jet_timer as i64);
+            j.kint("steam", self.steam as i64);
+            j.kb("jetReady", !self.jet_air);
             j.kint("nautilusDir", if self.nautilus_dir < 0.0 { -1 } else { 1 });
         }
         if self.realm == RealmId::Citadel {
