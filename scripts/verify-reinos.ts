@@ -4023,6 +4023,33 @@ console.log('\n[Partidas guardadas]');
   }
   check(realmFails === 0, `Partidas: las 18 partidas guardadas con 3.24 cargan con este motor (orbes, puntos, cofres, posición y el terreno cavado)`);
 
+  // 3.49: R-34 to R-38 have new maps. Real saves made on the old ones (3.48,
+  // never regenerated) load at the first shrine of the new map with everything
+  // earned and without the old terrain.
+  const fx48 = JSON.parse(readFileSync('scripts/fixtures/saves-3.48.json', 'utf8')) as { realms: Array<{ realm: number; name: string; save: string }> };
+  check([33, 34, 35, 36, 37].every((i) => fx48.realms.filter((r) => r.realm === i).length === 2), 'Saves: two 3.48 saves of each of R-34 to R-38');
+  const mapFails: string[] = [];
+  for (const r of fx48.realms) {
+    const m = Object.fromEntries(r.save.split('\n').map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    const fresh = createRealmSession(r.realm, jsEngine);
+    const s = createRealmSession(r.realm, jsEngine, r.save);
+    const [w, f] = [s.world, fresh.world];
+    const flags = (l: boolean[]) => l.map((v) => (v ? '1' : '0')).join('');
+    const wrong: string[] = [];
+    if (!s.loaded) wrong.push('not loaded');
+    if (w.orbs !== Number(m.orbs) || w.score !== Number(m.score)) wrong.push('orbs or score');
+    if (w.relics !== Number(m.relics) || w.secretsFound !== Number(m.secrets) || w.chestsOpened !== Number(m.chests)) wrong.push('relics, secrets or chests');
+    if (flags(w.chests.map((c) => c.opened)) !== m.chs || flags(w.secrets.map((c) => c.found)) !== m.sec) wrong.push('which chests or secrets');
+    if (flags(w.fragments.map((c) => c.taken)) !== m.frag || flags(w.shrines.map((c) => c.active)) !== m.shr) wrong.push('goals or shrines');
+    if (w.guardian!.defeated !== (m.guardian[0] === '1') || w.questState !== Number(m.quest[0])) wrong.push('guardian or quest');
+    if (w.player.x !== f.player.x || w.player.y !== f.player.y) wrong.push('not at the first shrine');
+    if (w.tiles.some((t, i) => t !== f.tiles[i])) wrong.push('old terrain on the new map');
+    if (wrong.length) mapFails.push(`R-${r.realm + 1} ${r.name}: ${wrong.join('; ')}`);
+    destroyRealmSession(s);
+    destroyRealmSession(fresh);
+  }
+  check(mapFails.length === 0, `Saves: ${fx48.realms.length} saves of the old maps keep everything earned on the new ones${mapFails.length ? ' (' + mapFails.join(' | ') + ')' : ''}`);
+
   // Save backup code: everything saved fits in one code and comes back intact
   const fxProgress = sanitizeProgress(JSON.parse(JSON.stringify(fx.progress)) as Partial<SaveProgress>);
   const fxRealms: Record<number, string> = Object.fromEntries(fx.realms.map((r) => [r.realm, r.save]));

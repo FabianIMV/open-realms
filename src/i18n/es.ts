@@ -2956,6 +2956,8 @@ export const ES: Record<string, string> = {
   "X turns every gear left, Y every gear right • an arm can't swing through you: stand in its way to hold that gear": "X gira todos los engranajes a la izquierda, Y a la derecha • un brazo no puede atravesarte: párate en su camino para frenar ese engranaje",
   "BONK!": "¡BONK!",
   "Dazed! Stomp its head before it shakes it off": "¡Aturdido! Písale la cabeza antes de que se recupere",
+  // Saves made on an older map of a realm (3.49)
+  "This realm has a brand new map! Everything you earned is still yours": "¡Este reino tiene un mapa nuevo! Todo lo que ganaste sigue siendo tuyo",
   // R-34 Boomerang Savanna (3.44)
   "A WATERHOLE TILAPIA!": "¡UNA TILAPIA DE LA AGUADA!",
   "ACACIA HUT": "CHOZA DE ACACIA",
