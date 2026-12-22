@@ -4513,3 +4513,122 @@ fn new_orbs_of_the_first_realms_come_after_the_old_pickups() {
         );
     }
 }
+
+// ----------------------------------------------------------------------------
+// 3.51: the Block Magnet of R-1
+// ----------------------------------------------------------------------------
+
+const SMASH: u32 = 1024;
+
+fn tap_smash(w: &mut RealmWorld) {
+    run(w, SMASH, 3);
+    run(w, 0, 1);
+}
+
+fn breakable_left(w: &RealmWorld) -> usize {
+    (0..w.home.base_rows * w.cols).filter(|&i| tile_hardness(w.tiles[i], true) != i32::MAX).count()
+}
+
+#[test]
+fn the_block_magnet_smashes_the_realm_on_its_own_and_can_rebuild_it() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 30);
+    let before = breakable_left(&w);
+    let hp = w.player.hp;
+    tap_smash(&mut w);
+    assert!(w.smash.on);
+    run(&mut w, 0, 600);
+    assert!(w.smash.count > 400, "ten seconds without touching anything: {}", w.smash.count);
+    let mut frames = 600;
+    while w.smash.on && frames < 40_000 {
+        run(&mut w, 0, 1);
+        frames += 1;
+    }
+    println!("{} blocks in {} s, {} stay", w.smash.count, frames / 60, breakable_left(&w));
+    assert!(!w.smash.on, "it stops when there is nothing left");
+    for i in 0..w.home.base_rows * w.cols {
+        if tile_hardness(w.tiles[i], true) != i32::MAX {
+            assert!(w.smash.keep[i], "cell {} {} could be broken", i % w.cols, i / w.cols);
+        }
+    }
+    assert!(before > 20_000 && breakable_left(&w) < 200 && w.player.hp >= hp);
+
+    // Everything needed to finish the realm still has its ground
+    let ground = |w: &RealmWorld, x: f32, y: f32| w.solid_at((x / TS).floor() as i32, (y / TS).round() as i32);
+    assert!(w.shrines.iter().all(|s| ground(&w, s.x, s.y)), "shrines");
+    assert!(w.npcs.iter().all(|s| ground(&w, s.x, s.y)), "villagers");
+    assert!(w.chests.iter().all(|s| ground(&w, s.x, s.y)), "chests");
+    assert!(w.home.doors.iter().all(|&(x, y)| ground(&w, x, y)), "doors");
+    assert!(ground(&w, w.portal_x, w.portal_y) && ground(&w, w.gong_x, w.gong_y));
+
+    // The save stays small and loads the same holes
+    let save = w.to_save_string();
+    assert!(save.len() < 60_000, "{} bytes", save.len());
+    let mut back = build_realm_world(0);
+    assert!(back.apply_save(&save));
+    assert_eq!(back.tiles, w.tiles);
+
+    // Holding the button puts everything back
+    run(&mut w, SMASH, 80);
+    run(&mut w, 0, 60);
+    assert!(!w.smash.on);
+    for i in 0..w.tiles.len() {
+        if tile_hardness(w.pristine_tiles[i], true) != i32::MAX {
+            assert_eq!(w.tiles[i], w.pristine_tiles[i], "cell {} {}", i % w.cols, i / w.cols);
+        }
+    }
+    let (c, r) = ((w.player.x / TS) as i32, (w.player.y / TS) as i32);
+    assert!(!w.solid_at(c, r) && w.player.on_ground, "the player stands on the shrine");
+}
+
+#[test]
+fn the_block_magnet_stops_with_a_tap_or_with_a_and_leaves_you_free() {
+    for button in [SMASH, A] {
+        for wait in [40, 333, 1200, 2500] {
+            let mut w = build_realm_world(0);
+            tap_smash(&mut w);
+            run(&mut w, 0, wait);
+            run(&mut w, button, 2);
+            assert!(!w.smash.on, "off at once");
+            run(&mut w, 0, 2);
+            assert!(!w.smash.on, "and releasing the button doesn't turn it on");
+            let p = &w.player;
+            for (x, y) in [(p.x, p.y), (p.x + p.w - 1.0, p.y), (p.x, p.y + p.h - 1.0), (p.x + p.w - 1.0, p.y + p.h - 1.0)] {
+                assert!(!w.solid_at((x / TS) as i32, (y / TS) as i32), "not inside a block after {wait}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_arrows_steer_the_block_magnet_and_hard_blocks_pull_more() {
+    for (bits, sign) in [(L, -1.0), (R, 1.0)] {
+        let mut w = build_realm_world(0);
+        place_on(&mut w, 200.0 * TS, 30.0 * TS);
+        tap_smash(&mut w);
+        let x = w.player.x;
+        run(&mut w, bits, 240);
+        assert!((w.player.x - x) * sign > 20.0 * TS, "{} tiles", (w.player.x - x) / TS);
+    }
+    let mut w = build_realm_world(0);
+    for i in 0..w.tiles.len() {
+        w.tiles[i] = tile::AIR;
+    }
+    place_on(&mut w, 100.0 * TS, 50.0 * TS);
+    w.set_tile(97, 49, tile::DIRT);
+    w.set_tile(105, 49, tile::CRYSTAL);
+    tap_smash(&mut w);
+    run(&mut w, 0, 1);
+    assert!(w.tile_at(105, 49) == tile::AIR || w.smash.target == Some((105, 49)), "the crystal first");
+}
+
+#[test]
+fn the_block_magnet_is_only_for_the_first_realm() {
+    for level in 1..REALM_COUNT {
+        let mut w = build_realm_world(level);
+        tap_smash(&mut w);
+        assert!(!w.smash.on, "R-{}", level + 1);
+        run(&mut w, SMASH, 90);
+        assert_eq!(w.smash.rebuild, -1);
+    }
+}

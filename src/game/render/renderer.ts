@@ -3244,6 +3244,38 @@ function playerFrame(w: RealmView): string {
   return `p_${f}${left}`;
 }
 
+/** 3.51: the Block Magnet of R-1: the pull towards the next block and the
+ *  field that smashes what is around Rumbo (it grows with the streak) */
+function drawSmash(c: SkCanvas, w: RealmView, s: NonNullable<RealmView['smash']>, t: number): void {
+  const px = w.player.x + w.player.w / 2;
+  const py = w.player.y + w.player.h / 2;
+  const r = (s.radius + 0.5) * TS;
+  fill.setColor(col('#c084fc'));
+  fill.setAlphaf(0.16);
+  c.drawCircle(px, py, r, fill);
+  fill.setAlphaf(1);
+  // Waves that close in on him
+  for (let i = 0; i < 2; i++) {
+    const k = 1 - ((t / 26 + i / 2) % 1);
+    ring(c, px, py, 12 + (r - 12) * k, i ? '#fbbf24' : '#e9d5ff', 2);
+  }
+  if (s.col < 0) return;
+  const tx = s.col * TS + TS / 2;
+  const ty = s.row * TS + TS / 2;
+  const d = Math.hypot(tx - px, ty - py);
+  // Dots that run from the block to Rumbo, and a frame around the block
+  fill.setColor(col('#fde68a'));
+  const n = Math.min(24, Math.floor(d / 14));
+  for (let i = 0; i < n; i++) {
+    const k = ((i + 1 - ((t / 6) % 1)) * 14) / d;
+    c.drawCircle(px + (tx - px) * k, py + (ty - py) * k, 2.5, fill);
+  }
+  stroke.setColor(col('#fde047'));
+  stroke.setStrokeWidth(3);
+  const m = TS / 2 + 2 + Math.sin(t * 0.3) * 2;
+  c.drawRect(Skia.XYWHRect(tx - m, ty - m, m * 2, m * 2), stroke);
+}
+
 // ---------------------------------------------------------------------------
 // Render principal
 // ---------------------------------------------------------------------------
@@ -5974,6 +6006,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   // 8c. Faroles de R-11 y el destello
   if (w.realm === 'lantern') drawFaroles(c, batch, w, t);
 
+  if (w.smash) drawSmash(c, w, w.smash, t);
+
   // 9. Jugador
   {
     const p = w.player;
@@ -6202,6 +6236,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     }
     batch.flush(c);
     if (p.slamming) ring(c, pcx, p.y + p.h / 2, 20, '#facc15', 3);
+    if (w.smash) text(c, font, `${w.smash.count}`, pcx - 4 * `${w.smash.count}`.length, p.y - 14, '#fde68a', 0.6);
+    if (w.smashHold > 0) arc(c, pcx, p.y + p.h / 2, 28, '#c084fc', 4, (w.smashHold / 75) * 360);
     if (w.returnHold > 10) arc(c, pcx, p.y + p.h / 2, 24, '#fde047', 3, (w.returnHold / 100) * 360);
     if (w.realm === 'bubble' && w.floatTimer > 0 && (w.floatTimer > 24 || t % 4 < 2)) {
       // Burbuja (Y): la tuya es celeste; la del Pez Pompero, violeta (A para salir)

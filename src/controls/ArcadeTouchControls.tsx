@@ -19,6 +19,8 @@ interface Props {
   leftHanded: boolean;
   visible: boolean;
   labels: { a: string; b: string; x: string; y: string; build: string };
+  /** 3.51: the Block Magnet button (null: this realm doesn't have it) */
+  smash: { label: string; on: boolean } | null;
 }
 
 export const ArcadeTouchControls: React.FC<Props> = ({
@@ -27,6 +29,7 @@ export const ArcadeTouchControls: React.FC<Props> = ({
   leftHanded,
   visible,
   labels,
+  smash: smashButton,
 }) => {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -42,11 +45,14 @@ export const ArcadeTouchControls: React.FC<Props> = ({
     fire: false,
     spin: false,
     build: false,
+    smash: false,
   });
 
   const layout = controlLayout({ width, height, insets, scale: controlScale, leftHanded });
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
+  const hasSmashRef = useRef(false);
+  hasSmashRef.current = smashButton !== null;
 
   const syncMergedInput = useCallback(
     (touchState: InputState) => {
@@ -61,6 +67,7 @@ export const ArcadeTouchControls: React.FC<Props> = ({
         fire: touchState.fire || kb.fire,
         spin: touchState.spin || kb.spin,
         build: touchState.build || kb.build,
+        smash: touchState.smash || kb.smash,
       };
       inputRef.current = merged;
 
@@ -74,7 +81,8 @@ export const ArcadeTouchControls: React.FC<Props> = ({
         prev.jump !== touchState.jump ||
         prev.fire !== touchState.fire ||
         prev.spin !== touchState.spin ||
-        prev.build !== touchState.build
+        prev.build !== touchState.build ||
+        prev.smash !== touchState.smash
       ) {
         if (
           (!prev.left && touchState.left) ||
@@ -88,7 +96,8 @@ export const ArcadeTouchControls: React.FC<Props> = ({
           (!prev.run && touchState.run) ||
           (!prev.fire && touchState.fire) ||
           (!prev.spin && touchState.spin) ||
-          (!prev.build && touchState.build)
+          (!prev.build && touchState.build) ||
+          (!prev.smash && touchState.smash)
         ) {
           haptics.triggerActionButton();
         }
@@ -114,6 +123,7 @@ export const ArcadeTouchControls: React.FC<Props> = ({
       if (e.code === 'KeyX') kb.fire = true;
       if (e.code === 'KeyC' || e.code === 'KeyE') kb.spin = true;
       if (e.code === 'KeyV' || e.code === 'KeyQ') kb.build = true;
+      if (e.code === 'KeyF') kb.smash = true;
       syncMergedInput(prevVisualRef.current);
     };
 
@@ -128,6 +138,7 @@ export const ArcadeTouchControls: React.FC<Props> = ({
       if (e.code === 'KeyX') kb.fire = false;
       if (e.code === 'KeyC' || e.code === 'KeyE') kb.spin = false;
       if (e.code === 'KeyV' || e.code === 'KeyQ') kb.build = false;
+      if (e.code === 'KeyF') kb.smash = false;
       syncMergedInput(prevVisualRef.current);
     };
 
@@ -150,14 +161,14 @@ export const ArcadeTouchControls: React.FC<Props> = ({
   const evaluateTouches = useCallback(
     (e: GestureResponderEvent) => {
       const touches = e.nativeEvent.touches.map((t) => ({ x: t.pageX, y: t.pageY }));
-      syncMergedInput(readTouches(layoutRef.current, touches, prevVisualRef.current));
+      syncMergedInput(readTouches(layoutRef.current, touches, prevVisualRef.current, hasSmashRef.current));
     },
     [syncMergedInput]
   );
 
   if (!visible) return null;
 
-  const { dpad, jump, run, fire, spin, build } = layout;
+  const { dpad, jump, run, fire, spin, build, smash } = layout;
   const dpadSize = dpad.r * 2;
   const btnRadius = jump.r;
   const auxRadius = fire.r;
@@ -277,6 +288,27 @@ export const ArcadeTouchControls: React.FC<Props> = ({
         <Text style={styles.btnSubLabel}>{labels.x}</Text>
       </View>
 
+      {smashButton && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.smashBtn,
+            smashButton.on && styles.smashBtnOn,
+            pressed.smash && styles.btnDepressed,
+            {
+              width: auxRadius * 2,
+              height: auxRadius * 2,
+              borderRadius: auxRadius,
+              left: smash.x - auxRadius,
+              top: smash.y - auxRadius,
+            },
+          ]}
+        >
+          <Text style={styles.auxBtnText}>🧲</Text>
+          <Text style={styles.btnSubLabel}>{smashButton.label}</Text>
+        </View>
+      )}
+
       <View
         pointerEvents="none"
         style={[
@@ -386,6 +418,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(37, 99, 235, 0.86)',
     borderColor: '#fde047',
   },
+  smashBtn: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2.5,
+    backgroundColor: 'rgba(126, 34, 206, 0.86)',
+    borderColor: '#e9d5ff',
+  },
+  smashBtnOn: { backgroundColor: '#f59e0b', borderColor: '#fef3c7' },
   auxBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '900', lineHeight: 14 },
   btnDepressed: { transform: [{ scale: 0.91 }], backgroundColor: '#38bdf8' },
   runBtn: {

@@ -102,6 +102,7 @@ const ES_TEMPLATES: Template[] = [
   [/^CHALLENGE BEATEN with (\d+) s to spare! \+1 Relic \((\d+)\/(\d+)\)$/, (m) => `¡DESAFÍO SUPERADO con ${m[1]} s de sobra! +1 Reliquia (${m[2]}/${m[3]})`],
   [/^Fast travel: (.+)$/, (m) => `Viaje rápido: ${tr(m[1])}`],
   [/^You wake up at the shrine • you lost (\d+) orbs$/, (m) => `Despiertas en el santuario • perdiste ${m[1]} orbes`],
+  [/^(\d+) blocks smashed!$/, (m) => `¡${m[1]} bloques rotos!`],
   [/^Shrine (.+) activated • open the MAP to travel$/, (m) => `Santuario ${tr(m[1])} activado • abre el MAPA para viajar`],
   [/^(.+) returns FURIOUS! More health and its worst attacks from the start$/, (m) => `¡${tr(m[1])} vuelve FURIOSO! Más vida y sus peores ataques desde el inicio`],
   [/^You tamed (.+)'s fury in (.+)! Fury trophy, \+50 orbs and full health$/, (m) => `¡Domaste la furia de ${tr(m[1])} en ${m[2]}! Trofeo de furia, +50 orbes y vida llena`],

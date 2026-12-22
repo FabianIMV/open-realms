@@ -60,7 +60,7 @@ function check(cond: boolean, msg: string): void {
 }
 
 function input(p: Partial<InputState> = {}): InputState {
-  return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, ...p };
+  return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, smash: false, ...p };
 }
 
 /**
@@ -87,7 +87,7 @@ function fightGuardian(s: ReturnType<typeof createRealmSession>, bot: (air: numb
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.50 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.51 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
@@ -4497,7 +4497,7 @@ console.log('\n[Settings]');
   check(JSON.stringify(oldCode?.settings) === JSON.stringify(oldBack), 'Settings: a backup code from an older version still works');
 
   // Touch controls: every size, both hands and the notch on either side
-  const BTN = ['jump', 'run', 'fire', 'spin', 'build'] as const;
+  const BTN = ['jump', 'run', 'fire', 'spin', 'build', 'smash'] as const;
   const ARROWS = [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]] as const;
   const wrong: string[] = [];
   for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430], [1194, 834]])
@@ -4518,7 +4518,7 @@ console.log('\n[Settings]');
             if (hand && (Math.abs(b.x + mirror[k].x - width) > 0.01 || b.y !== mirror[k].y)) wrong.push(`${where}: ${k} is not mirrored`);
           }
           for (const k of BTN) {
-            const got = readTouches(l, [l[k]], NO_BUTTONS);
+            const got = readTouches(l, [l[k]], NO_BUTTONS, true);
             if (JSON.stringify(got) !== JSON.stringify({ ...NO_BUTTONS, [k]: true })) wrong.push(`${where}: touching ${k}`);
           }
           for (const [k, dx, dy] of ARROWS) {
@@ -4554,8 +4554,40 @@ console.log('\n[Settings]');
   const eased = falls(true);
   check(plain.lost === 2 && !plain.on && !plain.half.includes(true), `Assist mode off: two falls into lava cost two hearts (${plain.lost})`);
   check(eased.lost === 0 && eased.on === true && eased.half.join() === 'true,true' && eased.off === false, `Assist mode on: they cost half a heart (${eased.lost} whole ones), and it turns off at once`);
-  const all: InputState = { left: true, right: true, up: true, down: true, jump: true, run: true, fire: true, spin: true, build: true };
-  check(packInputBits(input(), true) === 512 && packInputBits(all) === 511 && packInputBits(all, true) === 1023, 'Assist mode: it travels in its own bit and presses no button');
+  const all: InputState = { left: true, right: true, up: true, down: true, jump: true, run: true, fire: true, spin: true, build: true, smash: true };
+  check(packInputBits(input(), true) === 512 && packInputBits(all) === 1535 && packInputBits(all, true) === 2047, 'Assist mode: it travels in its own bit and presses no button');
+}
+
+console.log('\n[Block Magnet of R-1 (3.51)]');
+{
+  const g = createRealmSession(0, jsEngine);
+  const go = (n: number, p: Partial<InputState> = {}) => {
+    for (let f = 0; f < n; f++) stepRealmSession(g, input(p), 640, 360);
+  };
+  const solidCells = () => g.world.tiles.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0);
+  go(30);
+  const whole = solidCells();
+  const hp = g.world.player.hp;
+  go(3, { smash: true });
+  go(1);
+  const on = g.world.smash !== null;
+  const t0 = performance.now();
+  go(1800);
+  const ms = (performance.now() - t0) / 1800;
+  const s = g.world.smash;
+  check(on && s !== null && s.count > 1500 && s.radius === 3 + (s.count >= 2000 ? 1 : 0) && g.world.player.hp >= hp, `One tap and it smashes on its own: ${s?.count} blocks in 30 s without a scratch`);
+  check(ms < 4, `It is light: ${ms.toFixed(2)} ms per frame`);
+  check(whole - solidCells() >= (s?.count ?? 0) - 5, 'The client sees the holes');
+  const save = saveRealmSession(g) ?? '';
+  check(save.length < 40000, `The save stays small (${save.length} characters)`);
+  go(2, { jump: true });
+  check(g.world.smash === null, 'A stops it');
+  go(40, { smash: true });
+  check(g.world.smashHold > 30, 'Holding the button shows how much is left');
+  go(40, { smash: true });
+  go(60);
+  check(g.world.smash === null && solidCells() === whole, `Holding it rebuilds the realm (${solidCells()} of ${whole})`);
+  destroyRealmSession(g);
 }
 
 console.log('\n[Casitas de la Aldea Raíz (3.32)]');
@@ -5264,4 +5296,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.50: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.51: TODAS LAS PRUEBAS PASARON 🦀🌍');

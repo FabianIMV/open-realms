@@ -490,6 +490,7 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         ferries: Vec::new(),
         riding_ferry: None,
         ferry_hinted: false,
+        smash: Smash::default(),
         riding_balloon: None,
         wobble_cells: Vec::new(),
         wobble_timer: 0,
