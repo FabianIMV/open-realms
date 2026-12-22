@@ -2705,6 +2705,10 @@ export interface SaveProgress {
    *  Optional: older progress has none and gets the starter rooms. Kept here,
    *  not only in the realms' saves, because clearing a realm deletes its save. */
   home?: string;
+  /** 3.49: things shown only once. Optional: older progress has none.
+   *  `ending`: the closing scene; `firstSteps`: the coaching of the first game
+   *  (the step it is at, or `done` once finished or skipped). */
+  seen?: { ending?: boolean; firstSteps?: number | 'done' };
 }
 
 export interface GameSettings {

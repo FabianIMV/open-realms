@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sanitizeBestiary } from '../game/bestiary';
+import { hasPlayed } from '../game/journey';
 import { DEFAULT_SETTINGS, sanitizeSettings, settingsFromText } from '../game/settings';
 import { REALM_COUNT, type GameSettings, type RealmRecord, type SaveProgress } from '../game/types';
 import type { Lang } from '../i18n';
@@ -86,7 +87,28 @@ export function sanitizeProgress(parsed: Partial<SaveProgress> = {}): SaveProgre
     stats: { ...DEFAULT_PROGRESS.stats, ...(parsed.stats ?? {}) },
     bestiary: sanitizeBestiary(parsed.bestiary),
     ...(sanitizeHome(parsed.home) ? { home: sanitizeHome(parsed.home) } : {}),
+    ...(sanitizeSeen(parsed.seen) ? { seen: sanitizeSeen(parsed.seen) } : {}),
   };
+}
+
+/** 3.49: what was already shown once (the ending and the first steps) */
+function sanitizeSeen(v: unknown): SaveProgress['seen'] {
+  if (!v || typeof v !== 'object') return undefined;
+  const { ending, firstSteps } = v as { ending?: unknown; firstSteps?: unknown };
+  const step = firstSteps === 'done' ? 'done' : typeof firstSteps === 'number' && firstSteps >= 0 ? Math.floor(firstSteps) : undefined;
+  if (ending !== true && step === undefined) return undefined;
+  return { ...(ending === true ? { ending: true } : {}), ...(step !== undefined ? { firstSteps: step } : {}) };
+}
+
+/** Joins what two phones already showed. If either player is past the first
+ *  steps (finished them, or played before they existed), they are done. */
+function mergeSeen(a: SaveProgress, b: SaveProgress): SaveProgress['seen'] {
+  const past = (p: SaveProgress): boolean => p.seen?.firstSteps === 'done' || (p.seen?.firstSteps === undefined && hasPlayed(p, []));
+  const steps = [a.seen?.firstSteps, b.seen?.firstSteps].filter((s): s is number => typeof s === 'number');
+  return sanitizeSeen({
+    ending: a.seen?.ending || b.seen?.ending,
+    firstSteps: past(a) || past(b) ? 'done' : steps.length ? Math.max(...steps) : undefined,
+  });
 }
 
 /** A line of the houses' text: `homea`/`homeb` (R-1), `home<n>` for the house of
@@ -376,6 +398,7 @@ export function mergeProgress(a: SaveProgress, b: SaveProgress): SaveProgress {
     stats,
     bestiary,
     ...(mergeHome(a.home, b.home) ? { home: mergeHome(a.home, b.home) } : {}),
+    ...(mergeSeen(a, b) ? { seen: mergeSeen(a, b) } : {}),
   };
 }
 
