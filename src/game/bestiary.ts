@@ -169,9 +169,9 @@ export const BEASTS: BeastInfo[] = [
 ];
 
 export const GUARDIANS: GuardianInfo[] = [
-  { kind: 'king_mole', name: 'DRILL KING MOLE', realm: 0, sprite: 'b_king_mole0', tip: 'Jumps and causes earthquakes.' },
-  { kind: 'chroma_kraken', name: 'CHROMATIC KRAKEN', realm: 1, sprite: 'b_kraken0', tip: 'Only the color of its aura hurts it.' },
-  { kind: 'magnet_leviathan', name: 'LEVIATHAN CORE', realm: 2, sprite: 'b_leviathan0', tip: 'Switches polarity and shoots rings.' },
+  { kind: 'king_mole', name: 'DRILL KING MOLE', realm: 0, sprite: 'b_king_mole0', tip: 'Digs under you and shoots up: move away, and stomp it while it\'s stuck head first in the ground.' },
+  { kind: 'chroma_kraken', name: 'CHROMATIC KRAKEN', realm: 1, sprite: 'b_kraken0', tip: 'When it drops on the island it runs out of breath: stomp it. Paint of the color of its aura hurts it any time.' },
+  { kind: 'magnet_leviathan', name: 'LEVIATHAN CORE', realm: 2, sprite: 'b_leviathan0', tip: 'Jump over it when it rolls. When it crashes its magnets go out: hit it with the opposite pole.' },
   { kind: 'storm_titan', name: 'THUNDER TITAN', realm: 3, sprite: 'b_titan0', tip: 'Make its lightning hit a lightning rod to stun it.' },
   { kind: 'clock_master', name: 'GRAND CLOCKMAKER', realm: 4, sprite: 'b_clock_master0', tip: 'Stop time so it falls to the ground.' },
   { kind: 'maestro', name: 'SYMPHONIC MAESTRO', realm: 5, sprite: 'b_maestro0', tip: 'Ring all 3 bells at once: a perfect chord stuns it.' },

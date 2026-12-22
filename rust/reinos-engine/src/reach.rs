@@ -12,7 +12,7 @@
 // Made for R-34 to R-36, but any realm can add its tools in `moves`.
 // ============================================================================
 
-use crate::gen::build_realm_world;
+use crate::gen::{build_realm_world, Rng};
 use crate::types::*;
 use std::collections::{HashMap, HashSet};
 
@@ -28,12 +28,15 @@ const Y: u32 = 128;
 type Script = Vec<(u32, u16)>;
 
 /// Where Rumbo can start a new run from: cell of the feet, how he holds on
-/// (0 standing, 1 honey, 2 geyser, 3 swimming) and whether the geysers are on
+/// (0 standing, 1 honey, 2 geyser, 3 swimming, 4 on a vine) and whether the geysers are on
 type Key = (i16, i16, u8, bool);
 
 struct Node {
     key: Key,
     player: Player,
+    /// Where the moving platforms were, and the one he was on
+    ferries: Vec<Ferry>,
+    riding: Option<usize>,
 }
 
 pub struct Report {
@@ -156,6 +159,57 @@ fn moves(realm: RealmId, mode: u8) -> (Vec<Script>, Vec<Script>) {
         }
     }
     match realm {
+        RealmId::Roots | RealmId::Ink | RealmId::Magnet | RealmId::Storm | RealmId::Clock => {
+            // Down through a one-way ledge, and up and down the vines
+            m.push(vec![(8 | A, 4), (8, 20), (0, 40)]);
+            m.push(vec![(UP, 30)]);
+            m.push(vec![(8, 30)]);
+            for d in [L, R] {
+                m.push(vec![(UP, 6), (UP | d, 30)]);
+                m.push(vec![(d, 30), (0, 110)]);
+            }
+            if realm == RealmId::Ink {
+                // Blue ink on the floor ahead, and a bounce on it
+                for d in [L, R] {
+                    m.push(vec![(d, 1), (8 | X, 1), (0, 14), (d, 90)]);
+                    m.push(vec![(d, 1), (8 | X, 1), (0, 14), (d, 22), (0, 24), (d, 50)]);
+                }
+            }
+            if realm == RealmId::Storm {
+                for d in [L, R] {
+                    // A gust at the top of the jump
+                    m.push(vec![(d | A, 18), (d | Y, 1), (d, 70)]);
+                    m.push(vec![(A, 18), (Y, 1), (d, 60)]);
+                    m.push(vec![(d, 14), (0, 130)]);
+                    // Hook a ring, swing, let go and gust
+                    for (air, swing) in [(1, 25), (14, 18), (14, 30), (14, 45), (30, 25), (30, 40)] {
+                        m.push(vec![(d | A, air), (d | X, 1), (d, swing), (d | A, 20), (d | Y, 1), (d, 70)]);
+                        // ...or on to the next ring
+                        m.push(vec![
+                            (d | A, air),
+                            (d | X, 1),
+                            (d, swing),
+                            (d | A, 12),
+                            (d | X, 1),
+                            (d, 28),
+                            (d | A, 20),
+                            (d | Y, 1),
+                            (d, 70),
+                        ]);
+                    }
+                    m.push(vec![(d | A, 14), (d | X, 1), (UP, 50), (A, 20), (Y, 1), (d, 60)]);
+                }
+            }
+            if realm == RealmId::Magnet {
+                // The other pole: it calls the trolleys
+                m.push(vec![(Y, 1), (0, 150)]);
+                for d in [L, R] {
+                    m.push(vec![(Y, 1), (d | A, 50)]);
+                    m.push(vec![(Y, 1), (0, 100), (d | A, 50)]);
+                    m.push(vec![(Y, 1), (0, 400), (d | A, 50)]);
+                }
+            }
+        }
         RealmId::Savanna => {
             for d in [L, R] {
                 tools.push(vec![(d, 1), (X, 1), (0, 75)]);
@@ -226,6 +280,9 @@ fn place(w: &RealmWorld) -> Option<Key> {
     if p.swimming {
         return Some((c, r, 3, w.pressure));
     }
+    if p.climbing {
+        return Some((c, r, 4, w.pressure));
+    }
     if w.honey_cling {
         return Some((c, r, 1, w.pressure));
     }
@@ -237,6 +294,11 @@ fn place(w: &RealmWorld) -> Option<Key> {
 }
 
 pub fn explore(level: usize) -> Report {
+    explore_from(level, None)
+}
+
+/// The same from another place (column and row of the feet)
+pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
     let mut w = build_realm_world(level);
     let mut goals = goals(&w);
     w.enemies.clear();
@@ -256,6 +318,15 @@ pub fn explore(level: usize) -> Report {
     w.wonder_wait = i32::MAX;
     w.vein_hinted = true;
     w.player.blocks = 0;
+    // R-5: its gates open with your echo, which the explorer can't use
+    w.time_gates.clear();
+    for t in w.tiles.iter_mut().filter(|t| **t == tile::GATE) {
+        *t = tile::AIR;
+    }
+    if let Some((c, r)) = start {
+        w.player.x = c as f32 * TS + 6.0;
+        w.player.y = r as f32 * TS - w.player.h;
+    }
     for _ in 0..3 {
         w.step(RealmInput::default(), 640.0, 360.0);
     }
@@ -263,13 +334,14 @@ pub fn explore(level: usize) -> Report {
     let shrine_cells: Vec<(i16, i16)> =
         w.shrines.iter().map(|s| ((s.x / TS) as i16, (s.y / TS) as i16)).collect();
 
-    let mut nodes: Vec<Node> = vec![Node { key: start, player: w.player.clone() }];
+    let mut nodes: Vec<Node> = vec![Node { key: start, player: w.player.clone(), ferries: w.ferries.clone(), riding: w.riding_ferry }];
     let mut index: HashMap<Key, usize> = HashMap::from([(start, 0)]);
     let mut edges: Vec<HashSet<usize>> = vec![HashSet::new()];
     let mut done_at: Vec<u32> = vec![u32::MAX];
     // Which way the tools have opened the map so far: grows with every change
     let mut opened = 0u32;
     let mut tiles = w.tiles.clone();
+    let paint = w.paint.clone();
     let mut changed: Vec<(usize, u32)> = Vec::new();
 
     loop {
@@ -293,9 +365,66 @@ pub fn explore(level: usize) -> Report {
         let Some(i) = next else { break };
         done_at[i] = opened;
         let key = nodes[i].key;
-        let (mv, tools) = moves(w.realm, key.2);
+        let (mut mv, tools) = moves(w.realm, key.2);
+        // Rings, gusts, ink and currents: too many ways to combine them by
+        // hand, so it also improvises (always the same way)
+        if matches!(w.realm, RealmId::Ink | RealmId::Storm) {
+            let mut rng = Rng::new(0x5EED ^ (key.0 as u32) << 12 ^ key.1 as u32);
+            let mut dice = |n: u32| ((rng.next_f32() * n as f32) as u32).min(n - 1);
+            for _ in 0..120 {
+                let d = if dice(2) == 0 { L } else { R };
+                let mut s: Script = vec![(d, 1)];
+                for _ in 0..4 + dice(5) {
+                    let d = if dice(6) == 0 { 0 } else { d };
+                    let n = 4 + dice(40) as u16;
+                    s.push(match dice(8) {
+                        0..=2 => (d | A, n),
+                        3 | 4 => (d, n),
+                        5 => (UP | d, n),
+                        6 => (d | X, 1),
+                        _ => (d | Y, 1),
+                    });
+                }
+                s.push((if dice(2) == 0 { d } else { d | A }, 90));
+                mv.push(s);
+            }
+            for d in [L, R] {
+                // Up a current, and off it at the top
+                for n in [20, 45, 80, 140] {
+                    mv.push(vec![(d | A, 30), (A, n), (d | A, 90)]);
+                    mv.push(vec![(d, 40), (A, n), (d | A, 90)]);
+                }
+            }
+        }
+        // Moving platforms: ride on, or wait nearby for each moment of theirs
+        let mut phases = vec![0.0f32; mv.len()];
+        if nodes[i].riding.is_some() {
+            for n in [30, 90, 200] {
+                mv.push(vec![(0, n)]);
+                phases.push(0.0);
+            }
+        } else if nodes[i].ferries.iter().any(|f| {
+            let (x0, y0, x1, y1) = f.bounds();
+            let (x, y) = (key.0 as f32 * TS, key.1 as f32 * TS);
+            x > x0 - 8.0 * TS && x < x1 + 8.0 * TS && y > y0 - 4.0 * TS && y < y1 + 8.0 * TS
+        }) {
+            let base = mv.clone();
+            for k in 1..8 {
+                mv.extend(base.iter().cloned());
+                phases.extend(base.iter().map(|_| k as f32 / 8.0));
+            }
+        }
         let n_moves = mv.len();
         for (si, script) in mv.into_iter().chain(tools).enumerate() {
+            w.ferries.clone_from(&nodes[i].ferries);
+            w.riding_ferry = nodes[i].riding;
+            let phase = phases.get(si).copied().unwrap_or(0.0);
+            if phase > 0.0 {
+                for f in w.ferries.iter_mut().filter(|f| !matches!(f.path, FerryPath::Pole { .. })) {
+                    f.t = (f.t + phase).fract();
+                    f.settle();
+                }
+            }
             // Back to the place, with the map as opened so far
             w.rope_regrow.clear();
             w.logs.clear();
@@ -313,6 +442,9 @@ pub fn explore(level: usize) -> Report {
             w.boom_cool = 0;
             w.honey_cling = key.2 == 1;
             w.player.invuln = 0;
+            w.player.tool_cooldown = 0;
+            w.player.polarity_cooldown = 0;
+            w.paint.copy_from_slice(&paint);
             w.return_hold = 0;
             w.projectiles.clear();
             w.prev_jump = false;
@@ -353,7 +485,7 @@ pub fn explore(level: usize) -> Report {
                         let j = *index.entry(k).or_insert_with(|| {
                             let mut player = w.player.clone();
                             player.hp = hp;
-                            nodes.push(Node { key: k, player });
+                            nodes.push(Node { key: k, player, ferries: w.ferries.clone(), riding: w.riding_ferry });
                             edges.push(HashSet::new());
                             done_at.push(u32::MAX);
                             nodes.len() - 1
@@ -373,7 +505,13 @@ pub fn explore(level: usize) -> Report {
             }
             for k in 0..tiles.len() {
                 let (old, new) = (tiles[k], w.tiles[k]);
+                // In R-1 to R-5 only the gates stay open: loose stones grow back
+                let early = matches!(
+                    w.realm,
+                    RealmId::Roots | RealmId::Ink | RealmId::Magnet | RealmId::Storm | RealmId::Clock
+                );
                 if old == new
+                    || (early && old != tile::GATE)
                     || matches!(new, tile::GEYSER_PLUME | tile::SWARM_CALM | tile::SWARM)
                     || matches!(old, tile::GEYSER_PLUME)
                     || w.rope_regrow.iter().any(|&(c, r0, r1, _)| {
@@ -456,6 +594,30 @@ fn apiary_reach() {
 #[test]
 fn caldera_reach() {
     check(35);
+}
+
+/// To look at one of the first five realms by hand (the drill, the double
+/// jump and the vines are left out, so it lists what needs them):
+/// R=4 cargo test --release first_realms -- --nocapture --ignored
+/// (FROM=col,row starts there; REACH_SHOW=c0,r0,c1,r1 draws a piece of the map)
+#[test]
+#[ignore]
+fn first_realms() {
+    let level = std::env::var("R").ok().and_then(|v| v.parse().ok()).unwrap_or(4);
+    let start = std::env::var("FROM").ok().map(|v| {
+        let n: Vec<i32> = v.split(',').map(|x| x.parse().unwrap()).collect();
+        (n[0], n[1])
+    });
+    let rep = explore_from(level, start);
+    let orbs: Vec<&str> = rep.missing.iter().filter_map(|m| m.strip_prefix("orb at ")).collect();
+    println!("{} places\ntraps {:?}\nmissing orbs {}", rep.places, rep.traps, orbs.join(" "));
+    for m in rep.missing.iter().filter(|m| !m.starts_with("orb at ")) {
+        println!("missing {m}");
+    }
+    if let Ok(v) = std::env::var("REACH_SHOW") {
+        let n: Vec<i32> = v.split(',').map(|x| x.parse().unwrap()).collect();
+        println!("{}", show(&rep, n[0], n[1], n[2], n[3]));
+    }
 }
 
 /// Every chest, relic, goal, shrine, secret, ring, villager and quest item of

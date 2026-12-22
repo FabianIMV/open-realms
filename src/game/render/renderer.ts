@@ -20,7 +20,7 @@ import {
 import { tr as tl, trf } from '../../i18n';
 import { MEDAL_NAME, nextMedal } from '../medals';
 import { fragmentsCollected } from '../realmBridge';
-import { isSolidTile, LIGHT_RADIUS, PAINT, POMPA, REALM_TILE, T, type RealmView } from '../types';
+import { isSolidTile, LIGHT_RADIUS, PAINT, POMPA, REALM_TILE, T, type GuardianView, type RealmView } from '../types';
 import { bgShader, getRenderAssets, outfitImage, type RenderAssets, type SpriteFrame } from './assets';
 import { backdropMask } from './backdrop';
 import { getMinimap } from './minimap';
@@ -1393,6 +1393,305 @@ function drawFairBalloons(c: SkCanvas, w: RealmView, t: number, inView: (x: numb
     rect(c, b.x, b.y, BW, 1, '#fecaca');
     if (w.ridingBalloon === i) ring(c, cx, by, r + 6 + Math.sin(t * 0.2) * 2, '#facc15', 1.5);
   });
+}
+
+/** 3.50: the paths of the moving platforms, behind everything that moves:
+ * the dials of R-5, the rails of R-3, the cables of R-4 */
+function drawFerryPaths(c: SkCanvas, w: RealmView, t: number, inView: (x: number, y: number, m: number) => boolean): void {
+  if (!w.ferries.length) return;
+  const seen = new Set<string>();
+  for (const f of w.ferries) {
+    if (f.by < 0) {
+      // A clock face: one for all its hands
+      const key = `${f.ax},${f.ay}`;
+      const r = f.bx;
+      if (!inView(f.ax, f.ay, r + 60)) continue;
+      const frozen = w.timeFreeze > 0;
+      if (!seen.has(key)) {
+        seen.add(key);
+        fill.setAntiAlias(true);
+        stroke.setAntiAlias(true);
+        fill.setColor(col('#1e1b4b'));
+        fill.setAlphaf(0.2);
+        c.drawCircle(f.ax, f.ay, r + 12, fill);
+        fill.setAlphaf(1);
+        ring(c, f.ax, f.ay, r + 12, '#78350f', 7);
+        ring(c, f.ax, f.ay, r + 12, '#d4a13a', 3);
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          const r0 = r - (k % 3 === 0 ? 14 : 6);
+          stroke.setColor(col('#fcd34d'));
+          stroke.setStrokeWidth(k % 3 === 0 ? 4 : 2);
+          stroke.setAlphaf(0.7);
+          c.drawLine(f.ax + Math.cos(a) * r0, f.ay + Math.sin(a) * r0, f.ax + Math.cos(a) * (r + 6), f.ay + Math.sin(a) * (r + 6), stroke);
+          stroke.setAlphaf(1);
+        }
+      }
+      // Its hand, from the hub to the platform
+      stroke.setColor(col('#451a03'));
+      stroke.setStrokeWidth(6);
+      c.drawLine(f.ax, f.ay, f.x + f.w / 2, f.y + 6, stroke);
+      stroke.setColor(col(frozen ? '#bae6fd' : '#b8862f'));
+      stroke.setStrokeWidth(3);
+      c.drawLine(f.ax, f.ay, f.x + f.w / 2, f.y + 6, stroke);
+      circle(c, f.ax, f.ay, 9, '#78350f');
+      circle(c, f.ax, f.ay, 6, frozen ? '#e0f2fe' : '#fcd34d');
+      stroke.setAntiAlias(false);
+      fill.setAntiAlias(false);
+      continue;
+    }
+    if (w.realm !== 'magnet' && w.realm !== 'storm' && w.realm !== 'clock') continue;
+    const mx = (f.ax + f.bx) / 2;
+    const my = (f.ay + f.by) / 2;
+    if (!inView(mx, my, Math.hypot(f.bx - f.ax, f.by - f.ay) / 2 + 40)) continue;
+    stroke.setAntiAlias(true);
+    if (w.realm === 'magnet') {
+      // The rail: blue end, red end
+      stroke.setColor(col('#1e293b'));
+      stroke.setStrokeWidth(7);
+      c.drawLine(f.ax, f.ay + 8, f.bx, f.by + 8, stroke);
+      stroke.setStrokeWidth(3);
+      stroke.setColor(col('#3b82f6'));
+      c.drawLine(f.ax, f.ay + 8, mx, my + 8, stroke);
+      stroke.setColor(col('#ef4444'));
+      c.drawLine(mx, my + 8, f.bx, f.by + 8, stroke);
+      const red = w.player.polarity === 1;
+      circle(c, f.ax, f.ay + 8, red ? 7 : 9 + Math.sin(t * 0.15) * 1.5, '#3b82f6');
+      circle(c, f.bx, f.by + 8, red ? 9 + Math.sin(t * 0.15) * 1.5 : 7, '#ef4444');
+      rect(c, f.ax - 4, f.ay + 7, 8, 2, '#ffffff');
+      rect(c, f.bx - 4, f.by + 7, 8, 2, '#ffffff');
+      rect(c, f.bx - 1, f.by + 4, 2, 8, '#ffffff');
+    } else {
+      stroke.setColor(col(w.realm === 'storm' ? '#e0e7ff' : '#b8862f'));
+      stroke.setStrokeWidth(1.5);
+      stroke.setAlphaf(0.45);
+      c.drawLine(f.ax, f.ay + 6, f.bx, f.by + 6, stroke);
+      stroke.setAlphaf(1);
+    }
+    stroke.setAntiAlias(false);
+  }
+}
+
+/** 3.50: the moving platforms, each realm with its own: leaves on warm air,
+ * paper boats, pole trolleys, cloud gondolas, clock hands and pistons */
+function drawFerries(c: SkCanvas, w: RealmView, t: number, inView: (x: number, y: number, m: number) => boolean): void {
+  w.ferries.forEach((f, i) => {
+    if (!inView(f.x + f.w / 2, f.y, f.w + 40)) return;
+    const cx = f.x + f.w / 2;
+    const on = w.ridingFerry === i;
+    fill.setAntiAlias(true);
+    if (w.realm === 'roots') {
+      // Warm air under a big leaf
+      for (let k = 0; k < 4; k++) {
+        const p = ((t * 1.3 + k * 22 + i * 9) % 88) / 88;
+        circle(c, cx - 20 + k * 13 + Math.sin(t * 0.07 + k) * 4, f.y + 84 - p * 74, 1.6, '#fef3c7');
+      }
+      fill.setColor(col('#14532d'));
+      c.drawOval(Skia.XYWHRect(f.x - 8, f.y - 3, f.w + 16, 18), fill);
+      fill.setColor(col('#22c55e'));
+      c.drawOval(Skia.XYWHRect(f.x - 6, f.y - 1, f.w + 12, 12), fill);
+      fill.setColor(col('#86efac'));
+      c.drawOval(Skia.XYWHRect(f.x + 2, f.y, f.w - 4, 4), fill);
+      rect(c, f.x - 2, f.y + 5, f.w + 4, 1.5, '#15803d');
+    } else if (w.realm === 'ink') {
+      // A folded paper boat: its sail behind you, its hull in front
+      const sail = Skia.PathBuilder.Make();
+      sail.moveTo(cx - 24, f.y + 6);
+      sail.lineTo(cx, f.y - 26);
+      sail.lineTo(cx + 24, f.y + 6);
+      sail.close();
+      const sp = sail.build();
+      fill.setColor(col('#e2e8f0'));
+      c.drawPath(sp, fill);
+      stroke.setColor(col('#94a3b8'));
+      stroke.setStrokeWidth(1);
+      c.drawPath(sp, stroke);
+      c.drawLine(cx, f.y - 26, cx, f.y + 4, stroke);
+      const hull = Skia.PathBuilder.Make();
+      hull.moveTo(f.x - 6, f.y);
+      hull.lineTo(f.x + f.w + 6, f.y);
+      hull.lineTo(f.x + f.w - 18, f.y + 20);
+      hull.lineTo(f.x + 18, f.y + 20);
+      hull.close();
+      const hp = hull.build();
+      fill.setColor(col('#f8fafc'));
+      c.drawPath(hp, fill);
+      stroke.setColor(col('#64748b'));
+      stroke.setStrokeWidth(1.5);
+      c.drawPath(hp, stroke);
+      c.drawLine(f.x + 18, f.y + 20, cx, f.y + 6, stroke);
+      c.drawLine(f.x + f.w - 18, f.y + 20, cx, f.y + 6, stroke);
+      rect(c, f.x - 4, f.y, f.w + 8, 2, '#ffffff');
+    } else if (w.realm === 'magnet') {
+      const pole = w.player.polarity === 1 ? '#ef4444' : '#3b82f6';
+      rrect(c, f.x - 2, f.y, f.w + 4, 14, 4, '#1e293b');
+      rrect(c, f.x, f.y + 1, f.w, 10, 3, '#94a3b8');
+      rect(c, f.x + 3, f.y + 1, f.w - 6, 2, '#e2e8f0');
+      rect(c, f.x + 8, f.y + 6, f.w - 16, 3, pole);
+      circle(c, f.x + 16, f.y + 15, 6, '#1e293b');
+      circle(c, f.x + f.w - 16, f.y + 15, 6, '#1e293b');
+      circle(c, f.x + 16, f.y + 15, 2.5, pole);
+      circle(c, f.x + f.w - 16, f.y + 15, 2.5, pole);
+    } else if (w.realm === 'storm') {
+      const n = Math.max(3, Math.round(f.w / 24));
+      for (let k = 0; k <= n; k++) {
+        const px = f.x + (f.w * k) / n;
+        circle(c, px, f.y + 13 + Math.sin(t * 0.06 + k + i) * 1.5, 11, '#c7d2fe');
+      }
+      for (let k = 0; k <= n; k++) {
+        const px = f.x + (f.w * k) / n;
+        circle(c, px, f.y + 10 + Math.sin(t * 0.06 + k + i) * 1.5, 9, '#ffffff');
+      }
+      rrect(c, f.x, f.y, f.w, 6, 2, '#b45309');
+      rect(c, f.x + 1, f.y, f.w - 2, 2, '#fcd34d');
+    } else {
+      const ice = w.timeFreeze > 0;
+      rrect(c, f.x - 1, f.y, f.w + 2, 14, 3, '#451a03');
+      rrect(c, f.x + 1, f.y + 1, f.w - 2, 11, 2, ice ? '#7dd3fc' : '#b8862f');
+      rect(c, f.x + 2, f.y + 1, f.w - 4, 3, ice ? '#e0f2fe' : '#fcd34d');
+      for (let k = 10; k < f.w - 6; k += 19) circle(c, f.x + k, f.y + 8, 1.8, '#78350f');
+    }
+    if (on) {
+      stroke.setAlphaf(0.35 + Math.sin(t * 0.2) * 0.15);
+      stroke.setColor(col('#fef9c3'));
+      stroke.setStrokeWidth(2);
+      c.drawLine(f.x + 2, f.y - 1, f.x + f.w - 2, f.y - 1, stroke);
+      stroke.setAlphaf(1);
+    }
+    fill.setAntiAlias(false);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 3.50: what the first five guardians (engine: sim/elders.rs) are up to
+// ---------------------------------------------------------------------------
+/** Where the Mole King's ground is (seen while it walks) */
+let moleFloor = 0;
+
+/** The states in which each one winds up its next attack */
+const ELDER_WARNINGS: Partial<Record<GuardianView['kind'], number[]>> = {
+  king_mole: [2, 5],
+  chroma_kraken: [1, 2, 6],
+  magnet_leviathan: [1, 2],
+  storm_titan: [2, 3],
+  clock_master: [2, 3, 4],
+};
+
+/** The Mole King by parts: sinking, a mound that runs, spinning out, stuck */
+function drawMole(c: SkCanvas, batch: Batch, g: GuardianView, name: string, t: number): void {
+  const gx = g.x + g.w / 2;
+  if (g.state === 0 || g.state === 2 || !moleFloor) moleFloor = g.y + g.h;
+  const floor = moleFloor + 4;
+  if (g.state === 4 || g.state === 5) {
+    const shake = g.state === 5 ? Math.sin(t * 1.9) * 3 : 0;
+    const up = g.state === 5 ? 8 : 0;
+    fill.setAntiAlias(true);
+    fill.setColor(col('#422006'));
+    c.drawOval(Skia.XYWHRect(gx - 34 + shake, floor - 16 - up, 68, 30 + up), fill);
+    fill.setColor(col('#92400e'));
+    c.drawOval(Skia.XYWHRect(gx - 30 + shake, floor - 14 - up, 60, 26 + up), fill);
+    fill.setColor(col('#b45309'));
+    c.drawOval(Skia.XYWHRect(gx - 18 + shake, floor - 12 - up, 28, 8), fill);
+    // The tip of its drill
+    const tip = Skia.PathBuilder.Make();
+    tip.moveTo(gx - 8 + shake, floor - 12 - up);
+    tip.lineTo(gx + shake + Math.sin(t * 0.9) * 2, floor - 32 - up);
+    tip.lineTo(gx + 8 + shake, floor - 12 - up);
+    tip.close();
+    fill.setColor(col('#cbd5e1'));
+    c.drawPath(tip.build(), fill);
+    fill.setAntiAlias(false);
+    return;
+  }
+  const clipAt = (): void => {
+    c.save();
+    c.clipRect(Skia.XYWHRect(gx - 110, floor - 260, 220, 260), 1, true);
+  };
+  if (g.state === 3) {
+    clipAt();
+    batch.foot(name, gx + Math.sin(t * 1.6) * 2, g.y + g.h + 4);
+    batch.flush(c);
+    c.restore();
+  } else if (g.state === 6) {
+    clipAt();
+    c.translate(gx, g.y + g.h / 2);
+    c.rotate((t * 24) % 360, 0, 0);
+    batch.center(name, 0, 0);
+    batch.flush(c);
+    c.restore();
+  } else if (g.state === 7) {
+    clipAt();
+    c.translate(gx, floor);
+    c.rotate(Math.sin(t * 0.35) * (g.stun < 40 ? 9 : 4), 0, 0);
+    c.scale(1, -1);
+    batch.foot(name, 0, g.h * 0.72);
+    batch.flush(c);
+    c.restore();
+  } else {
+    const squash = g.state === 2 ? 1 - Math.min(0.18, (t % 12) * 0.015 + 0.05) : 1;
+    c.save();
+    c.translate(gx, g.y + g.h + 4);
+    c.scale(2 - squash, squash);
+    batch.foot(name, 0, 0);
+    batch.flush(c);
+    c.restore();
+  }
+}
+
+/** Over any of the five: a warning before each attack, and stars with the time
+ * left while it can be hit */
+function drawElderSigns(c: SkCanvas, g: GuardianView, t: number): void {
+  const warn = ELDER_WARNINGS[g.kind];
+  if (!warn || g.defeated || !g.active) return;
+  const gx = g.x + g.w / 2;
+  const gy = g.y + g.h / 2;
+  fill.setAntiAlias(true);
+  stroke.setAntiAlias(true);
+  if (warn.includes(g.state) && g.stun <= 0) {
+    const r = 62 - (t % 20) * 1.2;
+    ring(c, gx, gy, r, t % 10 < 5 ? '#fef08a' : '#fb923c', 3);
+    // "!" over its head
+    const y = g.y - 30 + Math.sin(t * 0.4) * 2;
+    rrect(c, gx - 4, y - 16, 8, 17, 3, '#7f1d1d');
+    rrect(c, gx - 2.5, y - 14.5, 5, 14, 2, '#fde047');
+    circle(c, gx, y + 7, 4, '#7f1d1d');
+    circle(c, gx, y + 7, 2.6, '#fde047');
+    if (g.kind === 'chroma_kraken' && g.state === 2) {
+      // Where it is going to fall
+      const fy = g.y + g.h + 160;
+      fill.setColor(col('#1e1b4b'));
+      fill.setAlphaf(0.3 + Math.sin(t * 0.4) * 0.1);
+      c.drawOval(Skia.XYWHRect(gx - 40, fy - 6, 80, 12), fill);
+      fill.setAlphaf(1);
+      for (let k = 0; k < 7; k++) rect(c, gx - 1, g.y + g.h + 14 + k * 20 + (t % 20), 2, 9, '#fef08a');
+    }
+    if (g.kind === 'magnet_leviathan' && g.state === 2) {
+      // Which way it is going to roll
+      const dir = (g.vx ?? 0) > 0 ? -1 : 1;
+      for (let k = 0; k < 3; k++) {
+        const ax = gx + dir * (60 + k * 22 + (t % 16));
+        const p = Skia.PathBuilder.Make();
+        p.moveTo(ax, gy - 9);
+        p.lineTo(ax + dir * 12, gy);
+        p.lineTo(ax, gy + 9);
+        p.close();
+        fill.setColor(col('#fde047'));
+        fill.setAlphaf(1 - k * 0.28);
+        c.drawPath(p.build(), fill);
+        fill.setAlphaf(1);
+      }
+    }
+  }
+  if (g.stun > 0 && g.kind !== 'storm_titan') {
+    const top = g.kind === 'king_mole' ? g.y - 4 : g.y;
+    for (let i = 0; i < 3; i++) {
+      const a = t * 0.12 + i * 2.1;
+      circle(c, gx + Math.cos(a) * 26, top + Math.sin(a) * 6, 3, '#fde047');
+    }
+    arc(c, gx, top - 18, 10, '#fde047', 3, Math.min(1, g.stun / 130) * 360);
+  }
+  stroke.setAntiAlias(false);
+  fill.setAntiAlias(false);
 }
 
 /** R-29: a colour between two (t quantized to 1/24, so few colours get cached) */
@@ -3310,10 +3609,12 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       }
       if (w.realm === 'ink') {
         // Interiores (bodega del barco, grutas): sólido cerca arriba y abajo
+        // (not between glass: you see the sky through the ink bottle)
+        const wall = (v: number): boolean => isSolidTile(v) && v !== T.GLASS;
         let up = false;
         let dn = false;
-        for (let k = 1; k <= 4 && !up; k++) up = r - k >= 0 && isSolidTile(w.tiles[(r - k) * w.cols + cc]);
-        for (let k = 1; k <= 4 && !dn; k++) dn = r + k < w.rows && isSolidTile(w.tiles[(r + k) * w.cols + cc]);
+        for (let k = 1; k <= 4 && !up; k++) up = r - k >= 0 && wall(w.tiles[(r - k) * w.cols + cc]);
+        for (let k = 1; k <= 4 && !dn; k++) dn = r + k < w.rows && wall(w.tiles[(r + k) * w.cols + cc]);
         if (up && dn) batch.add(fWood, cc * TS, r * TS);
         continue;
       }
@@ -4504,6 +4805,11 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   }
   // R-29: the balloon platforms (a board hanging from a balloon that is
   // limp, round or stretched tight), and the streamer snakes' tongues
+  if (w.ferries.length) {
+    batch.flush(c);
+    drawFerryPaths(c, w, t, inView);
+    drawFerries(c, w, t, inView);
+  }
   if (w.realm === 'fair') {
     batch.flush(c);
     drawFairBalloons(c, w, t, inView);
@@ -5494,10 +5800,15 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     : g.kind === 'tempest_kite'
                                     ? `b_kite${g.state === 3 || g.state === 5 ? 4 : g.state === 1 ? 2 : g.state === 2 ? 3 : Math.floor(t / 12) % 2}${w.kiteDir < 0 ? '_l' : ''}`
                                     : 'b_leviathan0';
-      if (g.kind === 'magnet_leviathan') {
+      if (g.kind === 'king_mole') {
+        batch.flush(c);
+        drawMole(c, batch, g, name, t);
+      } else if (g.kind === 'magnet_leviathan') {
         c.save();
         c.translate(gx, g.y + g.h / 2);
-        c.rotate((t * 2) % 360, 0, 0);
+        // It spins on the spot before the ring, and rolls along the ground
+        const turn = g.state === 1 ? t * 14 : g.state === 3 ? g.x * 1.6 : g.state === 4 ? 12 * Math.sin(t * 0.2) : t * 2;
+        c.rotate(turn % 360, 0, 0);
         batch.center(name, 0, 0);
         batch.flush(c);
         c.restore();
@@ -5538,6 +5849,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       }
     }
     batch.flush(c);
+    drawElderSigns(c, g, t);
     if (g.kind === 'jackpot_warden' && w.warden && !g.defeated) {
       // R-30: its three chest targets (lit, or dimmed by a steel ball) and
       // the sliding shield in front of them; while they are all dim a ring

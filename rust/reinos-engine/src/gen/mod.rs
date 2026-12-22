@@ -4,6 +4,7 @@
 // ============================================================================
 
 mod clock;
+mod extras;
 mod music;
 mod ice;
 mod ink;
@@ -486,6 +487,9 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         hidden_store_found: false,
         pump_cool: 0,
         balloons: Vec::new(),
+        ferries: Vec::new(),
+        riding_ferry: None,
+        ferry_hinted: false,
         riding_balloon: None,
         wobble_cells: Vec::new(),
         wobble_timer: 0,
@@ -1129,6 +1133,30 @@ impl Gen {
         });
     }
 
+    /// 3.50: a moving platform `w` tiles wide. `t` is where on its path it
+    /// starts (0 to 1)
+    pub fn ferry(&mut self, w: i32, t: f32, path: FerryPath) {
+        let mut f = Ferry { x: 0.0, y: 0.0, w: w as f32 * TS, t, path };
+        f.settle();
+        self.w.ferries.push(f);
+    }
+
+    /// 3.50: a platform that goes back and forth between two cells (the left
+    /// end of the platform and the row you stand on)
+    pub fn ferry_line(&mut self, w: i32, from: (i32, i32), to: (i32, i32), period: f32, t: f32) {
+        let (x0, y0) = (from.0 as f32 * TS, from.1 as f32 * TS);
+        let (x1, y1) = (to.0 as f32 * TS, to.1 as f32 * TS);
+        self.ferry(w, t, FerryPath::Line { x0, y0, x1, y1, period });
+    }
+
+    /// 3.50: `n` platforms turning around the dial at (`c`, `r`)
+    pub fn dial(&mut self, c: i32, r: i32, radius: f32, n: i32, w: i32, period: f32) {
+        for k in 0..n {
+            let path = FerryPath::Dial { cx: tc(c), cy: tc(r), r: radius * TS, period };
+            self.ferry(w, k as f32 / n as f32, path);
+        }
+    }
+
     pub fn rod(&mut self, c: i32, foot_row: i32, arena: bool) {
         if !is_solid(self.get(c, foot_row)) {
             self.set(c, foot_row, tile::MARBLE);
@@ -1492,7 +1520,7 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los
     // índices de objetos, cofres y secretos de las partidas viejas no cambien
-    let mut w = veins::add(w);
+    let mut w = extras::add(veins::add(w));
     spread_pickups(&mut w);
     clear_shrine_zones(&mut w);
     // 3.32/3.33: the houses of every realm can be entered; their rooms go in

@@ -1606,6 +1606,30 @@ impl RealmWorld {
         );
         j.flags("brw", self.brawls.iter().map(|b| b.wins > 0));
         j.kint("brawlWins", self.brawl_wins as i64);
+        // 3.50: moving platforms, a flat list of [x, y, width, ax, ay, bx,
+        // by]: the two ends of its path (where its middle goes), or for a dial
+        // its center, its radius and -1. And the one you stand on
+        j.key("ferries");
+        j.ch('[');
+        for (k, f) in self.ferries.iter().enumerate() {
+            if k > 0 {
+                j.ch(',');
+            }
+            let (ax, ay, bx, by) = match f.path {
+                FerryPath::Dial { cx, cy, r, .. } => (cx, cy, r, -1.0),
+                FerryPath::Line { x0, y0, x1, y1, .. } | FerryPath::Pole { x0, y0, x1, y1 } => {
+                    (x0 + f.w * 0.5, y0, x1 + f.w * 0.5, y1)
+                }
+            };
+            for (n, v) in [f.x, f.y, f.w, ax, ay, bx, by].into_iter().enumerate() {
+                if n > 0 {
+                    j.ch(',');
+                }
+                j.f1(v);
+            }
+        }
+        j.raw("],");
+        j.kint("ridingFerry", self.riding_ferry.map(|i| i as i64).unwrap_or(-1));
         // 3.16: revancha de guardianes
         j.kb("fury", self.fury);
         j.kint("furyWins", self.fury_wins as i64);

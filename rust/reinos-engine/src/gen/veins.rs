@@ -484,6 +484,11 @@ impl Clearance {
                 }
             }
         }
+        // 3.50: away from the paths of the moving platforms
+        for f in &w.ferries {
+            let (x0, y0, x1, y1) = f.bounds();
+            rects.push((x0 - TS, y0 - 4.0 * TS, x1 + TS, y1 + 2.0 * TS));
+        }
         // La arena del Desafío de Combate necesita suelo firme y parejo
         for b in &w.brawls {
             rects.push((b.x - 9.0 * TS, b.y - 7.0 * TS, b.x + 9.0 * TS, b.y + 2.0 * TS));
