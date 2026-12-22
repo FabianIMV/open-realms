@@ -2101,6 +2101,9 @@ export interface RealmView {
   prismCool: number;
   gargoyleDir: number;
   gargoyleColor: number;
+  /** Shield layers left, and whether its heart is about to change color */
+  gargoyleLayers: number;
+  gargoyleFlicker: boolean;
   prismRays: number[];
   lensShifts: number;
   prismShots: number;

@@ -855,6 +855,20 @@ function bolt(c: SkCanvas, x: number, top: number, bottom: number, seed: number,
 }
 
 /** Rombo relleno (destellos de cristal de R-9). */
+/** R-37: the mark of each glass color: diamond (ruby), square (emerald), disc (sapphire) */
+function lensMark(c: SkCanvas, x: number, y: number, r: number, lens: number, hex: string, core: string): void {
+  if (lens === 2) {
+    rect(c, x - r * 0.8, y - r * 0.8, r * 1.6, r * 1.6, hex);
+    rect(c, x - r * 0.4, y - r * 0.4, r * 0.8, r * 0.8, core);
+  } else if (lens === 3) {
+    circle(c, x, y, r * 0.9, hex);
+    circle(c, x, y, r * 0.45, core);
+  } else {
+    diamond(c, x, y, r * 1.15, hex);
+    diamond(c, x, y, r * 0.55, core);
+  }
+}
+
 function diamond(c: SkCanvas, x: number, y: number, r: number, hex: string): void {
   const pb = Skia.PathBuilder.Make();
   pb.moveTo(x, y - r);
@@ -3069,10 +3083,12 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fPlayfield = a.frames.get('bg_playfield');
   const fPlayArrow = a.frames.get('bg_playfield_arrow');
   const fCabinet = a.frames.get('bg_cabinet');
+  const fCitadel = a.frames.get('bg_citadel');
+  const fCitadelWin = a.frames.get('bg_citadel_window');
   // Pared de fondo de huecos cerrados, tapones abiertos y pozos (3.11.1)
   const wallMask = backdropMask(w);
   const fWall =
-    w.realm === 'roots' ? fCave : w.realm === 'magnet' ? fMetal : w.realm === 'storm' ? fStone : w.realm === 'ice' ? fIce : w.realm === 'volcano' ? fLavaCave : w.realm === 'mirror' ? fPalace : w.realm === 'bubble' ? fSoap : w.realm === 'lantern' ? fForest : w.realm === 'garden' ? fAnthill : w.realm === 'observatory' ? fStone : fWood;
+    w.realm === 'roots' ? fCave : w.realm === 'magnet' ? fMetal : w.realm === 'storm' ? fStone : w.realm === 'ice' ? fIce : w.realm === 'volcano' ? fLavaCave : w.realm === 'mirror' ? fPalace : w.realm === 'bubble' ? fSoap : w.realm === 'lantern' ? fForest : w.realm === 'garden' ? fAnthill : w.realm === 'observatory' ? fStone : w.realm === 'citadel' ? fCitadel : fWood;
   const wallSolid = (t: number) => isSolidTile(t) && t !== T.BRAZIER && t !== T.BELL;
   for (let r = r0; r <= r1; r++) {
     for (let cc = c0; cc <= c1; cc++) {
@@ -3220,6 +3236,19 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       if (wallMask[r * w.cols + cc]) {
         // R-11: sobre el suelo (torre, árbol) madera; bajo tierra, la cueva del bosque
         batch.add(w.realm === 'lantern' && r <= 80 ? fWood : fWall, cc * TS, r * TS);
+        continue;
+      }
+      if (w.realm === 'citadel') {
+        // R-37: masonry inside the towers, the cathedral and the undercroft,
+        // with a row of tall windows along the nave
+        const inside =
+          (cc >= 50 && cc <= 78 && r >= 26) ||
+          (cc >= 151 && cc <= 181 && r >= 10) ||
+          (cc >= 182 && cc <= 262 && r >= 30) ||
+          (cc >= 268 && cc <= 304 && r > 58 && r > w.surface[cc]) ||
+          wallMask[r * w.cols + cc];
+        const win = cc >= 186 && cc <= 256 && r >= 41 && r <= 52 && cc % 6 === 1;
+        if (inside) batch.add(win ? fCitadelWin : fCitadel, cc * TS, r * TS);
         continue;
       }
       if (w.realm === 'ink') {
@@ -4926,11 +4955,19 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         }
         arc(c, gx, g.y - 12, 12, '#c084fc', 3, Math.min(1, g.stun / 210) * 360);
       } else {
-        // Colored prism shield halo matching the required lens color
+        // One halo per shield layer in the color to match, with the mark of
+        // that glass hanging below. White while it reforms; it flickers when
+        // the color is about to change
         const sh = w.gargoyleColor === 2 ? '#10b981' : w.gargoyleColor === 3 ? '#3b82f6' : '#f43f5e';
-        ring(c, gx, g.y + g.h / 2, 42 + Math.sin(t * 0.18) * 3, sh, 3);
-        diamond(c, gx, g.y - 14, 7, sh);
-        diamond(c, gx, g.y - 14, 3.5, '#ffffff');
+        const cy = g.y + g.h / 2;
+        if (g.state === 4) {
+          if (t % 8 < 5) ring(c, gx, cy, 40, '#e2e8f0', 2);
+        } else {
+          const blink = w.gargoyleFlicker && t % 8 < 4;
+          for (let k = 0; k < w.gargoyleLayers; k++) ring(c, gx, cy, 42 + k * 8 + Math.sin(t * 0.18) * 3, blink ? '#ffffff' : sh, 3);
+          lensMark(c, gx, cy + 42 + w.gargoyleLayers * 4, 10, w.gargoyleColor, blink ? '#ffffff' : sh, '#ffffff');
+          if ((g.state === 1 || g.state === 2) && t % 8 < 5) text(c, font, '!', gx + 50, cy + 6, '#fde047', 1);
+        }
       }
     }
     if (g.kind === 'grand_alembic') {
@@ -5334,7 +5371,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     : g.kind === 'steam_nautilus'
                                     ? `b_steam_nautilus${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : Math.floor(t / 12) % 2}${w.nautilusDir < 0 ? '_l' : ''}`
                                     : g.kind === 'prism_gargoyle'
-                                    ? `b_prism_gargoyle${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : Math.floor(t / 10) % 2}${w.gargoyleDir < 0 ? '_l' : ''}`
+                                    ? `b_prism_gargoyle${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(t / 10) % 2}${w.gargoyleDir < 0 ? '_l' : ''}`
                                     : g.kind === 'grand_alembic'
                                     ? `b_grand_alembic${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 12) % 2}${w.alembicDir < 0 ? '_l' : ''}`
                                     : g.kind === 'thunder_rhino'
@@ -6719,13 +6756,20 @@ function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH:
     w.realm === 'savanna' ||
     w.realm === 'apiary' ||
     w.realm === 'caldera' ||
-    w.realm === 'citadel' ||
     w.realm === 'alchemy'
   ) {
     // R-34..R-38: fish in the twin ponds (west camp & east overlook)
     const west = w.cameraX < 200 * TS;
     x0 = (west ? 40.3 : 330.3) * TS;
     x1 = (west ? 43.7 : 334.7) * TS;
+    y0 = 74.4 * TS;
+    y1 = 76.6 * TS;
+    n = 3;
+  } else if (w.realm === 'citadel') {
+    // R-37: fish in the ponds of the Rose Courtyard and the Twilight Cloister
+    const west = w.cameraX < 240 * TS;
+    x0 = (west ? 133.3 : 338.3) * TS;
+    x1 = (west ? 136.7 : 342.7) * TS;
     y0 = 74.4 * TS;
     y1 = 76.6 * TS;
     n = 3;
@@ -8164,8 +8208,7 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
     const bx = tx + 18;
     const lc = w.lens === 1 ? '#f43f5e' : w.lens === 2 ? '#10b981' : '#3b82f6';
     const ln = w.lens === 1 ? 'RUBY' : w.lens === 2 ? 'EMER.' : 'SAPPH.';
-    diamond(c, bx, 18, 8, lc);
-    diamond(c, bx, 18, 4, '#ffffff');
+    lensMark(c, bx, 18, 8, w.lens, lc, '#ffffff');
     if (w.prismCool > 0) arc(c, bx, 18, 11, lc, 2, (1 - w.prismCool / 16) * 360);
     text(c, font, ln, tx + 34, 24, lc, 0.36);
   } else if (w.realm === 'alchemy') {

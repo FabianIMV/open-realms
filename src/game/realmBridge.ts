@@ -411,6 +411,8 @@ interface StepDelta {
   prismCool?: number;
   gargoyleDir?: number;
   gargoyleColor?: number;
+  gargoyleLayers?: number;
+  gargoyleFlicker?: boolean;
   prismRays?: number[];
   lensShifts?: number;
   prismShots?: number;
@@ -903,6 +905,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     prismCool: 0,
     gargoyleDir: -1,
     gargoyleColor: 1,
+    gargoyleLayers: 1,
+    gargoyleFlicker: false,
     prismRays: [],
     lensShifts: 0,
     prismShots: 0,
@@ -1362,6 +1366,8 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.prismCool = d.prismCool ?? 0;
   w.gargoyleDir = d.gargoyleDir ?? -1;
   w.gargoyleColor = d.gargoyleColor ?? 1;
+  w.gargoyleLayers = d.gargoyleLayers ?? 1;
+  w.gargoyleFlicker = d.gargoyleFlicker ?? false;
   w.prismRays = d.prismRays ?? [];
   w.lensShifts = d.lensShifts ?? 0;
   w.prismShots = d.prismShots ?? 0;

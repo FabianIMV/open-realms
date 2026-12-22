@@ -1097,6 +1097,8 @@ impl RealmWorld {
             j.kint("prismCool", self.prism_cool as i64);
             j.kint("gargoyleDir", if self.gargoyle_dir < 0.0 { -1 } else { 1 });
             j.kint("gargoyleColor", self.gargoyle_color as i64);
+            j.kint("gargoyleLayers", self.gargoyle_layers as i64);
+            j.kb("gargoyleFlicker", self.gargoyle_flickers());
             j.key("prismRays");
             j.ch('[');
             for (k, r) in self.prism_rays.iter().enumerate() {

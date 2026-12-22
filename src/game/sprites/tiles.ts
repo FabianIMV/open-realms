@@ -4060,6 +4060,29 @@ export function buildTileArt(): TileArt[] {
       st.rect(v === 0 ? 7 : 11, 0, 1, S, hex('#94a3b8'));
       add(`t_citadel_stone_${v}`, st);
     }
+    // Each color has its own mark, so the glass reads without telling them apart
+    // by color: a diamond (ruby), a square (emerald) and a disc (sapphire)
+    const glassMark = (cv: ReturnType<typeof canvas>, name: string, c: RGBA): void => {
+      if (name === 'ruby') for (let k = 0; k < 4; k++) cv.rect(8 - k, 5 + k, k * 2, 1, c), cv.rect(8 - k, 11 - k, k * 2, 1, c);
+      else if (name === 'emerald') cv.rect(6, 6, 5, 5, c);
+      else cv.disc(8, 8, 3, c);
+    };
+    // Inside walls: dusky masonry, with dim lancet windows in the nave
+    for (const win of [false, true]) {
+      const bg = canvas();
+      speckle(bg, 1151, hex('#2f2a4d'), hex('#292444'), hex('#37315a'), 0.12, 0.1);
+      bg.rect(0, 7, S, 1, hex('#252040'));
+      bg.rect(0, 15, S, 1, hex('#252040'));
+      bg.rect(4, 0, 1, 7, hex('#252040'));
+      bg.rect(12, 8, 1, 7, hex('#252040'));
+      if (win) {
+        bg.rect(4, 0, 8, S, hex('#4a3f7a'));
+        bg.rect(5, 0, 6, S, hex('#6d5aa8'));
+        bg.rect(7, 0, 2, S, hex('#8b78c6'));
+        bg.rect(5, 7, 6, 1, hex('#4a3f7a'));
+      }
+      add(win ? 'bg_citadel_window' : 'bg_citadel', bg);
+    }
     for (const [name, c, cl, cd] of [
       ['ruby', hex('#f43f5e'), hex('#fda4af'), hex('#9f1239')],
       ['emerald', hex('#10b981'), hex('#6ee7b7'), hex('#065f46')],
@@ -4074,6 +4097,7 @@ export function buildTileArt(): TileArt[] {
       on.rect(0, S - 1, S, 1, cd);
       on.rect(0, 0, 1, S, cd);
       on.rect(S - 1, 0, 1, S, cd);
+      glassMark(on, name, hex('#ffffff', 215));
       add(`t_${name}_on`, on);
 
       const off = canvas();
@@ -4086,6 +4110,7 @@ export function buildTileArt(): TileArt[] {
         off.set(0, i, edge);
         off.set(S - 1, i, edge);
       }
+      glassMark(off, name, edge);
       add(`t_${name}_off`, off);
     }
     for (const lit of [false, true]) {

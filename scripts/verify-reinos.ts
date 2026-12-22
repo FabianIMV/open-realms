@@ -3483,6 +3483,55 @@ for (let i = 0; i < REALM_COUNT; i++) {
   destroyRealmSession(s);
 }
 
+// R-37 and R-38: a duel with a guardian, all with the player's own buttons. The
+// bot sees everything `LAG` frames late, dodges what flies at it and leaves the
+// rest to `brain`. `moments` keeps the guardian states it went through.
+interface DuelView {
+  gx: number;
+  gy: number;
+  state: number;
+  /** R-37: the color of its heart */
+  color: number;
+  shots: Array<{ x: number; y: number; vx: number; vy: number }>;
+}
+interface DuelMove {
+  go: number;
+  jump?: number;
+  keys?: Partial<InputState>;
+}
+function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, danger: boolean, f: number) => DuelMove): { won: boolean; seconds: number; hits: number; moments: Set<string> } {
+  const LAG = 12;
+  const w = s.world;
+  const seen: DuelView[] = [];
+  const moments = new Set<string>();
+  let hits = 0;
+  let hp = w.player.hp;
+  let jumping = 0;
+  let f = 0;
+  for (; f < 60 * 180 && !w.guardian!.defeated && w.player.hp > 0; f++) {
+    const g = w.guardian!;
+    seen.push({
+      gx: g.x + g.w / 2,
+      gy: g.y,
+      state: g.state,
+      color: w.gargoyleColor,
+      shots: w.projectiles.map((p) => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy })),
+    });
+    moments.add(`${g.phase}:${g.state}`);
+    const v = seen[Math.max(0, seen.length - 1 - LAG)];
+    const px = w.player.x + w.player.w / 2;
+    const py = w.player.y + w.player.h / 2;
+    const danger = v.shots.some((q) => Math.hypot(px - q.x, py - q.y) < 110 && q.vx * (px - q.x) + q.vy * (py - q.y) > 0);
+    const m = brain(v, danger, f);
+    if (m.jump && w.player.onGround && jumping === 0) jumping = m.jump;
+    stepRealmSession(s, input({ left: m.go < -4, right: m.go > 4, jump: jumping > 0, ...m.keys }), 700, 360);
+    if (jumping > 0) jumping--;
+    if (w.player.hp < hp) hits++;
+    hp = w.player.hp;
+  }
+  return { won: w.guardian!.defeated, seconds: f / 60, hits, moments };
+}
+
 // R-37 Prism Citadel (3.47): X cycles Ruby/Emerald/Sapphire lens,
 // Y fires matching Prism Ray lighting PRISM_LOCK and shattering Prism Gargoyle's shield
 {
@@ -3513,7 +3562,7 @@ for (let i = 0; i < REALM_COUNT; i++) {
   check(sfx(evs, 'prism_ray') && w.prismRays.length >= 3, 'R-37: Y fires Prism Ray');
   // Debug 33 shatters Prism Gargoyle shield, then stomp hurts it
   Engine.pe_debug(s.handle, 3, 0);
-  put(262, 74);
+  put(206, 58);
   idle(10);
   check(Engine.pe_debug(s.handle, 33, 5) === 1, 'R-37: debug 33 shatters Prism Gargoyle shield');
   idle(15);
@@ -3523,6 +3572,46 @@ for (let i = 0; i < REALM_COUNT; i++) {
   idle(30);
   check(w.guardian!.hp < hp0, `R-37: you stomp the dazed Prism Gargoyle (${w.guardian!.hp}/${hp0})`);
   destroyRealmSession(s);
+
+  // The whole fight with real buttons: match its color, shoot it from below
+  // (▲ + Y), stomp it, dodge the shard rain and jump over the dive
+  for (const fury of [false, true]) {
+    const d = createRealmSession(CITADEL, jsEngine);
+    const dw = d.world;
+    Engine.pe_debug(d.handle, 3, 0);
+    if (fury) {
+      Engine.pe_debug(d.handle, 10, 0);
+      Engine.pe_debug(d.handle, 5, (Math.floor(dw.gongX / REALM_TILE) << 16) | Math.round(dw.gongY / REALM_TILE));
+      for (let f = 0; f < 120; f++) stepRealmSession(d, input(), 700, 360);
+      stepRealmSession(d, input({ up: true }), 700, 360);
+      stepRealmSession(d, input(), 700, 360);
+      check(dw.fury, 'R-37: the gong brings the Prism Gargoyle back furious');
+    }
+    let pressX = 0;
+    let pressY = 0;
+    const r = duel(d, (v, danger) => {
+      const px = dw.player.x + dw.player.w / 2;
+      const dx = v.gx - px;
+      const keys: Partial<InputState> = {};
+      if (pressX > 0) keys.fire = --pressX === 1;
+      if (pressY > 0) {
+        pressY--;
+        keys.up = pressY < 4;
+        keys.spin = pressY === 1;
+      }
+      if (v.state === 3) return { go: dx, jump: Math.abs(dx) < 80 ? 16 : 0, keys };
+      if (v.state === 5) return { go: dw.player.onGround ? 0 : -dx, jump: Math.abs(dx) < 230 ? 20 : 0, keys };
+      if (v.state === 4) return { go: danger || Math.abs(dx) < 30 ? (px < 217 * REALM_TILE ? 100 : -100) : 0, keys };
+      if (dw.lens !== v.color) pressX ||= dw.lensCool === 0 ? 6 : 0;
+      else if (Math.abs(dx) < 40 && dw.prismCool === 0) pressY ||= 12;
+      return { go: Math.abs(dx) > 26 ? dx : 0, jump: danger ? 14 : 0, keys };
+    });
+    const name = fury ? 'the furious Prism Gargoyle' : 'the Prism Gargoyle';
+    check(r.won, `R-37: ${name} falls to real buttons (${r.seconds.toFixed(1)} s, ${r.hits} hits taken)`);
+    check(r.seconds >= 20 && r.seconds < 120, `R-37: ${name} lasts a while (${r.seconds.toFixed(1)} s)`);
+    check(['2:0', '2:2', '2:3', '2:4'].every((k) => r.moments.has(k)) && (fury || r.moments.has('1:4')), `R-37: ${name} dives in phase 2 and reforms its shield after every daze`);
+    destroyRealmSession(d);
+  }
 }
 
 // R-38 Alchemist's Cellar (3.48): X tosses arcing Transmute Flask (crystallizes

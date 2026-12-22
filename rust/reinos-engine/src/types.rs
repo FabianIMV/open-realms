@@ -3840,6 +3840,12 @@ pub struct RealmWorld {
     pub lens_pending: Vec<(i32, i32, u8)>,
     pub gargoyle_dir: f32,
     pub gargoyle_color: u8,
+    /// Shield layers left (two in phase 2), frames since its heart last changed
+    /// color, attacks made so far and where its dive is aimed
+    pub gargoyle_layers: i32,
+    pub gargoyle_clock: i32,
+    pub gargoyle_turn: i32,
+    pub gargoyle_aim: f32,
     /// R-37 counters (saved under "ciudadela")
     pub lens_shifts: i32,
     pub prism_shots: i32,

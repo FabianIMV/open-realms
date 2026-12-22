@@ -3799,17 +3799,17 @@ fn realms_35_to_38_core_mechanics_and_saves() {
         assert_eq!(w.realm, RealmId::Citadel);
         assert_eq!(w.lens, 1);
         assert_eq!(w.tile_at(65, 71), tile::RUBY_ON);
-        assert_eq!(w.tile_at(70, 68), tile::EMERALD_OFF);
+        assert_eq!(w.tile_at(60, 68), tile::EMERALD_OFF);
         w.debug_citadel(2);
         assert_eq!(w.lens, 2);
         assert_eq!(w.tile_at(65, 71), tile::RUBY_OFF);
-        assert_eq!(w.tile_at(70, 68), tile::EMERALD_ON);
+        assert_eq!(w.tile_at(60, 68), tile::EMERALD_ON);
         let save = w.to_save_string();
         assert!(save.contains("ciudadela="));
         let mut w2 = build_realm_world(36);
         assert!(w2.apply_save(&save));
         assert_eq!(w2.lens, 2);
-        assert_eq!(w2.tile_at(70, 68), tile::EMERALD_ON);
+        assert_eq!(w2.tile_at(60, 68), tile::EMERALD_ON);
     }
     // R-38 Alchemist's Cellar
     {
