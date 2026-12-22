@@ -73,7 +73,7 @@ const AUTOSAVE_STEPS = 1200; // cada 20 s de juego
 const engine = getEngine();
 
 function emptyInput(): InputState {
-  return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false };
+  return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, smash: false };
 }
 
 /** Piloto automático para la demo de la pantalla de título. */
@@ -114,6 +114,9 @@ export const GameView: React.FC = () => {
   // 3.32: inside a house (3.33: of any realm), X and Y decorate
   const [atHome, setAtHome] = useState(false);
   const atHomeRef = useRef(false);
+  // 3.51: the Block Magnet is on (its button lights up)
+  const [smashOn, setSmashOn] = useState(false);
+  const smashOnRef = useRef(false);
   const homeVersionRef = useRef(0);
 
   const progressRef = useRef<SaveProgress>(DEFAULT_PROGRESS);
@@ -472,6 +475,10 @@ export const GameView: React.FC = () => {
         atHomeRef.current = inside;
         setAtHome(inside);
       }
+      if ((world.smash !== null) !== smashOnRef.current) {
+        smashOnRef.current = world.smash !== null;
+        setSmashOn(smashOnRef.current);
+      }
       if (!toastRef.current && toastQueue.current.length > 0) toastRef.current = toastQueue.current.shift() ?? null;
       const toast = toastRef.current;
       if (toast && --toast.t <= 0) toastRef.current = null;
@@ -591,6 +598,7 @@ export const GameView: React.FC = () => {
           y: atHome ? tr('BACK') : tr(meta.toolY),
           build: tr('BLOCK'),
         }}
+        smash={meta.id === 'roots' && !atHome ? { label: tr('SMASH'), on: smashOn } : null}
       />
 
       {!inTitle && modalMode === 'none' && !mapOpen && (

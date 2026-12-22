@@ -35,7 +35,7 @@ type Clip = {
 };
 
 function blank(p: Partial<InputState> = {}): InputState {
-  return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, ...p };
+  return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, smash: false, ...p };
 }
 
 let font: SkFont | null = null;

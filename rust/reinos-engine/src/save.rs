@@ -50,17 +50,35 @@ fn flags<I: Iterator<Item = bool>>(it: I) -> String {
     it.map(|b| if b { '1' } else { '0' }).collect()
 }
 
+/// Changed cells as `index:value`, or `index:value*n` for a row of 4 or more
+/// alike (3.51: with the Block Magnet they can be thousands)
 fn diff(cur: &[u8], base: &[u8]) -> String {
     let mut s = String::new();
-    for (i, (&a, &b)) in cur.iter().zip(base.iter()).enumerate() {
-        if a != b {
+    let n = cur.len().min(base.len());
+    let mut i = 0;
+    while i < n {
+        if cur[i] == base[i] {
+            i += 1;
+            continue;
+        }
+        let mut len = 1;
+        while i + len < n && cur[i + len] == cur[i] && cur[i + len] != base[i + len] {
+            len += 1;
+        }
+        let (items, each) = if len >= 4 { (1, len) } else { (len, 1) };
+        for k in 0..items {
             if !s.is_empty() {
                 s.push(',');
             }
-            s.push_str(&i.to_string());
+            s.push_str(&(i + k).to_string());
             s.push(':');
-            s.push_str(&a.to_string());
+            s.push_str(&cur[i].to_string());
+            if each > 1 {
+                s.push('*');
+                s.push_str(&each.to_string());
+            }
         }
+        i += len;
     }
     s
 }
@@ -800,15 +818,19 @@ impl RealmWorld {
                     let Some((i, t)) = pair.split_once(':') else {
                         continue;
                     };
-                    let (Ok(i), Ok(t)) = (i.parse::<usize>(), t.parse::<u8>()) else {
+                    let (t, n) = t.split_once('*').unwrap_or((t, "1"));
+                    let (Ok(i), Ok(t), Ok(n)) = (i.parse::<usize>(), t.parse::<u8>(), n.parse::<usize>()) else {
                         continue;
                     };
-                    if is_tiles {
-                        if i < self.tiles.len() && t < tile::COUNT {
-                            self.tiles[i] = t;
+                    let (cells, valid) = if is_tiles {
+                        (&mut self.tiles, t < tile::COUNT)
+                    } else {
+                        (&mut self.paint, t <= paint::GREEN)
+                    };
+                    if valid {
+                        for x in cells.iter_mut().skip(i).take(n) {
+                            *x = t;
                         }
-                    } else if i < self.paint.len() && t <= paint::GREEN {
-                        self.paint[i] = t;
                     }
                 }
             }

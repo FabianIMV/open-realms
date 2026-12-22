@@ -22,6 +22,8 @@ export interface ControlLayout {
   fire: Spot;
   spin: Spot;
   build: Spot;
+  /** 3.51: the Block Magnet, only shown in R-1 */
+  smash: Spot;
 }
 
 /** PAUSE and MAP, in the top left corner, on top of the controls */
@@ -67,6 +69,9 @@ export function controlLayout({ width, height, insets, scale, leftHanded }: Layo
   // Botón 🧱 construir: a la izquierda de B, con aire entre ambos
   const build: Spot = { x: run.x - 74 * scale, y: run.y + 4 * scale, r: auxRadius };
 
+  // Block Magnet: above X and Y, away from every other thumb movement
+  const smash: Spot = { x: jump.x - 71 * scale, y: fire.y - 40 * scale, r: auxRadius };
+
   const side = (s: Spot): Spot => (leftHanded ? { ...s, x: width - s.x } : s);
   return {
     width,
@@ -78,6 +83,7 @@ export function controlLayout({ width, height, insets, scale, leftHanded }: Layo
     fire: side(fire),
     spin: side(spin),
     build: side(build),
+    smash: side(smash),
   };
 }
 
@@ -91,10 +97,12 @@ export const NO_BUTTONS: InputState = {
   fire: false,
   spin: false,
   build: false,
+  smash: false,
 };
 
-/** Buttons under the fingers. `prev`: what was pressed until now */
-export function readTouches(l: ControlLayout, touches: ReadonlyArray<{ x: number; y: number }>, prev: InputState): InputState {
+/** Buttons under the fingers. `prev`: what was pressed until now. `smash`: is
+ *  the Block Magnet button on the screen? */
+export function readTouches(l: ControlLayout, touches: ReadonlyArray<{ x: number; y: number }>, prev: InputState, smash = false): InputState {
   const next: InputState = { ...NO_BUTTONS };
   const dpadHalo = l.dpad.r * 2 * 0.92;
   const actionHalo = l.jump.r * 1.34;
@@ -141,6 +149,7 @@ export function readTouches(l: ControlLayout, touches: ReadonlyArray<{ x: number
       ['spin', reach(l.spin, auxHalo)],
       ['build', reach(l.build, auxHalo)],
     ];
+    if (smash) cands.push(['smash', reach(l.smash, auxHalo)]);
     let best: keyof InputState | null = null;
     let bestD = 1;
     for (const [k, d] of cands) {

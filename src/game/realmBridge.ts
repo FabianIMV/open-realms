@@ -441,6 +441,8 @@ interface StepDelta {
   wonder?: number[];
   wonderOrbs?: number[];
   wisp?: number[];
+  smash?: number[];
+  smashHold?: number;
   wishStar?: number[];
   wondersSeen?: number;
   showerOrbs?: number;
@@ -496,6 +498,7 @@ export function packInputBits(input: InputState, assist = false): number {
   if (input.spin) bits |= 128;
   if (input.build) bits |= 256;
   if (assist) bits |= 512;
+  if (input.smash) bits |= 1024;
   return bits;
 }
 
@@ -944,6 +947,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     wonder: { kind: 0, timer: 0, total: 0 },
     wonderOrbs: [],
     wisp: null,
+    smash: null,
+    smashHold: 0,
     wishStar: null,
     wondersSeen: 0,
     showerOrbs: 0,
@@ -1430,6 +1435,9 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
     const st = d.wishStar;
     w.wishStar = st && st.length >= 4 ? { x: st[0], y: st[1], landed: st[2] > 0, life: st[3] } : null;
   }
+  const sm = d.smash;
+  w.smash = sm && sm.length >= 4 ? { count: sm[0], col: sm[1], row: sm[2], radius: sm[3] } : null;
+  w.smashHold = d.smashHold ?? 0;
   w.wondersSeen = d.wondersSeen ?? 0;
   w.showerOrbs = d.showerOrbs ?? 0;
   w.wishStars = d.wishStars ?? 0;

@@ -18,7 +18,7 @@ const VH = 360;
 const fontData = (globalThis as { __FONT__?: Uint8Array }).__FONT__;
 
 function blank(p: Partial<InputState> = {}): InputState {
-  return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, ...p };
+  return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, smash: false, ...p };
 }
 
 function shot(name: string, w: RealmView, scale = 1.5): void {
@@ -124,6 +124,9 @@ const plan: Array<{
   /** 3.18: entrada para cada fotograma de `until` */
   auto?: (w: RealmView) => Partial<InputState>;
 }> = [
+  // 3.51: the Block Magnet of R-1
+  { realm: 0, name: 'frame_smash_start', frames: 1, pos: [84, 38], actions: [[{ smash: true }, 3], [{}, 70]] },
+  { realm: 0, name: 'frame_smash_streak', frames: 1, pos: [84, 38], actions: [[{ smash: true }, 3], [{}, 1500]] },
   // 3.50: the first five realms
   { realm: 0, name: 'frame_early_tree', frames: 200, pos: [128, 37] },
   { realm: 0, name: 'frame_early_branch', frames: 30, pos: [120, 30] },

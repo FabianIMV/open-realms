@@ -920,6 +920,8 @@ pub struct RealmInput {
     /// Assist mode (bit 512): not a button, the client sends it on every step
     /// while the setting is on. `step` copies it to `RealmWorld::assist`.
     pub assist: bool,
+    /// Block Magnet of R-1 (bit 1024, `sim/smash.rs`)
+    pub smash: bool,
 }
 
 impl RealmInput {
@@ -935,6 +937,7 @@ impl RealmInput {
             spin: (bits & 128) != 0,
             build: (bits & 256) != 0,
             assist: (bits & 512) != 0,
+            smash: (bits & 1024) != 0,
         }
     }
 }
@@ -3176,6 +3179,42 @@ pub struct TargetBank {
     pub gate: i32,
 }
 
+/// Block Magnet of R-1 (`sim/smash.rs`)
+#[derive(Clone, Debug)]
+pub struct Smash {
+    pub on: bool,
+    /// The button in the last step, and how long it has been held (-1: not counting)
+    pub prev: bool,
+    pub hold: i32,
+    /// The block it flies to and the arrows it was chosen with
+    pub target: Option<(i32, i32)>,
+    pub steer: (f32, f32),
+    /// Blocks of this streak
+    pub count: i32,
+    /// Row the rebuild is at (-1: not rebuilding)
+    pub rebuild: i32,
+    /// Frame of the last sound
+    pub sound: u64,
+    /// Ground it never breaks, by cell (filled in when it starts)
+    pub keep: Vec<bool>,
+}
+
+impl Default for Smash {
+    fn default() -> Self {
+        Smash {
+            on: false,
+            prev: false,
+            hold: -1,
+            target: None,
+            steer: (0.0, 0.0),
+            count: 0,
+            rebuild: -1,
+            sound: 0,
+            keep: Vec::new(),
+        }
+    }
+}
+
 pub struct RealmWorld {
     pub realm: RealmId,
     pub level_index: usize,
@@ -3722,6 +3761,8 @@ pub struct RealmWorld {
     pub ferries: Vec<Ferry>,
     /// The rule of the realm's moving platforms was already explained
     pub ferry_hinted: bool,
+    /// 3.51: the Block Magnet of R-1 (never saved)
+    pub smash: Smash,
     pub riding_ferry: Option<usize>,
     pub riding_balloon: Option<usize>,
     pub wobble_cells: Vec<(i32, i32)>,

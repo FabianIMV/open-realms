@@ -46,6 +46,7 @@ pub(crate) mod alchemy;
 pub(crate) mod wonders;
 pub mod home;
 mod ferry;
+mod smash;
 mod fishing;
 mod interact;
 mod storm;
@@ -463,6 +464,7 @@ impl RealmWorld {
         }
         let sx = self.shrines[idx].x;
         let sy = self.shrines[idx].y;
+        self.smash.on = false;
         self.reset_size();
         self.reset_gravity();
         self.manor_reset();
@@ -582,6 +584,7 @@ impl RealmWorld {
             || self.player.death_timer > 0
             || self.player.dash_timer > 0
             || self.player.drill_up > 0
+            || self.smash.on
             || self.cleared
         {
             return;
@@ -633,6 +636,15 @@ impl RealmWorld {
         }
         // R-23: a possessed critter can't dash, drill or build; a ghost can't build
         let input = if self.realm == RealmId::Manor { self.manor_input(input) } else { input };
+        // R-1: the Block Magnet. While it is on the buttons do nothing else: the
+        // arrows steer it, and holding Y still takes you to the shrine
+        self.smash_button(&mut events, input);
+        let steer = input;
+        let input = if self.smash.on {
+            RealmInput { spin: input.spin, ..Default::default() }
+        } else {
+            input
+        };
         let jump_pressed = input.jump && !self.prev_jump;
         let fire_pressed = input.fire && !self.prev_fire;
         let spin_pressed = input.spin && !self.prev_spin;
@@ -816,14 +828,14 @@ impl RealmWorld {
 
         // Pesca (X junto a un lugar de pesca); si no, herramientas (X) y secundaria (Y)
         let was_fishing = self.fishing.is_some();
-        let (at_home, home_up) = if self.home.enabled && !drilled_up {
+        let (at_home, home_up) = if self.home.enabled && !drilled_up && !self.smash.on {
             self.update_home(&mut events, fire_pressed, spin_pressed, up_pressed)
         } else {
             (false, false)
         };
         let up_pressed = up_pressed && !home_up;
-        if at_home {
-            // X and Y belong to the decorating
+        if at_home || self.smash.on {
+            // X and Y belong to the decorating (or to nobody, with the Block Magnet)
         } else if !self.update_fishing(&mut events, input, fire_pressed, jump_pressed) {
             self.use_tools(&mut events, input, fire_pressed, spin_pressed);
         }
@@ -841,10 +853,16 @@ impl RealmWorld {
         self.update_npcs(&mut events, up_pressed);
 
         // Entorno: agua, oxígeno, enredaderas, zonas
-        self.physics(&mut events, input, jump_pressed);
+        self.update_smash_rebuild();
+        if self.smash.on {
+            self.update_smash(&mut events, steer);
+            self.touch_shrines(&mut events);
+        } else {
+            self.physics(&mut events, input, jump_pressed);
 
-        // Peligros, girasoles, santuarios
-        self.hazards_and_landmarks(&mut events);
+            // Peligros, girasoles, santuarios
+            self.hazards_and_landmarks(&mut events);
+        }
 
         // 3.49: the portal is entered on purpose: a fresh ▲ standing at it, and
         // not while ▲ aims a tool, a block or the Super Drill
@@ -1669,7 +1687,11 @@ impl RealmWorld {
                 events.extend([RealmEvent::Sfx("spring"), RealmEvent::Haptic("medium")]);
             }
         }
+        self.touch_shrines(events);
+    }
 
+    /// Shrines light up, heal and become the place you come back to
+    fn touch_shrines(&mut self, events: &mut Vec<RealmEvent>) {
         for idx in 0..self.shrines.len() {
             let sx = self.shrines[idx].x;
             let sy = self.shrines[idx].y;
