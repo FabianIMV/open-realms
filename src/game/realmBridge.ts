@@ -392,6 +392,8 @@ interface StepDelta {
   smokeTimer?: number;
   honeyCling?: boolean;
   hornetDir?: number;
+  hornetGum?: number;
+  hornetBees?: number;
   honeyShots?: number[];
   apiaryShots?: number;
   apiaryPuffs?: number;
@@ -884,6 +886,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     smokeTimer: 0,
     honeyCling: false,
     hornetDir: -1,
+    hornetGum: 0,
+    hornetBees: false,
     honeyShots: [],
     apiaryShots: 0,
     apiaryPuffs: 0,
@@ -1343,6 +1347,8 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.smokeTimer = d.smokeTimer ?? 0;
   w.honeyCling = d.honeyCling ?? false;
   w.hornetDir = d.hornetDir ?? -1;
+  w.hornetGum = d.hornetGum ?? 0;
+  w.hornetBees = (d.hornetBees ?? 0) === 1;
   w.honeyShots = d.honeyShots ?? [];
   w.apiaryShots = d.apiaryShots ?? 0;
   w.apiaryPuffs = d.apiaryPuffs ?? 0;

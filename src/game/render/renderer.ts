@@ -1751,6 +1751,14 @@ function drawFlipperPieces(c: SkCanvas, w: RealmView, t: number, inView: (x: num
   fill.setAntiAlias(false);
 }
 
+/** R-35: the inside of the Great Hive (shaped like a skep) and of the old skep */
+function hiveInterior(c: number, r: number): boolean {
+  if (r >= 104 && r < 110 && c >= 6 && c <= 20) return true;
+  if (r < 38 || r >= 110) return false;
+  const cut = r < 44 ? 8 : r < 52 ? 4 : r < 62 ? 2 : 0;
+  return c >= 118 + cut && c <= 238 - cut;
+}
+
 function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, viewH: number): void {
   const camRow = (w.cameraY + viewH * 0.5) / TS;
   const surfaceGuess = w.realm === 'roots' ? 40 : w.realm === 'magnet' ? w.waterRow : 999;
@@ -2184,8 +2192,9 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
     return;
   }
   if (w.realm === 'apiary') {
-    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
-    if (w.cameraY > 82 * TS) {
+    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 99 * TS) * 0.12));
+    // (the meadow is at row 110: only the cave under it is dark)
+    if (w.cameraY > 107 * TS) {
       skyBands(c, viewW, viewH, ['#361f08', '#42260a', '#4f2e0c', '#5c360e']);
       return;
     }
@@ -2248,7 +2257,8 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
   }
   if (w.realm === 'savanna') {
     const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
-    if (w.cameraY > 82 * TS) {
+    // (the riverbed of the gorge, row 92, is under the open sky)
+    if (w.cameraY > 88 * TS) {
       skyBands(c, viewW, viewH, ['#2a160c', '#301a0e', '#361d10', '#3c2112']);
       return;
     }
@@ -3053,6 +3063,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fForest = a.frames.get('bg_forestcave');
   const fAnthill = a.frames.get('bg_anthill');
   const fPaper = a.frames.get('bg_wallpaper');
+  const fComb = a.frames.get('bg_combwall');
   const fTempleWall = a.frames.get('bg_templewall');
   const fTempleFrieze = a.frames.get('bg_templewall_frieze');
   const fNapWall = a.frames.get('bg_napwall');
@@ -3184,6 +3195,11 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       if (wallMask[r * w.cols + cc] && w.realm === 'dunes') {
         // R-15: tumbas, cuevas y el templo, de piedra
         batch.add(fStone, cc * TS, r * TS);
+        continue;
+      }
+      if (w.realm === 'apiary' && hiveInterior(cc, r)) {
+        // R-35: the cells inside the Great Hive and the old skep
+        batch.add(fComb, cc * TS, r * TS);
         continue;
       }
       if (w.realm === 'tides' && tidesInterior(cc, r) > 0) {
@@ -4900,9 +4916,35 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           const ang = t * 0.16 + i * 2.1;
           diamond(c, gx + Math.cos(ang) * 22, g.y + 2 + Math.sin(ang) * 5, 3, '#fde047');
         }
-        arc(c, gx, g.y - 10, 12, '#f59e0b', 3, Math.min(1, g.stun / 210) * 360);
-      } else if (g.state === 1 && t % 10 < 6) {
-        text(c, font, '!', gx - 3, g.y - 12, '#f87171', 0.9);
+        arc(c, gx, g.y - 10, 12, '#f59e0b', 3, Math.min(1, g.stun / 200) * 360);
+      } else if (g.state === 1) {
+        // About to dive
+        if (t % 10 < 6) text(c, font, '!', gx - 3, g.y - 12, '#f87171', 0.9);
+      } else if (g.state === 5) {
+        // Its sting glows: a fan of stingers is coming
+        const k = (t % 16) / 16;
+        fill.setColor(col('#fde047'));
+        fill.setAlphaf(0.2 + 0.4 * k);
+        c.drawCircle(gx, g.y + g.h, 4 + k * 9, fill);
+        fill.setAlphaf(1);
+        if (t % 10 < 6) text(c, font, '!', gx - 3, g.y - 12, '#fde047', 0.9);
+      }
+      // Honey stuck to its wings
+      for (let i = 0; i < w.hornetGum; i++) {
+        circle(c, gx - 12 + i * 12, g.y + 8, 6, '#f59e0b');
+        circle(c, gx - 14 + i * 12, g.y + 6, 2, '#fde68a');
+        rect(c, gx - 13 + i * 12, g.y + 12, 3, 5 + ((t >> 3) + i) % 4, '#f59e0b');
+      }
+      // Its bees, all round it: smoke them out
+      if (w.hornetBees) {
+        for (let i = 0; i < 14; i++) {
+          const a = t * 0.07 + (i / 14) * Math.PI * 2;
+          const bx = gx + Math.cos(a) * (42 + (i % 3) * 5);
+          const by = g.y + g.h / 2 + Math.sin(a * 1.3 + i) * 30;
+          rect(c, bx - 3, by - 2, 6, 4, '#facc15');
+          rect(c, bx - 1, by - 2, 2, 4, '#292524');
+          rect(c, bx - 2, by - 4 - (t + i) % 2, 4, 2, '#f8fafc');
+        }
       }
     }
     if (g.kind === 'steam_nautilus') {
@@ -5338,7 +5380,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     : g.kind === 'jackpot_warden'
                                     ? `b_jackpot_warden${g.hurtTimer > 0 ? 2 : w.warden && w.warden.relight > 0 ? 3 : Math.floor(t / 12) % 2}${w.player.x + w.player.w / 2 < gx ? '_l' : ''}`
                                     : g.kind === 'royal_hornet'
-                                    ? `b_royal_hornet${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 6) % 2}${w.hornetDir < 0 ? '_l' : ''}`
+                                    ? `b_royal_hornet${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 2 || g.state === 5 ? 2 : Math.floor(t / 6) % 2}${w.hornetDir < 0 ? '_l' : ''}`
                                     : g.kind === 'steam_nautilus'
                                     ? `b_steam_nautilus${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : Math.floor(t / 12) % 2}${w.nautilusDir < 0 ? '_l' : ''}`
                                     : g.kind === 'prism_gargoyle'
@@ -6702,6 +6744,16 @@ export function drawToast(c: SkCanvas, font: SkFont | null | undefined, viewW: n
   text(c, font, toast.desc, x + 40, y + 32, '#e2e8f0', s2);
 }
 
+/** The ponds of R-34 to R-38: first column, the one after the last, and the
+ * row of the water */
+const PONDS: Partial<Record<RealmView['realm'], Array<[number, number, number]>>> = {
+  savanna: [[148, 152, 74], [195, 201, 92]],
+  apiary: [[46, 51, 110], [202, 208, 38], [332, 339, 110]],
+  caldera: [[40, 44, 74], [330, 335, 74]],
+  citadel: [[40, 44, 74], [330, 335, 74]],
+  alchemy: [[40, 44, 74], [330, 335, 74]],
+};
+
 /** Cardúmenes deterministas: sólo se dibujan si caen en agua dentro de la vista. */
 function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH: number): void {
   const t = w.frame;
@@ -6723,19 +6775,14 @@ function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH:
     y0 = 80 * TS;
     y1 = 89.5 * TS;
     n = 46;
-  } else if (
-    w.realm === 'savanna' ||
-    w.realm === 'apiary' ||
-    w.realm === 'caldera' ||
-    w.realm === 'citadel' ||
-    w.realm === 'alchemy'
-  ) {
-    // R-34..R-38: fish in the twin ponds (west camp & east overlook)
-    const west = w.cameraX < 200 * TS;
-    x0 = (west ? 40.3 : 330.3) * TS;
-    x1 = (west ? 43.7 : 334.7) * TS;
-    y0 = 74.4 * TS;
-    y1 = 76.6 * TS;
+  } else if (PONDS[w.realm]) {
+    // R-34..R-38: fish in the pond nearest to the camera
+    const mid = w.cameraX / TS + 12;
+    const [c0, c1, top] = PONDS[w.realm]!.reduce((a, b) => (Math.abs(b[0] - mid) < Math.abs(a[0] - mid) ? b : a));
+    x0 = (c0 + 0.3) * TS;
+    x1 = (c1 - 0.3) * TS;
+    y0 = (top + 0.4) * TS;
+    y1 = (top + 1.8) * TS;
     n = 3;
   } else if (w.realm === 'foundry') {
     // R-33: catfish in the quench tank and in the pond of the Cooling Yard

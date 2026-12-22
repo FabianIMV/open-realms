@@ -413,6 +413,7 @@ export const ALL_SFX = [
   'valve_fill',
   'hornet_drop',
   'hornet_sting',
+  'hornet_buzz',
   'thermal_jet',
   'geyser_on',
   'geyser_off',
@@ -2080,6 +2081,9 @@ export interface RealmView {
   smokeTimer: number;
   honeyCling: boolean;
   hornetDir: number;
+  /** Honey globs stuck to its wings, and whether its bees cover it (3.49) */
+  hornetGum: number;
+  hornetBees: boolean;
   honeyShots: number[];
   apiaryShots: number;
   apiaryPuffs: number;

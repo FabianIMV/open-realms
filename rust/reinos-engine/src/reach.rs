@@ -124,6 +124,13 @@ fn moves(realm: RealmId, mode: u8) -> (Vec<Script>, Vec<Script>) {
     let mut m: Vec<Script> = Vec::new();
     let mut tools: Vec<Script> = Vec::new();
     for d in [L, R] {
+        // Off a wall: up, across and down
+        if mode == 1 {
+            m.push(vec![(d | A, 50)]);
+            m.push(vec![(A, 20), (d, 45)]);
+            m.push(vec![(d, 10), (0, 50)]);
+            continue;
+        }
         m.push(vec![(d, 14)]);
         // Walking jumps, long and short
         m.push(vec![(d | A, 50)]);
@@ -169,6 +176,9 @@ fn moves(realm: RealmId, mode: u8) -> (Vec<Script>, Vec<Script>) {
                 m.push(vec![(Y, 1), (d, 100)]);
                 m.push(vec![(Y, 1), (d | A, 50), (d, 30)]);
                 if mode == 1 {
+                    m.push(vec![(Y, 1), (d | UP, 110)]);
+                    // In the middle of the bees: smoke, more honey and on
+                    m.push(vec![(Y, 1), (d | UP | X, 1), (d | UP, 70)]);
                     m.push(vec![(d | UP, 80)]);
                     m.push(vec![(UP, 8), (d | UP | X, 1), (d | UP, 40)]);
                     m.push(vec![(A | d, 40)]);
@@ -433,6 +443,11 @@ pub fn show(rep: &Report, c0: i32, r0: i32, c1: i32, r1: i32) -> String {
 #[test]
 fn savanna_reach() {
     check(33);
+}
+
+#[test]
+fn apiary_reach() {
+    check(34);
 }
 
 /// Every chest, relic, goal, shrine, secret, ring, villager and quest item of

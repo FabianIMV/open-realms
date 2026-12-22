@@ -3794,6 +3794,14 @@ pub struct RealmWorld {
     pub logs: Vec<FallingLog>,
     pub rope_regrow: Vec<(i32, i32, i32, i32)>,
     pub rhino_dir: f32,
+    /// R-35 (3.49): honey stuck to the Royal Hornet's wings (globs) and the
+    /// frames until it dries, and the bees that cover it in phase 2: what's
+    /// left of the cloak (0 none) and the frames until they come back
+    pub hornet_gum: i32,
+    pub hornet_gum_t: i32,
+    pub hornet_swoops: i32,
+    pub hornet_bees: bool,
+    pub hornet_bees_t: i32,
     /// R-34 (3.49): charges the Thunder Rhino made since it last rested
     pub rhino_charges: i32,
     /// R-34: throws, totems lit, ropes cut, logs dropped on the Rhino and

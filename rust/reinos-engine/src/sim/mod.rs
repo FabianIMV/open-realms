@@ -312,8 +312,9 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
         }
         // (3.49: the riverbed is under the open sky too)
         RealmId::Savanna => "savanna",
+        // (3.49: the meadow is at the bottom of the map; only the cave is deeper)
         RealmId::Apiary => {
-            if pr > 80 {
+            if pr > 114 {
                 "caves"
             } else {
                 "apiary"

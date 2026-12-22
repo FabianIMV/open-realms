@@ -575,6 +575,26 @@ export function buildTileArt(): TileArt[] {
     wood.set(3, 3, hex('#2a160a'));
     wood.set(12, 11, hex('#2a160a'));
     add('bg_wood', wood);
+    // R-35 (3.49): the back wall of the Great Hive, six-sided cells in shade
+    const comb = canvas();
+    comb.rect(0, 0, S, S, hex('#8a4b12'));
+    comb.rect(0, S / 2, S, S / 2, hex('#7f4410'));
+    const seam = hex('#5f300a');
+    const glow = hex('#a55d1a');
+    for (const [ox, oy] of [[0, 0], [8, 8], [-8, 8], [0, 16]]) {
+      // (a pointed cell, 16 wide, whose rows interlock)
+      for (let k = 0; k <= 8; k++) {
+        const y = oy - 4 + Math.floor(k / 2);
+        for (const x of [ox + 8 - k, ox + 7 + k]) {
+          if (x >= 0 && x < S && y >= 0 && y < S) comb.set(x, y, seam);
+          if (x >= 0 && x < S && y + 1 >= 0 && y + 1 < S) comb.set(x, y + 1, glow);
+        }
+      }
+      for (let y = oy; y < oy + 5; y++) {
+        for (const x of [ox, ox + 15]) if (x >= 0 && x < S && y >= 0 && y < S) comb.set(x, y, seam);
+      }
+    }
+    add('bg_combwall', comb);
     const pc2 = canvas();
     pc2.rect(0, 0, S, S, hex('#1e2633'));
     pc2.rect(0, 0, S, 1, hex('#2b3546'));

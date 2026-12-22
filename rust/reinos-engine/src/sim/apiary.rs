@@ -9,18 +9,37 @@
 //        drowsy onto the comb floor to be stomped.
 //  - Y puffs the Smoker: calms nearby SWARM curtains into SWARM_CALM for 240
 //    frames so you can walk right through without getting stung.
+//  - The Royal Hornet hovers over you and, in turns, dives where you stood and
+//    fires a fan of stingers. Honey sticks to its wings: two globs before it
+//    dries bring it down for one stomp. In its second phase it takes three,
+//    and its bees cover it: the honey sticks to them until you smoke them out.
 // ============================================================================
 
 use crate::types::*;
 
 use super::RealmEvent;
 
-pub const G: i32 = 74;
-pub const ARENA_L: i32 = 252;
-pub const ARENA_R: i32 = 298;
+/// The floor of the Royal Comb, on the crown of the Great Hive, and its edges
+pub const G: i32 = 38;
+pub const ARENA_L: i32 = 132;
+pub const ARENA_R: i32 = 176;
 pub const HORNET_W: f32 = 64.0;
 pub const HORNET_H: f32 = 46.0;
-pub const HORNET_DAZE: [i32; 2] = [220, 170];
+pub const HORNET_DAZE: [i32; 2] = [200, 160];
+/// What the Hornet is doing (`Guardian::state`): 0 hovers after you, 1 rears
+/// back before the dive, 2 dives, 3 lies gummed on the floor, 4 climbs back,
+/// 5 raises its sting before the fan, 6 flies off after a stomp
+pub const HORNET_DIVE: u8 = 2;
+pub const HORNET_AWAY: u8 = 6;
+/// Honey globs that bring it down, and the frames they take to dry, per phase
+pub const HORNET_GLOBS: [i32; 2] = [2, 3];
+const GUM_DRIES: i32 = 260;
+/// Frames before its bees cover it again (phase 2)
+const BEES_BACK: i32 = 540;
+/// How near the smoke has to be to chase its bees away
+const BEES_SMOKE: f32 = 6.5 * TS;
+const HORNET_HOVER: [i32; 2] = [115, 90];
+const HORNET_TELL: [i32; 2] = [46, 38];
 pub const LINK_VALVE: u8 = 10;
 
 pub const HONEY_COOL: i32 = 14;
@@ -100,6 +119,18 @@ impl RealmWorld {
                     seeds.push((c + dc, r + dr));
                 }
             }
+        }
+        // The bees that cover the Royal Hornet
+        let near = self.guardian.as_ref().is_some_and(|g| {
+            g.kind == GuardianKind::RoyalHornet
+                && g.active
+                && (g.x + g.w * 0.5 - px).hypot(g.y + g.h * 0.5 - py) < BEES_SMOKE
+        });
+        if self.hornet_bees && near {
+            self.hornet_bees = false;
+            self.hornet_bees_t = BEES_BACK;
+            self.text(px, py - 24.0, "ITS BEES FLEE! NOW THE HONEY!", fxc::GOLD);
+            events.push(RealmEvent::Haptic("medium"));
         }
         if calmed > 0 {
             self.text(px, py - 24.0, "SWARM CALMED!", fxc::CREAM);
@@ -257,13 +288,14 @@ impl RealmWorld {
                         && g.active
                         && !g.defeated
                         && g.state != 3
+                        && g.state != HORNET_AWAY
                         && s.x > g.x - 6.0
                         && s.x < g.x + g.w + 6.0
                         && s.y > g.y - 6.0
                         && s.y < g.y + g.h + 6.0
                 });
                 if hit_boss {
-                    self.daze_hornet(events);
+                    self.gum_hornet(events, s.x, s.y);
                     hit = true;
                 }
             }
@@ -302,6 +334,25 @@ impl RealmWorld {
         }
     }
 
+    /// A glob on the Hornet: its bees catch it, or it sticks to the wings
+    fn gum_hornet(&mut self, events: &mut Vec<RealmEvent>, x: f32, y: f32) {
+        self.fx(fxk::SPLASH, x, y, fxc::GOLD, 10);
+        if self.hornet_bees {
+            self.text(x, y - 16.0, "ITS BEES CATCH IT! SMOKE THEM (Y)", fxc::YELLOW);
+            events.push(RealmEvent::Sfx("goal_locked"));
+            return;
+        }
+        let ph = self.guardian.as_ref().is_some_and(|g| g.phase == 2) as usize;
+        self.hornet_gum += 1;
+        self.hornet_gum_t = GUM_DRIES;
+        events.push(RealmEvent::Sfx("honey_coat"));
+        if self.hornet_gum >= HORNET_GLOBS[ph] {
+            self.daze_hornet(events);
+        } else {
+            self.text(x, y - 16.0, "STICKY! ONE MORE BEFORE IT DRIES", fxc::GOLD);
+        }
+    }
+
     fn daze_hornet(&mut self, events: &mut Vec<RealmEvent>) {
         let Some(g) = self.guardian.as_mut() else {
             return;
@@ -315,6 +366,8 @@ impl RealmWorld {
         g.stun = HORNET_DAZE[ph];
         g.vx = 0.0;
         let (gx, gy) = (g.x + g.w * 0.5, g.y);
+        self.hornet_gum = 0;
+        self.hornet_gum_t = 0;
         self.hornet_drops += 1;
         self.shake = self.shake.max(5.0);
         self.text(gx, gy - 14.0, "GUMMED UP!", fxc::GOLD);
@@ -330,52 +383,125 @@ impl RealmWorld {
             return;
         };
         if g0.kind != GuardianKind::RoyalHornet || !g0.active || g0.defeated {
+            self.hornet_bees = false;
             return;
         }
         let mut g = g0.clone();
         let ph = if g.phase == 2 { 1 } else { 0 };
-        let fury = self.fury;
         let floor = G as f32 * TS;
-        let hover_y = floor - 4.4 * TS;
+        // (too high for honey: it has to come down first)
+        let hover_y = floor - 6.8 * TS;
+        let low = floor - g.h - 6.0;
         let (lo, hi) = (ARENA_L as f32 * TS + 8.0, ARENA_R as f32 * TS - g.w - 8.0);
         let px = self.pcx();
-        let mut fire_stinger = false;
+        let toward = if px < g.x + g.w * 0.5 { -1.0 } else { 1.0 };
+        let mut stingers = 0;
+
+        // The honey dries, and the bees come back to it (phase 2)
+        if self.hornet_gum_t > 0 {
+            self.hornet_gum_t -= 1;
+            if self.hornet_gum_t == 0 {
+                self.hornet_gum = 0;
+            }
+        }
+        if ph == 1 && !self.hornet_bees && g.state != 3 {
+            self.hornet_bees_t -= 1;
+            if self.hornet_bees_t <= 0 {
+                self.hornet_bees = true;
+                self.hornet_gum = 0;
+                self.hornet_gum_t = 0;
+                let (gx, gy) = (g.x + g.w * 0.5, g.y);
+                self.fx(fxk::RING, gx, gy + 20.0, fxc::YELLOW, 14);
+                self.text(gx, gy - 14.0, "ITS BEES COVER IT!", fxc::YELLOW);
+                events.push(RealmEvent::Sfx("hornet_buzz"));
+            }
+        }
 
         match g.state {
             0 => {
-                // Buzzing back and forth above the arena
+                // Hovering after you, keeping its distance
                 g.stun = 0;
-                let dir = if px < g.x + g.w * 0.5 { -1.0 } else { 1.0 };
-                self.hornet_dir = dir;
-                let spd = if ph == 1 || fury { 2.4 } else { 1.6 };
-                g.x = (g.x + dir * spd).clamp(lo, hi);
-                g.y = hover_y + (self.frame as f32 * 0.08).sin() * 18.0;
-                if g.state_timer >= if ph == 1 || fury { 85 } else { 115 } {
-                    g.state = 1;
+                self.hornet_dir = toward;
+                let want = (px - toward * 4.5 * TS - g.w * 0.5).clamp(lo, hi);
+                let spd = [2.2, 2.8][ph];
+                g.x += (want - g.x).clamp(-spd, spd);
+                let y = hover_y + (self.frame as f32 * 0.08).sin() * 14.0;
+                g.y += (y - g.y).clamp(-3.0, 3.0);
+                if g.state_timer >= HORNET_HOVER[ph] {
                     g.state_timer = 0;
+                    // Dive and stingers in turns
+                    self.hornet_swoops += 1;
+                    g.state = if self.hornet_swoops % 2 == 1 { 1 } else { 5 };
+                    events.push(RealmEvent::Sfx("hornet_buzz"));
                 }
             }
             1 => {
-                // Low swoop — easy target for a Honey Glob (X)!
-                let target_y = floor - g.h - 24.0;
-                g.y += (target_y - g.y) * 0.12;
-                let spd = if ph == 1 || fury { 3.2 } else { 2.4 };
-                g.x = (g.x + self.hornet_dir * spd).clamp(lo, hi);
-                if g.state_timer == 35 || (fury && g.state_timer == 65) {
-                    fire_stinger = true;
+                // Rearing back: the dive goes to where you are when it starts
+                g.y += (hover_y - 0.1 * TS - g.y) * 0.1;
+                g.x = (g.x - self.hornet_dir * 0.8).clamp(lo, hi);
+                if g.state_timer >= HORNET_TELL[ph] {
+                    g.state = HORNET_DIVE;
+                    g.state_timer = 0;
+                    self.hornet_dir = toward;
+                    let far = (px - (g.x + g.w * 0.5)).abs() + 5.0 * TS;
+                    g.vx = toward * (far / 60.0).clamp(4.2, [6.0, 7.0][ph]);
+                    events.push(RealmEvent::Sfx("hornet_sting"));
                 }
-                if g.state_timer >= 85 {
-                    g.state = 0;
+            }
+            HORNET_DIVE => {
+                // Down, along the floor and up again: jump over it, or honey
+                g.x += g.vx;
+                let k = g.state_timer as f32 / 60.0;
+                let y = if k < 0.4 {
+                    hover_y + (low - hover_y) * (k / 0.4)
+                } else {
+                    low
+                };
+                g.y += (y - g.y).clamp(-10.0, 10.0);
+                if g.state_timer >= 60 || g.x <= lo || g.x >= hi {
+                    g.x = g.x.clamp(lo, hi);
+                    g.vx = 0.0;
+                    g.state = 4;
                     g.state_timer = 0;
                 }
             }
             3 => {
                 // Honey-gummed on the floor, stompable
                 g.y = (g.y + 4.5).min(floor - g.h);
-                if g.stun > 0 {
-                    g.stun -= 1;
-                }
+                g.stun -= 1;
                 if g.stun <= 0 {
+                    g.stun = 0;
+                    g.state = 4;
+                    g.state_timer = 0;
+                }
+            }
+            4 => {
+                // Climbing back, slowly: the best moment for honey
+                g.y -= 2.0;
+                if g.y <= hover_y {
+                    g.state = 0;
+                    g.state_timer = 0;
+                }
+            }
+            5 => {
+                // Sting up: it comes down a little, and a fan is coming
+                self.hornet_dir = toward;
+                g.y += (floor - 4.6 * TS - g.y) * 0.1;
+                if g.state_timer >= HORNET_TELL[ph] {
+                    g.state_timer = 0;
+                    g.state = 0;
+                    stingers = [3, 5][ph];
+                }
+            }
+            HORNET_AWAY => {
+                // After a stomp: off to the far side, out of reach
+                g.stun = 0;
+                if g.state_timer <= 1 {
+                    self.hornet_dir = if g.x > (lo + hi) * 0.5 { -1.0 } else { 1.0 };
+                }
+                g.x = (g.x + self.hornet_dir * 4.0).clamp(lo, hi);
+                g.y += (hover_y - g.y).clamp(-3.5, 3.5);
+                if g.state_timer >= 150 {
                     g.state = 0;
                     g.state_timer = 0;
                 }
@@ -387,29 +513,38 @@ impl RealmWorld {
         }
         let (gx, gy) = (g.x + g.w * 0.5, g.y + g.h * 0.5);
         self.guardian = Some(g);
-        if fire_stinger {
-            let ang = (self.pcy() - gy).atan2(px - gx);
-            let id = self.next_id;
-            self.next_id += 1;
-            self.projectiles.push(Projectile {
-                id,
-                kind: ProjectileKind::Stinger,
-                x: gx,
-                y: gy,
-                vx: ang.cos() * 4.2,
-                vy: ang.sin() * 4.2,
-                color: fxc::YELLOW,
-                life: 110,
-                max_life: 110,
-                player_owned: false,
-                radius: 6.0,
-            });
+        if stingers > 0 {
+            let aim = (self.pcy() - gy).atan2(px - gx);
+            for k in 0..stingers {
+                // (room for Rumbo between two of them)
+                let ang = aim + (k as f32 - (stingers - 1) as f32 * 0.5) * 0.3;
+                let id = self.next_id;
+                self.next_id += 1;
+                self.projectiles.push(Projectile {
+                    id,
+                    kind: ProjectileKind::Stinger,
+                    x: gx,
+                    y: gy,
+                    vx: ang.cos() * 4.0,
+                    vy: ang.sin() * 4.0,
+                    color: fxc::YELLOW,
+                    life: 130,
+                    max_life: 130,
+                    player_owned: false,
+                    radius: 6.0,
+                });
+            }
             events.push(RealmEvent::Sfx("hornet_sting"));
         }
     }
 
     pub(super) fn apiary_reset(&mut self) {
         self.honey_shots.clear();
+        self.hornet_gum = 0;
+        self.hornet_gum_t = 0;
+        self.hornet_bees = false;
+        self.hornet_bees_t = 0;
+        self.hornet_swoops = 0;
         self.honey_cool = 0;
         self.smoke_cool = 0;
         self.smoke_timer = 0;
@@ -498,6 +633,209 @@ impl RealmWorld {
                 1
             }
             _ => 0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gen::build_realm_world;
+
+    const APIARY_LEVEL: usize = 34;
+
+    fn arena() -> RealmWorld {
+        let mut w = build_realm_world(APIARY_LEVEL);
+        w.enemies.clear();
+        w.wonder_wait = i32::MAX;
+        put(&mut w, ARENA_L as f32 + 6.0);
+        w.guardian.as_mut().unwrap().active = true;
+        w
+    }
+
+    fn put(w: &mut RealmWorld, c: f32) {
+        w.player.x = c * TS;
+        w.player.y = G as f32 * TS - w.player.h;
+        w.player.vx = 0.0;
+        w.player.vy = 0.0;
+        w.player.invuln = 0;
+        w.step(RealmInput::default(), 760.0, 360.0);
+    }
+
+    fn idle(w: &mut RealmWorld, n: usize) {
+        for _ in 0..n {
+            w.player.invuln = 99;
+            w.step(RealmInput::default(), 760.0, 360.0);
+        }
+    }
+
+    fn glob(w: &mut RealmWorld) {
+        let g = w.guardian.as_ref().unwrap();
+        let (x, y) = (g.x + 30.0, g.y + 20.0);
+        w.honey_shots.push(HoneyGlob { x, y, vx: 0.0, vy: 0.0, life: 9 });
+        idle(w, 1);
+    }
+
+    fn stomp(w: &mut RealmWorld) {
+        let g = w.guardian.as_ref().unwrap().clone();
+        w.player.x = g.x + g.w * 0.5 - w.player.w * 0.5;
+        w.player.y = g.y - w.player.h - 6.0;
+        w.player.vy = 6.0;
+        w.player.on_ground = false;
+        idle(w, 5);
+    }
+
+    #[test]
+    fn two_globs_before_they_dry_bring_the_hornet_down_for_one_stomp() {
+        let mut w = arena();
+        let hp = w.guardian.as_ref().unwrap().hp;
+        glob(&mut w);
+        assert_eq!((w.hornet_gum, w.guardian.as_ref().unwrap().state), (1, 0));
+        // It dries
+        idle(&mut w, GUM_DRIES as usize + 1);
+        assert_eq!(w.hornet_gum, 0);
+        glob(&mut w);
+        glob(&mut w);
+        assert_eq!(w.guardian.as_ref().unwrap().state, 3, "gummed up");
+        idle(&mut w, 60);
+        stomp(&mut w);
+        assert_eq!(w.guardian.as_ref().unwrap().hp, hp - 2);
+        assert_eq!(w.guardian.as_ref().unwrap().state, HORNET_AWAY);
+        // Out of reach for a while: neither honey nor stomps
+        glob(&mut w);
+        glob(&mut w);
+        assert_eq!(w.hornet_gum, 0);
+        idle(&mut w, 30);
+        stomp(&mut w);
+        assert_eq!(w.guardian.as_ref().unwrap().hp, hp - 2);
+    }
+
+    #[test]
+    fn in_its_second_phase_the_bees_catch_the_honey_until_you_smoke_them() {
+        let mut w = arena();
+        w.guardian.as_mut().unwrap().phase = 2;
+        idle(&mut w, 2);
+        assert!(w.hornet_bees, "its bees cover it");
+        for _ in 0..4 {
+            glob(&mut w);
+        }
+        assert_eq!((w.hornet_gum, w.guardian.as_ref().unwrap().state), (0, 0));
+        // Too far away the smoke does nothing
+        put(&mut w, ARENA_R as f32 - 1.0);
+        w.guardian.as_mut().unwrap().x = (ARENA_L + 2) as f32 * TS;
+        w.debug_apiary(0);
+        assert!(w.hornet_bees);
+        let x = w.guardian.as_ref().unwrap().x / TS;
+        put(&mut w, x + 2.0);
+        w.debug_apiary(0);
+        assert!(!w.hornet_bees, "smoked out");
+        glob(&mut w);
+        glob(&mut w);
+        assert_ne!(w.guardian.as_ref().unwrap().state, 3, "it takes three now");
+        glob(&mut w);
+        assert_eq!(w.guardian.as_ref().unwrap().state, 3);
+        // And they come back later
+        idle(&mut w, HORNET_DAZE[1] as usize + BEES_BACK as usize + 5);
+        assert!(w.hornet_bees);
+    }
+
+    /// Plays the fight with real buttons (X, Y, jump and walk), seeing what the
+    /// Hornet does `late` frames after it does it
+    fn fight(w: &mut RealmWorld, late: usize) -> (f32, i32, i32) {
+        let (mut hits, mut hp, mut air, mut stomps) = (0, w.player.hp, 0, 0);
+        let mut last = w.guardian.as_ref().unwrap().hp;
+        let mut seen = std::collections::VecDeque::new();
+        for f in 0..60 * 240 {
+            let g = w.guardian.as_ref().unwrap().clone();
+            if g.defeated {
+                return (f as f32 / 60.0, hits, stomps);
+            }
+            seen.push_back(g);
+            if seen.len() > late + 1 {
+                seen.pop_front();
+            }
+            let g = seen[0].clone();
+            let (px, gx) = (w.pcx(), g.x + g.w * 0.5);
+            let d = gx - px;
+            let mut i = RealmInput::default();
+            let go = |i: &mut RealmInput, x: f32| {
+                i.right = x > px + 5.0;
+                i.left = x < px - 5.0;
+            };
+            let face = |i: &mut RealmInput, w: &RealmWorld| {
+                if (w.player.facing > 0.0) != (d > 0.0) {
+                    i.right = d > 0.0;
+                    i.left = d < 0.0;
+                }
+            };
+            let mid = (ARENA_L + ARENA_R) as f32 * 0.5 * TS;
+            match g.state {
+                3 => {
+                    go(&mut i, gx);
+                    i.jump = w.player.on_ground && d.abs() < 100.0 && g.y > (G as f32 - 2.5) * TS;
+                }
+                HORNET_DIVE => {
+                    // Over it
+                    let coming = d * g.vx < 0.0;
+                    i.jump = w.player.on_ground && coming && d.abs() < 30.0 + 22.0 * g.vx.abs() && g.y > (G as f32 - 4.0) * TS;
+                }
+                HORNET_AWAY => go(&mut i, mid),
+                _ => {
+                    let sting = w.projectiles.iter().find(|p| {
+                        !p.player_owned && (p.x - px).abs() < 60.0 && (p.x - px) * p.vx < 0.0 && p.y > w.player.y - 50.0
+                    });
+                    if w.hornet_bees {
+                        go(&mut i, gx);
+                        i.spin = d.hypot(g.y + 23.0 - w.pcy()) < BEES_SMOKE - 20.0;
+                    } else if g.state == 4 && g.y > (G as f32 - 2.6) * TS {
+                        face(&mut i, w);
+                        i.fire = true;
+                    } else if (56.0..110.0).contains(&d.abs()) {
+                        face(&mut i, w);
+                        i.up = true;
+                        i.fire = !i.left && !i.right;
+                    } else {
+                        go(&mut i, if d.abs() > 80.0 { gx - d.signum() * 80.0 } else { px - d.signum() * 60.0 });
+                    }
+                    if let Some(p) = sting {
+                        i.jump = w.player.on_ground && p.y > w.player.y + 2.0;
+                    }
+                }
+            }
+            // (X and Y answer to a press, not to holding them)
+            if w.prev_fire {
+                i.fire = false;
+            }
+            if w.prev_spin {
+                i.spin = false;
+            }
+            i.jump |= air > 0 && air < 14;
+            air = if w.player.on_ground && !i.jump { 0 } else { air + 1 };
+            w.step(i, 760.0, 360.0);
+            if w.player.hp < hp {
+                hits += 1;
+            }
+            if w.player.hp <= 1 {
+                w.player.hp = w.player.max_hp;
+            }
+            hp = w.player.hp;
+            let ghp = w.guardian.as_ref().unwrap().hp;
+            stomps += (ghp < last) as i32;
+            last = ghp;
+        }
+        (999.0, hits, stomps)
+    }
+
+    #[test]
+    fn the_hornet_falls_to_real_buttons() {
+        for (fury, late) in [(false, 0), (false, 8), (false, 15), (true, 0), (true, 8), (true, 15)] {
+            let mut w = arena();
+            if fury {
+                w.start_fury(&mut Vec::new());
+            }
+            let (secs, hits, stomps) = fight(&mut w, late);
+            println!("Royal Hornet (fury {fury}, {late} late): {secs:.1} s, {hits} hits taken, {stomps} stomps");
+            assert!((30.0..110.0).contains(&secs), "{secs} s");
         }
     }
 }

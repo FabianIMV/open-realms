@@ -3876,16 +3876,19 @@ fn realms_35_to_38_core_mechanics_and_saves() {
     {
         let mut w = build_realm_world(34);
         assert_eq!(w.realm, RealmId::Apiary);
-        place_on(&mut w, 109.0 * TS + 16.0, 74.0 * TS);
-        assert_eq!(w.tile_at(110, 72), tile::SWARM);
+        // The bee curtain of the brood cell
+        place_on(&mut w, 151.0 * TS + 16.0, 88.0 * TS);
+        assert_eq!(w.tile_at(153, 86), tile::SWARM);
         w.debug_apiary(0);
-        assert_eq!(w.tile_at(110, 72), tile::SWARM_CALM);
+        assert_eq!(w.tile_at(153, 86), tile::SWARM_CALM);
         assert!(w.apiary_puffs >= 1);
-        place_on(&mut w, 62.0 * TS + 16.0, 74.0 * TS);
+        // The wax stump
+        place_on(&mut w, 98.0 * TS + 16.0, 110.0 * TS);
         w.player.facing = 1.0;
         w.debug_apiary(1);
         run(&mut w, 0, 20);
         assert!(w.apiary_shots >= 1);
+        assert_eq!(w.tile_at(101, 109), tile::HONEY_WALL);
         let save = w.to_save_string();
         assert!(save.contains("colmena="));
         let mut w2 = build_realm_world(34);

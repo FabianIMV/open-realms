@@ -1072,6 +1072,8 @@ impl RealmWorld {
             j.kint("smokeTimer", self.smoke_timer as i64);
             j.kb("honeyCling", self.honey_cling);
             j.kint("hornetDir", if self.hornet_dir < 0.0 { -1 } else { 1 });
+            j.kint("hornetGum", self.hornet_gum as i64);
+            j.kint("hornetBees", self.hornet_bees as i64);
             j.key("honeyShots");
             j.ch('[');
             for (k, s) in self.honey_shots.iter().enumerate() {

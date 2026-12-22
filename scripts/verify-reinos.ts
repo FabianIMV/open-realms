@@ -3442,7 +3442,7 @@ for (let i = 0; i < REALM_COUNT; i++) {
   check(w.guardian?.kind === 'royal_hornet' && w.guardian.name === 'ROYAL HORNET', 'R-35: guardian Royal Hornet');
   for (const k of ['drone_bee', 'wax_grub', 'pollen_mite', 'wasp_guard'] as const) check(w.enemies.some((e) => e.kind === k), `R-35: ${k}`);
   check(w.music === 'apiary' && BGM.has('apiary'), `R-35: Golden Comb Rag plays (${w.music})`);
-  for (const id of ['honey_splat', 'honey_coat', 'honey_climb', 'smoke_puff', 'valve_fill', 'hornet_drop', 'hornet_sting']) check(SFX.has(id), `R-35: sound ${id}`);
+  for (const id of ['honey_splat', 'honey_coat', 'honey_climb', 'smoke_puff', 'valve_fill', 'hornet_drop', 'hornet_sting', 'hornet_buzz']) check(SFX.has(id), `R-35: sound ${id}`);
   const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
   const idle = (n: number) => {
     const evs: GameEvent[] = [];
@@ -3450,30 +3450,69 @@ for (let i = 0; i < REALM_COUNT; i++) {
     return evs;
   };
   const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
-  // X shoots Honey Glob onto WAX_WALL at col 64
-  put(61, 74);
+  // X shoots a Honey Glob onto the wax stump
+  put(98, 110);
   idle(10);
   stepRealmSession(s, input({ right: true }), 700, 360);
   let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
   evs.push(...idle(30));
   check(sfx(evs, 'honey_coat') && count(T.HONEY_WALL) >= 1, 'R-35: X honey glob coats wax wall sticky');
-  // Y puffs Smoker next to SWARM at col 110
-  put(108, 74);
+  // Y puffs the smoker next to the first bee curtain of the hive
+  put(151, 88);
   idle(10);
   evs = stepRealmSession(s, input({ spin: true }), 700, 360);
   evs.push(...idle(10));
   check(sfx(evs, 'smoke_puff') && count(T.SWARM_CALM) >= 4, 'R-35: Y smoker calms swarm curtain');
-  // Debug 31 dazes the Royal Hornet, then stomp hurts it
+  // The Royal Hornet, beaten with the buttons only: honey when it comes down,
+  // over it when it dives, smoke for its bees, and a stomp when it falls
   Engine.pe_debug(s.handle, 3, 0);
-  put(262, 74);
-  idle(10);
-  check(Engine.pe_debug(s.handle, 31, 2) === 1, 'R-35: debug 31 dazes Royal Hornet');
-  idle(15);
-  const hp0 = w.guardian!.hp;
-  const g = w.guardian!;
-  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
-  idle(30);
-  check(w.guardian!.hp < hp0, `R-35: you stomp the drowsy Royal Hornet (${w.guardian!.hp}/${hp0})`);
+  put(138, 38);
+  const [L0, R0, FLOOR] = [132 * REALM_TILE, 176 * REALM_TILE, 38 * REALM_TILE];
+  let last = input();
+  const fight = fightGuardian(s, (air) => {
+    const g = w.guardian!;
+    const px = w.player.x + w.player.w / 2;
+    const gx = g.x + g.w / 2;
+    const d = gx - px;
+    const p: Partial<InputState> = {};
+    const go = (x: number) => {
+      p.right = x > px + 5;
+      p.left = x < px - 5;
+    };
+    const face = () => {
+      if (w.player.facing > 0 !== d > 0) go(gx);
+    };
+    if (g.state === 3) {
+      go(gx);
+      p.jump = w.player.onGround && Math.abs(d) < 100 && g.y > FLOOR - 2.5 * REALM_TILE;
+    } else if (g.state === 2) {
+      const speed = g.vx ?? 0;
+      p.jump = w.player.onGround && d * speed < 0 && Math.abs(d) < 30 + 22 * Math.abs(speed) && g.y > FLOOR - 4 * REALM_TILE;
+    } else if (g.state === 6) go((L0 + R0) / 2);
+    else {
+      if (w.hornetBees) {
+        go(gx);
+        p.spin = Math.hypot(d, g.y - w.player.y) < 6 * REALM_TILE;
+      } else if (g.state === 4 && g.y > FLOOR - 2.6 * REALM_TILE) {
+        face();
+        p.fire = true;
+      } else if (Math.abs(d) > 56 && Math.abs(d) < 110) {
+        face();
+        p.up = true;
+        p.fire = !p.left && !p.right;
+      } else go(Math.abs(d) > 80 ? gx - Math.sign(d) * 80 : px - Math.sign(d) * 60);
+      const sting = w.projectiles.some((q) => q.kind === 'stinger' && Math.abs(q.x - px) < 60 && (q.x - px) * q.vx < 0 && q.y > w.player.y + 2);
+      p.jump = sting && w.player.onGround;
+    }
+    // (X and Y answer to a press, not to holding them)
+    if (last.fire) p.fire = false;
+    if (last.spin) p.spin = false;
+    p.jump = p.jump || (air > 0 && air < 14);
+    last = input(p);
+    return p;
+  });
+  check(fight.won && w.portal.open, `R-35: the Royal Hornet falls to the real buttons (${fight.text})`);
+  check(fight.secs >= 30 && fight.secs <= 100 && fight.hits <= 6, `R-35: and the fight has the right length (${fight.text})`);
   destroyRealmSession(s);
 }
 
