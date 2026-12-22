@@ -473,7 +473,8 @@ interface StepDelta {
   events: GameEvent[];
 }
 
-export function packInputBits(input: InputState): number {
+/** `assist` is the assist mode setting: not a button, but it goes with every step */
+export function packInputBits(input: InputState, assist = false): number {
   let bits = 0;
   if (input.left) bits |= 1;
   if (input.right) bits |= 2;
@@ -484,6 +485,7 @@ export function packInputBits(input: InputState): number {
   if (input.fire) bits |= 64;
   if (input.spin) bits |= 128;
   if (input.build) bits |= 256;
+  if (assist) bits |= 512;
   return bits;
 }
 
@@ -1414,6 +1416,8 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   }
   if (w.introTimer > 0) w.introTimer--;
   Object.assign(w.player, d.player);
+  w.player.assist = d.player.assist ?? false;
+  w.player.halfHeart = d.player.halfHeart ?? false;
   w.upgrades = d.upgrades;
   w.guardian = d.guardian;
 
@@ -1539,9 +1543,9 @@ export function teleportRealmSession(session: RealmSession, shrineIndex: number)
   return session.engine.teleport(session.handle, shrineIndex);
 }
 
-export function stepRealmSession(session: RealmSession, input: InputState, viewW: number, viewH: number): GameEvent[] {
+export function stepRealmSession(session: RealmSession, input: InputState, viewW: number, viewH: number, assist = false): GameEvent[] {
   if (!session.alive) return [];
-  const raw = session.engine.step(session.handle, packInputBits(input), viewW, viewH);
+  const raw = session.engine.step(session.handle, packInputBits(input, assist), viewW, viewH);
   const d = JSON.parse(raw) as StepDelta;
   if (typeof d.frame !== 'number') return [];
   applyDelta(session.world, d);

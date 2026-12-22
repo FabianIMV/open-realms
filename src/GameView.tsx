@@ -8,12 +8,14 @@ import { useSharedValue } from 'react-native-reanimated';
 
 import { soundManager } from './audio/soundManager';
 import { ArcadeTouchControls } from './controls/ArcadeTouchControls';
+import { CORNER_BUTTONS } from './controls/layout';
 import { getEngine } from './engine/engine';
 import { AchievementTracker } from './game/achievements';
 import { beastSprite } from './game/bestiary';
 import { MEDAL_ICON, MEDAL_NAME } from './game/medals';
 import { OUTFITS, outfitUnlocked, resolveOutfit, unlockedOutfits } from './game/outfits';
 import { setPlayerOutfit } from './game/render/assets';
+import { volumeOf } from './game/settings';
 import {
   applyHomeData,
   createRealmSession,
@@ -59,6 +61,7 @@ import { MusicRoomModal } from './ui/MusicRoomModal';
 import { PauseModal } from './ui/PauseModal';
 import { TitleScreen } from './ui/TitleScreen';
 import { setLang, tr, trf } from './i18n';
+import { phoneLanguage } from './i18n/phoneLanguage';
 import { WorldMapModal } from './ui/WorldMapModal';
 
 const FIXED_DT = 1 / 60;
@@ -190,7 +193,7 @@ export const GameView: React.FC = () => {
   const applyStored = useCallback(async (p: SaveProgress, s: GameSettings) => {
     progressRef.current = p;
     settingsRef.current = s;
-    soundManager.setPreferences(s.soundEnabled, s.musicEnabled);
+    soundManager.setVolumes(volumeOf(s, 'sound') / 100, volumeOf(s, 'music') / 100);
     haptics.setEnabled(s.hapticsEnabled);
     setLang(s.language);
     setProgress(p);
@@ -203,7 +206,7 @@ export const GameView: React.FC = () => {
 
   useEffect(() => {
     void (async () => {
-      const [p, s] = await Promise.all([loadProgress(), loadSettings()]);
+      const [p, s] = await Promise.all([loadProgress(), loadSettings(phoneLanguage)]);
       await applyStored(p, s);
     })();
   }, [applyStored]);
@@ -360,7 +363,7 @@ export const GameView: React.FC = () => {
             if (inTitleRef.current) {
               stepRealmSession(sess, demoInput(sess.world.frame), viewW, LOGICAL_HEIGHT);
             } else {
-              const evs = stepRealmSession(sess, inputRef.current, viewW, LOGICAL_HEIGHT);
+              const evs = stepRealmSession(sess, inputRef.current, viewW, LOGICAL_HEIGHT, settingsRef.current.assistMode);
               if (evs.length > 0) handleEvents(evs);
               if (sess.world.music !== musicRef.current && !sess.world.cleared) playMusic(sess.world.music);
               // 3.32: the houses' layout changed: keep it in the progress
@@ -518,7 +521,9 @@ export const GameView: React.FC = () => {
     haptics.trigger('tick');
     const next: GameSettings = { ...settingsRef.current, ...patch };
     settingsRef.current = next;
-    soundManager.setPreferences(next.soundEnabled, next.musicEnabled);
+    soundManager.setVolumes(volumeOf(next, 'sound') / 100, volumeOf(next, 'music') / 100);
+    // So you hear how loud the effects are now
+    if (patch.soundVolume != null) soundManager.playSfx('coin');
     haptics.setEnabled(next.hapticsEnabled);
     setLang(next.language);
     setSettings(next);
@@ -536,6 +541,7 @@ export const GameView: React.FC = () => {
       <ArcadeTouchControls
         inputRef={inputRef}
         controlScale={settings.controlScale}
+        leftHanded={settings.leftHanded}
         visible={!inTitle && modalMode === 'none' && !mapOpen}
         labels={{
           a: tr('JUMP'),
@@ -694,10 +700,7 @@ const styles = StyleSheet.create({
   crashHint: { color: '#fecaca', fontSize: 9, marginTop: 3 },
   pauseBtn: {
     position: 'absolute',
-    top: 6,
-    left: 8,
-    width: 52,
-    height: 42,
+    ...CORNER_BUTTONS.pause,
     borderRadius: 10,
     backgroundColor: 'rgba(15, 23, 42, 0.88)',
     borderWidth: 1.5,
@@ -707,10 +710,7 @@ const styles = StyleSheet.create({
   },
   mapBtn: {
     position: 'absolute',
-    top: 54,
-    left: 8,
-    width: 52,
-    height: 40,
+    ...CORNER_BUTTONS.map,
     borderRadius: 10,
     backgroundColor: 'rgba(12, 74, 110, 0.92)',
     borderWidth: 1.5,

@@ -33,14 +33,17 @@ import {
   homeProgress,
   fragmentsCollected,
   saveRealmSession,
+  packInputBits,
   stepRealmSession,
   teleportRealmSession,
 } from '../src/game/realmBridge';
 import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, decodeBackup, encodeBackup, mergeProgress, recordRealmClear, sanitizeProgress, updateHome } from '../src/storage/saveStorage';
 import { MUSIC_TRACKS } from '../src/audio/trackList';
 import { MEDAL_NAME } from '../src/game/medals';
-import { getLang, hasTranslation, setLang, tr, trf } from '../src/i18n';
-import { ALL_BGM, ALL_SFX, REALM_COUNT, REALM_METAS, REALM_TILE, T, type GameEvent, type InputState, type RealmRecord, type SaveProgress } from '../src/game/types';
+import { CORNER_BUTTONS, NO_BUTTONS, controlLayout, readTouches } from '../src/controls/layout';
+import { changeVolume, sanitizeSettings, settingsFromText, volumeOf } from '../src/game/settings';
+import { getLang, hasTranslation, langFromLocales, setLang, tr, trf } from '../src/i18n';
+import { ALL_BGM, ALL_SFX, REALM_COUNT, REALM_METAS, REALM_TILE, T, type GameEvent, type GameSettings, type InputState, type RealmRecord, type SaveProgress } from '../src/game/types';
 
 let failures = 0;
 function check(cond: boolean, msg: string): void {
@@ -4105,6 +4108,134 @@ console.log('\n[Partidas guardadas]');
     mergedLost.length === 0 && merged.achievements.length === fxProgress.achievements.length && merged.highScore === fxProgress.highScore,
     'Save backup: restoring joins the progress and never loses medals, records, achievements or Bestiary counts'
   );
+}
+
+console.log('\n[Settings]');
+{
+  // What is saved: nothing the player chose is lost, and nothing broken gets through
+  const noPhone = () => {
+    throw new Error('asked for the phone language');
+  };
+  const es = () => langFromLocales([() => ['es-CL', 'en-CL']]);
+  const en = () => langFromLocales([() => ['en-US', 'es-ES']]);
+  const first = settingsFromText(null, es);
+  check(
+    first.language === 'es' && settingsFromText(null, en).language === 'en' && JSON.stringify({ ...first, language: 'en' }) === JSON.stringify(DEFAULT_SETTINGS),
+    'Settings: the first start is in Spanish on a phone in Spanish and in English otherwise, with everything else by default'
+  );
+  const fail = () => {
+    throw new Error('not here');
+  };
+  check(
+    langFromLocales([fail, () => undefined, () => 'es_MX']) === 'es' &&
+      langFromLocales([() => null, () => 'es']) === 'es' &&
+      langFromLocales([() => ['fr-FR', 'es-ES'], () => 'es-ES']) === 'en' &&
+      langFromLocales([() => 'est-EE']) === 'en' &&
+      langFromLocales([fail, () => 7, () => [], () => '']) === 'en' &&
+      langFromLocales([]) === 'en',
+    'Settings: the phone language takes the first one it can read, and English if none can be read'
+  );
+  const old = { soundEnabled: false, musicEnabled: true, hapticsEnabled: false, controlScale: 1.15, showCompass: false, outfit: 'jardinero' };
+  const oldBack = settingsFromText(JSON.stringify(old), noPhone);
+  check(
+    Object.entries(old).every(([k, v]) => oldBack[k as keyof GameSettings] === v) &&
+      oldBack.language === 'en' &&
+      oldBack.soundVolume === 100 &&
+      oldBack.musicVolume === 100 &&
+      !oldBack.leftHanded &&
+      !oldBack.assistMode,
+    'Settings: older settings keep every value, stay in English without a language, and the new options start off and at 100 %'
+  );
+  check(settingsFromText(JSON.stringify({ ...old, language: 'es' }), noPhone).language === 'es', 'Settings: a saved language is kept without asking the phone');
+  check(volumeOf(oldBack, 'sound') === 0 && volumeOf(oldBack, 'music') === 100, 'Settings: an old SFX: OFF is silence, an old Music: ON sounds as always');
+  const bad = sanitizeSettings({ soundEnabled: 'yes', musicVolume: 'loud', soundVolume: 1e9, controlScale: null, leftHanded: 1, assistMode: 'true', outfit: 5, language: 'fr' });
+  check(JSON.stringify(bad) === JSON.stringify(DEFAULT_SETTINGS), 'Settings: values that make no sense become the default ones');
+  check(
+    sanitizeSettings({ musicVolume: 60, soundVolume: -3 }).musicVolume === 50 && sanitizeSettings({ soundVolume: -3 }).soundVolume === 0 && sanitizeSettings({ controlScale: 9 }).controlScale === 1.3,
+    'Settings: a volume between two steps goes to the nearest one, and the size of the controls stays in range'
+  );
+  check(
+    [null, [], 'x', 3].every((v) => JSON.stringify(sanitizeSettings(v)) === JSON.stringify(DEFAULT_SETTINGS)) && JSON.stringify(settingsFromText('{oops', es)) === JSON.stringify(DEFAULT_SETTINGS),
+    'Settings: a damaged file gives the default settings'
+  );
+
+  // Volume steps: down to OFF and up again, each kind on its own
+  let s: GameSettings = { ...DEFAULT_SETTINGS };
+  const seen: number[] = [];
+  for (const dir of [-1, -1, -1, -1, -1, 1, 1, 1, 1, 1] as const) {
+    s = { ...s, ...changeVolume(s, 'music', dir) };
+    seen.push(volumeOf(s, 'music'));
+    if (seen.length === 5) check(!s.musicEnabled && s.soundEnabled, 'Settings: volume zero is the old OFF, so older versions understand it');
+  }
+  check(seen.join() === '75,50,25,0,0,25,50,75,100,100' && volumeOf(s, 'sound') === 100, 'Settings: the music goes 100, 75, 50, 25, OFF and back, and the effects do not change');
+
+  // Backup codes, new and old
+  const mine: GameSettings = { ...DEFAULT_SETTINGS, language: 'es', soundVolume: 25, musicVolume: 75, musicEnabled: false, leftHanded: true, assistMode: true, controlScale: 1.3 };
+  const round = decodeBackup(encodeBackup({ progress: DEFAULT_PROGRESS, settings: mine, realms: {} }));
+  check(JSON.stringify(round?.settings) === JSON.stringify(mine), 'Settings: a backup code brings back the volumes, the hand and the assist mode');
+  const oldCode = decodeBackup(encodeBackup({ progress: DEFAULT_PROGRESS, settings: old as GameSettings, realms: {} }));
+  check(JSON.stringify(oldCode?.settings) === JSON.stringify(oldBack), 'Settings: a backup code from an older version still works');
+
+  // Touch controls: every size, both hands and the notch on either side
+  const BTN = ['jump', 'run', 'fire', 'spin', 'build'] as const;
+  const ARROWS = [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]] as const;
+  const wrong: string[] = [];
+  for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430], [1194, 834]])
+    for (const [left, right] of [[0, 0], [59, 59], [59, 0], [0, 59]])
+      for (const scale of [1, 1.15, 1.3]) {
+        const at = (leftHanded: boolean) => controlLayout({ width, height, insets: { left, right, bottom: left || right ? 21 : 0 }, scale, leftHanded });
+        const mirror = controlLayout({ width, height, insets: { left: right, right: left, bottom: left || right ? 21 : 0 }, scale, leftHanded: false });
+        for (const hand of [false, true]) {
+          const l = at(hand);
+          const where = `${width}x${height} notch ${left}/${right} x${scale} ${hand ? 'left' : 'right'}-handed`;
+          for (const k of [...BTN, 'dpad'] as const) {
+            const b = l[k];
+            if (b.x - b.r < 8 || b.x + b.r > width - 8 || b.y - b.r < 0 || b.y + b.r > height) wrong.push(`${where}: ${k} off the screen`);
+            for (const [name, c] of Object.entries(CORNER_BUTTONS)) {
+              const gap = Math.hypot(Math.max(c.left - b.x, 0, b.x - c.left - c.width), Math.max(c.top - b.y, 0, b.y - c.top - c.height)) - b.r;
+              if (gap < 4) wrong.push(`${where}: ${k} under ${name}`);
+            }
+            if (hand && (Math.abs(b.x + mirror[k].x - width) > 0.01 || b.y !== mirror[k].y)) wrong.push(`${where}: ${k} is not mirrored`);
+          }
+          for (const k of BTN) {
+            const got = readTouches(l, [l[k]], NO_BUTTONS);
+            if (JSON.stringify(got) !== JSON.stringify({ ...NO_BUTTONS, [k]: true })) wrong.push(`${where}: touching ${k}`);
+          }
+          for (const [k, dx, dy] of ARROWS) {
+            const got = readTouches(l, [{ x: l.dpad.x + dx * l.dpad.r * 0.7, y: l.dpad.y + dy * l.dpad.r * 0.7 }, l.jump], NO_BUTTONS);
+            if (JSON.stringify(got) !== JSON.stringify({ ...NO_BUTTONS, [k]: true, jump: true })) wrong.push(`${where}: arrow ${k} with A`);
+          }
+        }
+      }
+  for (const w of wrong.slice(0, 8)) console.error('    ' + w);
+  check(wrong.length === 0, `Controls: with either hand, every size and the notch on either side, all buttons fit, answer and leave PAUSE and MAP free (${wrong.length} problems)`);
+
+  // Assist mode reaches the engine: two falls into the lava of R-8, one right after the other
+  const falls = (assist: boolean) => {
+    const g = createRealmSession(7, jsEngine);
+    const wait = (n: number) => {
+      for (let f = 0; f < n; f++) stepRealmSession(g, input(), 640, 360, assist);
+    };
+    wait(60);
+    const hp = g.world.player.hp;
+    const half: boolean[] = [];
+    for (let i = 0; i < 2; i++) {
+      Engine.pe_debug(g.handle, 5, (77 << 16) | 84);
+      wait(1);
+      half.push(!!g.world.player.halfHeart);
+    }
+    const out = { lost: hp - g.world.player.hp, half, on: g.world.player.assist };
+    stepRealmSession(g, input(), 640, 360, false);
+    const off = g.world.player.assist;
+    destroyRealmSession(g);
+    return { ...out, off };
+  };
+  const plain = falls(false);
+  const eased = falls(true);
+  check(plain.lost === 2 && !plain.on && !plain.half.includes(true), `Assist mode off: two falls into lava cost two hearts (${plain.lost})`);
+  check(eased.lost === 0 && eased.on === true && eased.half.join() === 'true,true' && eased.off === false, `Assist mode on: they cost half a heart (${eased.lost} whole ones), and it turns off at once`);
+  const all: InputState = { left: true, right: true, up: true, down: true, jump: true, run: true, fire: true, spin: true, build: true };
+  check(packInputBits(input(), true) === 512 && packInputBits(all) === 511 && packInputBits(all, true) === 1023, 'Assist mode: it travels in its own bit and presses no button');
 }
 
 console.log('\n[Casitas de la Aldea Raíz (3.32)]');

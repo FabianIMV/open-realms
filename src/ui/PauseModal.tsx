@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MEDAL_ICON, MEDAL_NAME, medalChecks, realmMedal } from '../game/medals';
+import { VOLUME_STEPS, changeVolume, volumeOf, type VolumeKind } from '../game/settings';
 import { REALM_METAS, type GameSettings, type RealmView } from '../game/types';
 import { LANG_LABEL, LANGS, tr } from '../i18n';
 import { useLang } from '../i18n/useLang';
@@ -166,6 +167,40 @@ export const PauseModal: React.FC<Props> = ({
     </>
   );
 
+  // − and + with room for a thumb: one under the other where the column is narrow
+  const prefsW = wide ? rightW : inner;
+  const volumeRow = (kind: VolumeKind, icon: string, label: string) => {
+    const v = volumeOf(settings, kind);
+    const step = (dir: 1 | -1, sign: string, off: boolean) => (
+      <Pressable
+        style={[styles.volumeBtn, off && styles.btnOff]}
+        disabled={off}
+        onPress={() => onUpdateSettings(changeVolume(settings, kind, dir))}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} ${sign}`}
+      >
+        <Text style={styles.volumeSign}>{sign}</Text>
+      </Pressable>
+    );
+    return (
+      <View style={[styles.volume, prefsW < 420 && styles.toggleWide, v > 0 && styles.toggleOn]}>
+        {step(-1, '−', v === 0)}
+        <View style={styles.volumeMid}>
+          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
+            {icon} {label}: {v === 0 ? onOff(false) : `${v}%`}
+          </Text>
+          <View style={styles.volumeBar}>
+            {VOLUME_STEPS.slice(1).map((s) => (
+              <View key={s} style={[styles.volumeTick, v >= s && styles.volumeTickOn]} />
+            ))}
+          </View>
+        </View>
+        {step(1, '+', v === VOLUME_STEPS[VOLUME_STEPS.length - 1])}
+      </View>
+    );
+  };
+
   const prefs = (
     <>
       <Text style={styles.sectionLabel}>{tr('SETTINGS')}</Text>
@@ -178,22 +213,8 @@ export const PauseModal: React.FC<Props> = ({
             🌍 {tr('Language')}: {LANG_LABEL[lang]}
           </Text>
         </Pressable>
-        <Pressable
-          style={[styles.toggle, settings.soundEnabled && styles.toggleOn]}
-          onPress={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
-        >
-          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
-            🔊 {tr('SFX')}: {onOff(settings.soundEnabled)}
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.toggle, settings.musicEnabled && styles.toggleOn]}
-          onPress={() => onUpdateSettings({ musicEnabled: !settings.musicEnabled })}
-        >
-          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
-            🎵 {tr('Music')}: {onOff(settings.musicEnabled)}
-          </Text>
-        </Pressable>
+        {volumeRow('music', '🎵', tr('Music'))}
+        {volumeRow('sound', '🔊', tr('SFX'))}
         <Pressable
           style={[styles.toggle, settings.hapticsEnabled && styles.toggleOn]}
           onPress={() => onUpdateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
@@ -211,11 +232,30 @@ export const PauseModal: React.FC<Props> = ({
           </Text>
         </Pressable>
         <Pressable
-          style={[styles.toggle, styles.toggleWide, settings.controlScale > 1.01 && styles.toggleOn]}
+          style={[styles.toggle, settings.controlScale > 1.01 && styles.toggleOn]}
           onPress={() => onUpdateSettings({ controlScale: nextControlScale(settings.controlScale) })}
         >
           <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
             🎮 {tr('Controls')}: {controlScaleLabel(settings.controlScale)}
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.toggle, settings.leftHanded && styles.toggleOn]}
+          onPress={() => onUpdateSettings({ leftHanded: !settings.leftHanded })}
+        >
+          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
+            ↔️ {tr('Left-handed')}: {onOff(settings.leftHanded)}
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.toggle, styles.toggleWide, settings.assistMode && styles.toggleOn]}
+          onPress={() => onUpdateSettings({ assistMode: !settings.assistMode })}
+        >
+          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
+            🤝 {tr('Assist mode')}: {onOff(settings.assistMode)}
+          </Text>
+          <Text style={styles.toggleHelp}>
+            {tr('Explore at your own pace: only every second hit costs a heart, you get a longer break after each hit and you keep all your orbs if you fall. Medals and achievements count just the same.')}
           </Text>
         </Pressable>
       </View>
@@ -436,6 +476,24 @@ const styles = StyleSheet.create({
   },
   toggleWide: { flexBasis: '100%' },
   toggleOn: { borderColor: '#38bdf8', backgroundColor: '#0c4a6e' },
+  toggleHelp: { color: '#cbd5e1', fontSize: 10, lineHeight: 13, marginTop: 4, textAlign: 'center' },
+  volume: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    backgroundColor: '#1e293b',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  volumeBtn: { width: 46, minHeight: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(56, 189, 248, 0.22)' },
+  volumeSign: { color: '#ffffff', fontSize: 18, fontWeight: '900', lineHeight: 22 },
+  volumeMid: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  volumeBar: { flexDirection: 'row', gap: 3, marginTop: 4 },
+  volumeTick: { width: 16, height: 4, borderRadius: 2, backgroundColor: '#475569' },
+  volumeTickOn: { backgroundColor: '#38bdf8' },
   toggleTxt: { color: '#f8fafc', fontSize: 11, fontWeight: '800' },
   backupHelp: { color: '#94a3b8', fontSize: 9.5, lineHeight: 13, marginBottom: 6 },
   restoreBox: { marginTop: 8, flexDirection: 'row', gap: 8, alignItems: 'stretch' },

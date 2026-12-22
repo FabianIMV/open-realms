@@ -274,8 +274,9 @@ impl RealmWorld {
             e.on_ground = false;
             e.dir = facing;
         }
+        let mercy = if hit { self.hurt_mercy() } else { 40 };
         let p = &mut self.player;
-        p.invuln = p.invuln.max(if hit { 75 } else { 40 });
+        p.invuln = p.invuln.max(mercy);
         if hit {
             p.vy = -6.0;
             p.vx = -facing * 4.0;

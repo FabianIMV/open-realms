@@ -430,7 +430,7 @@ impl RealmWorld {
         // Sin pararrayos: daña lo que esté en la columna a cielo abierto
         let p = &self.player;
         if (self.pcx() - target).abs() < 22.0 && p.y + p.h > s.top && p.y < bottom {
-            self.player.invuln = 0;
+            self.pierce_mercy();
             self.hurt_player(events, target);
             self.show_hint(
                 "Lightning! When you see the warning, move... or stand next to a lightning rod",

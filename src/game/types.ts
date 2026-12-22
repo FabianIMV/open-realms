@@ -1297,6 +1297,10 @@ export interface PlayerView {
   hp: number;
   maxHp: number;
   invuln: number;
+  /** Assist mode is on in the engine (it sends this only while it is) */
+  assist?: boolean;
+  /** Assist mode: the last hit cost no heart, the next one will */
+  halfHeart?: boolean;
   /** Fotogramas restantes de Estrella Prisma (invencible) */
   starTimer: number;
   climbing: boolean;
@@ -2706,8 +2710,15 @@ export interface SaveProgress {
 export interface GameSettings {
   soundEnabled: boolean;
   musicEnabled: boolean;
+  /** Volume in percent, one of `VOLUME_STEPS` (heard only while it's enabled) */
+  soundVolume: number;
+  musicVolume: number;
   hapticsEnabled: boolean;
   controlScale: number;
+  /** The D-pad on the right and the action buttons on the left */
+  leftHanded: boolean;
+  /** Easier hits and no orbs lost: goes to the engine with every step (bit 512) */
+  assistMode: boolean;
   showCompass: boolean;
   /** Vestuario: id del traje elegido (si está bloqueado se usa el clásico) */
   outfit: string;

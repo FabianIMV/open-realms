@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sanitizeBestiary } from '../game/bestiary';
+import { DEFAULT_SETTINGS, sanitizeSettings, settingsFromText } from '../game/settings';
 import { REALM_COUNT, type GameSettings, type RealmRecord, type SaveProgress } from '../game/types';
+import type { Lang } from '../i18n';
 
 const PROGRESS_KEY = '@reinos_abiertos_rust_progress_v3';
 const SETTINGS_KEY = '@reinos_abiertos_rust_settings_v2';
@@ -50,15 +52,7 @@ export const DEFAULT_PROGRESS: SaveProgress = {
   realms: Object.fromEntries(Array.from({ length: REALM_COUNT }, (_, i) => [i, emptyRecord()])),
 };
 
-export const DEFAULT_SETTINGS: GameSettings = {
-  soundEnabled: true,
-  musicEnabled: true,
-  hapticsEnabled: true,
-  controlScale: 1.0,
-  showCompass: true,
-  outfit: 'clasico',
-  language: 'en',
-};
+export { DEFAULT_SETTINGS };
 
 export function sanitizeProgress(parsed: Partial<SaveProgress> = {}): SaveProgress {
   const realms: SaveProgress['realms'] = { ...DEFAULT_PROGRESS.realms };
@@ -190,14 +184,10 @@ export async function saveProgress(progress: SaveProgress): Promise<void> {
   }
 }
 
-export async function loadSettings(): Promise<GameSettings> {
+/** `phoneLanguage` is only asked on the very first start (nothing saved yet) */
+export async function loadSettings(phoneLanguage: () => Lang = () => 'en'): Promise<GameSettings> {
   try {
-    const raw = await AsyncStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    const merged = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<GameSettings>) };
-    if (typeof merged.outfit !== 'string') merged.outfit = DEFAULT_SETTINGS.outfit;
-    if (merged.language !== 'en' && merged.language !== 'es') merged.language = DEFAULT_SETTINGS.language;
-    return merged;
+    return settingsFromText(await AsyncStorage.getItem(SETTINGS_KEY), phoneLanguage);
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -328,10 +318,7 @@ export function decodeBackup(code: string): SaveBackup | null {
       const idx = Number(k);
       if (Number.isInteger(idx) && idx >= 0 && idx < REALM_COUNT && typeof v === 'string' && v.length > 0) realms[idx] = v;
     }
-    const settings = { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) };
-    if (typeof settings.outfit !== 'string') settings.outfit = DEFAULT_SETTINGS.outfit;
-    if (settings.language !== 'en' && settings.language !== 'es') settings.language = DEFAULT_SETTINGS.language;
-    return { progress: sanitizeProgress(raw.progress), settings, realms };
+    return { progress: sanitizeProgress(raw.progress), settings: sanitizeSettings(raw.settings), realms };
   } catch {
     return null;
   }
