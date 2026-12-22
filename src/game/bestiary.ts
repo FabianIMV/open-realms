@@ -206,7 +206,7 @@ export const GUARDIANS: GuardianInfo[] = [
   { kind: 'royal_hornet', name: 'ROYAL HORNET', realm: 34, sprite: 'b_royal_hornet0', tip: 'A crowned hornet that hovers over the Royal Comb and darts down to sting. Stomps bounce off while it flies: shoot honey (X) to gum its wings so it drops drowsy onto the floor, then stomp it before it shakes the honey loose!' },
   { kind: 'steam_nautilus', name: 'STEAM NAUTILUS', realm: 35, sprite: 'b_steam_nautilus0', tip: 'A brass-shelled nautilus that glides over the caldera vents and spits steam. Its shell shrugs off stomps: turn the geysers ON (Y) when it passes over a vent to flip it upside down, then stomp its exposed belly!' },
   { kind: 'prism_gargoyle', name: 'PRISM GARGOYLE', realm: 36, sprite: 'b_prism_gargoyle0', tip: 'A winged cathedral sentinel wrapped in a colored crystal shield. Shift your lens (X) to match the color of its aura and fire a Prism Ray (Y) to shatter the shield—then stomp it while it lies dazed!' },
-  { kind: 'grand_alembic', name: 'GRAND ALEMBIC', realm: 37, sprite: 'b_grand_alembic0', tip: 'A towering copper still that hops around the Transmutation Vault and splashes fumes. Stomps clang off its lid: toss a Transmute Flask (X) into its dome to make it foam over dizzy, then stomp it while it bubbles!' },
+  { kind: 'grand_alembic', name: 'GRAND ALEMBIC', realm: 37, sprite: 'b_grand_alembic0', tip: 'A towering copper still with its lid clamped shut. When the lid rattles and opens, toss a Transmute Flask (X) in to make it foam over, then stomp it. Half beaten, it leaps, sends waves along the floor and takes two flasks!' },
 ];
 
 const BY_KIND = new Map<string, BeastInfo>(BEASTS.map((b) => [b.kind, b]));

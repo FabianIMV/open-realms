@@ -598,6 +598,7 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         fizz_used: false,
         fizz_timer: 0,
         alembic_dir: -1.0,
+        alembic_room: 0,
         flasks_thrown: 0,
         acid_cured: 0,
         cauldrons_lit: 0,

@@ -3859,6 +3859,8 @@ pub struct RealmWorld {
     pub fizz_used: bool,
     pub fizz_timer: i32,
     pub alembic_dir: f32,
+    /// Flasks the Grand Alembic still takes before it foams over (two in phase 2)
+    pub alembic_room: i32,
     /// R-38 counters (saved under "alquimia")
     pub flasks_thrown: i32,
     pub acid_cured: i32,

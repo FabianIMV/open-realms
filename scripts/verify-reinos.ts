@@ -3503,6 +3503,8 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
   const LAG = 12;
   const w = s.world;
   const seen: DuelView[] = [];
+  // Where each shot was a frame ago: the view doesn't carry its full speed
+  let before = new Map<number, { x: number; y: number }>();
   const moments = new Set<string>();
   let hits = 0;
   let hp = w.player.hp;
@@ -3515,8 +3517,12 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
       gy: g.y,
       state: g.state,
       color: w.gargoyleColor,
-      shots: w.projectiles.map((p) => ({ x: p.x, y: p.y, vx: p.vx, vy: p.vy })),
+      shots: w.projectiles.map((p) => {
+        const last = before.get(p.id) ?? p;
+        return { x: p.x, y: p.y, vx: p.x - last.x, vy: p.y - last.y };
+      }),
     });
+    before = new Map(w.projectiles.map((p) => [p.id, { x: p.x, y: p.y }]));
     moments.add(`${g.phase}:${g.state}`);
     const v = seen[Math.max(0, seen.length - 1 - LAG)];
     const px = w.player.x + w.player.w / 2;
@@ -3529,7 +3535,8 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
     if (w.player.hp < hp) hits++;
     hp = w.player.hp;
   }
-  return { won: w.guardian!.defeated, seconds: f / 60, hits, moments };
+  // (falling to a furious guardian ends its fury too: that isn't a win)
+  return { won: w.guardian!.defeated && w.player.hp > 0, seconds: f / 60, hits, moments };
 }
 
 // R-37 Prism Citadel (3.47): X cycles Ruby/Emerald/Sapphire lens,
@@ -3589,6 +3596,7 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
     }
     let pressX = 0;
     let pressY = 0;
+    let pace = 100;
     const r = duel(d, (v, danger) => {
       const px = dw.player.x + dw.player.w / 2;
       const dx = v.gx - px;
@@ -3601,7 +3609,12 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
       }
       if (v.state === 3) return { go: dx, jump: Math.abs(dx) < 80 ? 16 : 0, keys };
       if (v.state === 5) return { go: dw.player.onGround ? 0 : -dx, jump: Math.abs(dx) < 230 ? 20 : 0, keys };
-      if (v.state === 4) return { go: danger || Math.abs(dx) < 30 ? (px < 217 * REALM_TILE ? 100 : -100) : 0, keys };
+      if (v.state === 4) {
+        // Never stand still under the rain: walk from end to end
+        if (px < 201 * REALM_TILE) pace = 100;
+        else if (px > 233 * REALM_TILE) pace = -100;
+        return { go: pace, keys };
+      }
       if (dw.lens !== v.color) pressX ||= dw.lensCool === 0 ? 6 : 0;
       else if (Math.abs(dx) < 40 && dw.prismCool === 0) pressY ||= 12;
       return { go: Math.abs(dx) > 26 ? dx : 0, jump: danger ? 14 : 0, keys };
@@ -3622,7 +3635,7 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
   const w = s.world;
   check(w.realm === 'alchemy' && w.name === "ALCHEMIST'S CELLAR" && w.code === 'R-38', "R-38: Alchemist's Cellar");
   const count = (t: number) => w.tiles.filter((v) => v === t).length;
-  check(count(T.ACID_POOL) >= 30 && count(T.CAULDRON) >= 2 && count(T.RUNE_GATE) >= 12, `R-38: acid pools, cauldrons and rune gates`);
+  check(count(T.ACID_POOL) >= 30 && count(T.CAULDRON) >= 4 && count(T.RUNE_GATE) >= 12, `R-38: acid pools, cauldrons and rune gates`);
   for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
   check(w.guardian?.kind === 'grand_alembic' && w.guardian.name === 'GRAND ALEMBIC', 'R-38: guardian Grand Alembic');
   for (const k of ['flask_slime', 'homunculus', 'fume_bat', 'mortar_golem'] as const) check(w.enemies.some((e) => e.kind === k), `R-38: ${k}`);
@@ -3635,8 +3648,8 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
     return evs;
   };
   const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
-  // X tosses flask into acid vat at cols 66..79
-  put(63, 74);
+  // X tosses flask into acid vat at cols 101..108
+  put(98, 32);
   idle(10);
   stepRealmSession(s, input({ right: true }), 700, 360);
   let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
@@ -3648,7 +3661,7 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
   check(sfx(evs, 'fizz_boost') && w.fizzUsed && w.player.vy < -5, 'R-38: Y mid-air Fizz Boost launches upward');
   // Debug 34 foams Grand Alembic, then stomp hurts it
   Engine.pe_debug(s.handle, 3, 0);
-  put(262, 74);
+  put(250, 78);
   idle(10);
   check(Engine.pe_debug(s.handle, 34, 2) === 1, 'R-38: debug 34 foams Grand Alembic');
   idle(15);
@@ -3658,6 +3671,46 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
   idle(30);
   check(w.guardian!.hp < hp0, `R-38: you stomp the foaming Grand Alembic (${w.guardian!.hp}/${hp0})`);
   destroyRealmSession(s);
+
+  // The whole fight with real buttons: keep away, toss a flask while the lid
+  // is open, stomp it, get out from under its leap and jump over the waves
+  for (const fury of [false, true]) {
+    const d = createRealmSession(ALCHEMY, jsEngine);
+    const dw = d.world;
+    Engine.pe_debug(d.handle, 3, 0);
+    if (fury) {
+      Engine.pe_debug(d.handle, 10, 0);
+      Engine.pe_debug(d.handle, 5, (Math.floor(dw.gongX / REALM_TILE) << 16) | Math.round(dw.gongY / REALM_TILE));
+      for (let f = 0; f < 120; f++) stepRealmSession(d, input(), 700, 360);
+      stepRealmSession(d, input({ up: true }), 700, 360);
+      stepRealmSession(d, input(), 700, 360);
+      check(dw.fury, 'R-38: the gong brings the Grand Alembic back furious');
+    } else {
+      Engine.pe_debug(d.handle, 5, (257 << 16) | 78);
+    }
+    // Which way it runs from the leap (from a corner, under it)
+    let flee = 0;
+    const r = duel(d, (v, danger, f) => {
+      const px = dw.player.x + dw.player.w / 2;
+      const dx = v.gx - px;
+      const away = px < 243 * REALM_TILE ? 100 : px > 283 * REALM_TILE ? -100 : -dx;
+      const jump = danger ? 14 : 0;
+      if (v.state === 3) return { go: dx, jump: Math.abs(dx) < 80 ? 16 : 0 };
+      if (v.state !== 5 && v.state !== 6) flee = 0;
+      else if (flee === 0) flee = dx > 0 && px < 247 * REALM_TILE ? 100 : dx < 0 && px > 279 * REALM_TILE ? -100 : -dx;
+      if (v.state === 6) return { go: flee, jump, keys: { run: Math.abs(flee) === 100 } };
+      if (v.state !== 1) return { go: Math.abs(dx) < 150 ? away : 0, jump };
+      if (Math.abs(dx) > 250) return { go: dx, jump };
+      if (Math.abs(dx) < 70) return { go: away, jump };
+      const facing = dx > 0 === dw.player.facing > 0;
+      return { go: facing ? 0 : dx, jump, keys: { fire: facing && dw.flaskCool === 0 && f % 2 === 0 } };
+    });
+    const name = fury ? 'the furious Grand Alembic' : 'the Grand Alembic';
+    check(r.won, `R-38: ${name} falls to real buttons (${r.seconds.toFixed(1)} s, ${r.hits} hits taken)`);
+    check(r.seconds >= 20 && r.seconds < 120, `R-38: ${name} lasts a while (${r.seconds.toFixed(1)} s)`);
+    check(['2:6', '2:5', '2:3', '2:4'].every((k) => r.moments.has(k)) && (fury || r.moments.has('1:4')), `R-38: ${name} leaps in phase 2 and gets back up after every daze`);
+    destroyRealmSession(d);
+  }
 }
 
 // Wonders (3.41): every now and then something wonderful happens in any

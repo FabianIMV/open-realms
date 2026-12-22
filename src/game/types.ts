@@ -2114,6 +2114,8 @@ export interface RealmView {
   fizzUsed: boolean;
   fizzTimer: number;
   alembicDir: number;
+  /** Flasks the Grand Alembic still takes before it foams over */
+  alembicRoom: number;
   flasks: number[];
   flasksThrown: number;
   acidCured: number;

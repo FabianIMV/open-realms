@@ -3085,10 +3085,12 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fCabinet = a.frames.get('bg_cabinet');
   const fCitadel = a.frames.get('bg_citadel');
   const fCitadelWin = a.frames.get('bg_citadel_window');
+  const fCellar = a.frames.get('bg_cellar');
+  const fCellarNiche = a.frames.get('bg_cellar_niche');
   // Pared de fondo de huecos cerrados, tapones abiertos y pozos (3.11.1)
   const wallMask = backdropMask(w);
   const fWall =
-    w.realm === 'roots' ? fCave : w.realm === 'magnet' ? fMetal : w.realm === 'storm' ? fStone : w.realm === 'ice' ? fIce : w.realm === 'volcano' ? fLavaCave : w.realm === 'mirror' ? fPalace : w.realm === 'bubble' ? fSoap : w.realm === 'lantern' ? fForest : w.realm === 'garden' ? fAnthill : w.realm === 'observatory' ? fStone : w.realm === 'citadel' ? fCitadel : fWood;
+    w.realm === 'roots' ? fCave : w.realm === 'magnet' ? fMetal : w.realm === 'storm' ? fStone : w.realm === 'ice' ? fIce : w.realm === 'volcano' ? fLavaCave : w.realm === 'mirror' ? fPalace : w.realm === 'bubble' ? fSoap : w.realm === 'lantern' ? fForest : w.realm === 'garden' ? fAnthill : w.realm === 'observatory' ? fStone : w.realm === 'citadel' ? fCitadel : w.realm === 'alchemy' ? fCellar : fWood;
   const wallSolid = (t: number) => isSolidTile(t) && t !== T.BRAZIER && t !== T.BELL;
   for (let r = r0; r <= r1; r++) {
     for (let cc = c0; cc <= c1; cc++) {
@@ -3236,6 +3238,13 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       if (wallMask[r * w.cols + cc]) {
         // R-11: sobre el suelo (torre, árbol) madera; bajo tierra, la cueva del bosque
         batch.add(w.realm === 'lantern' && r <= 80 ? fWood : fWall, cc * TS, r * TS);
+        continue;
+      }
+      if (w.realm === 'alchemy') {
+        // R-38: brick below the yard, with a bottle niche here and there; the
+        // Moonlight Well stays open to the sky
+        const well = cc >= 320 && cc <= 332 && r < 66;
+        if (r > 16 && !well) batch.add(cc % 9 === 4 && r % 5 === 2 ? fCellarNiche : fCellar, cc * TS, r * TS);
         continue;
       }
       if (w.realm === 'citadel') {
@@ -4978,9 +4987,18 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           diamond(c, gx + Math.cos(ang) * 24, g.y + 2 + Math.sin(ang) * 5, 3, '#4ade80');
         }
         arc(c, gx, g.y - 12, 12, '#4ade80', 3, Math.min(1, g.stun / 210) * 360);
-      } else if (g.state === 1 && t % 10 < 6) {
-        text(c, font, '!', gx - 3, g.y - 12, '#4ade80', 0.9);
+      } else if (g.state === 5) {
+        // The lid rattles: get ready
+        for (const side of [-1, 1]) circle(c, gx + side * (12 + (t % 8)), g.y - 2 - (t % 8), 3, '#e2e8f0');
+        if (t % 8 < 5) text(c, font, '!', gx - 3, g.y - 14, '#fde047', 1);
+      } else if (g.state === 1) {
+        // Open: an arrow into its mouth
+        const ay = g.y - 26 + Math.sin(t * 0.25) * 4;
+        rect(c, gx - 2, ay - 8, 4, 8, '#4ade80');
+        for (let k = 0; k < 6; k++) rect(c, gx - 6 + k, ay + k, 12 - k * 2, 1, '#4ade80');
       }
+      // The flasks it still takes
+      if (g.state !== 3 && g.state !== 4) for (let k = 0; k < w.alembicRoom; k++) circle(c, gx + (k - (w.alembicRoom - 1) / 2) * 14, g.y + g.h + 8, 4, '#4ade80');
     }
     if (g.kind === 'thunder_rhino') {
       if (g.state === 3) {
@@ -6755,15 +6773,22 @@ function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH:
   } else if (
     w.realm === 'savanna' ||
     w.realm === 'apiary' ||
-    w.realm === 'caldera' ||
-    w.realm === 'alchemy'
+    w.realm === 'caldera'
   ) {
-    // R-34..R-38: fish in the twin ponds (west camp & east overlook)
+    // R-34..R-36: fish in the twin ponds (west camp & east overlook)
     const west = w.cameraX < 200 * TS;
     x0 = (west ? 40.3 : 330.3) * TS;
     x1 = (west ? 43.7 : 334.7) * TS;
     y0 = 74.4 * TS;
     y1 = 76.6 * TS;
+    n = 3;
+  } else if (w.realm === 'alchemy') {
+    // R-38: fish in the pond of the yard and in the one behind the well
+    const yard = w.cameraY < 40 * TS;
+    x0 = (yard ? 28.3 : 341.3) * TS;
+    x1 = (yard ? 31.7 : 345.7) * TS;
+    y0 = (yard ? 16.4 : 78.4) * TS;
+    y1 = (yard ? 18.6 : 80.6) * TS;
     n = 3;
   } else if (w.realm === 'citadel') {
     // R-37: fish in the ponds of the Rose Courtyard and the Twilight Cloister

@@ -1118,6 +1118,7 @@ impl RealmWorld {
             j.kb("fizzUsed", self.fizz_used);
             j.kint("fizzTimer", self.fizz_timer as i64);
             j.kint("alembicDir", if self.alembic_dir < 0.0 { -1 } else { 1 });
+            j.kint("alembicRoom", self.alembic_room as i64);
             j.key("flasks");
             j.ch('[');
             for (k, f) in self.flasks.iter().enumerate() {

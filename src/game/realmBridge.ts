@@ -422,6 +422,7 @@ interface StepDelta {
   fizzUsed?: boolean;
   fizzTimer?: number;
   alembicDir?: number;
+  alembicRoom?: number;
   flasks?: number[];
   flasksThrown?: number;
   acidCured?: number;
@@ -916,6 +917,7 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     fizzUsed: false,
     fizzTimer: 0,
     alembicDir: -1,
+    alembicRoom: 0,
     flasks: [],
     flasksThrown: 0,
     acidCured: 0,
@@ -1377,6 +1379,7 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.fizzUsed = d.fizzUsed ?? false;
   w.fizzTimer = d.fizzTimer ?? 0;
   w.alembicDir = d.alembicDir ?? -1;
+  w.alembicRoom = d.alembicRoom ?? 0;
   w.flasks = d.flasks ?? [];
   w.flasksThrown = d.flasksThrown ?? 0;
   w.acidCured = d.acidCured ?? 0;

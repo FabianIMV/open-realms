@@ -361,6 +361,8 @@ impl RealmWorld {
         g.stun = GARG_DAZE[ph];
         g.vx = 0.0;
         let (gx, gy) = (g.x + g.w * 0.5, g.y);
+        // Its shards break too, so the way to the stomp is clear
+        self.projectiles.retain(|p| p.player_owned || p.kind != ProjectileKind::Shard);
         self.gargoyle_drops += 1;
         self.shake = self.shake.max(6.0);
         self.text(gx, gy - 14.0, "SHIELD SHATTERED!", lens_color_fx(self.gargoyle_color));

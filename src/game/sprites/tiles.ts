@@ -4048,6 +4048,23 @@ export function buildTileArt(): TileArt[] {
     rg.rect(0, 7, S, 2, hex('#fda4af'));
     add('t_reef_gate', rg);
   }
+  // R-38: the cellar's back walls, mossy brick with bottle niches
+  for (const niche of [false, true]) {
+    const bg = canvas();
+    speckle(bg, 1161, hex('#1d2b2b'), hex('#192525'), hex('#233434'), 0.12, 0.1);
+    bg.rect(0, 7, S, 1, hex('#152020'));
+    bg.rect(0, 15, S, 1, hex('#152020'));
+    bg.rect(3, 0, 1, 7, hex('#152020'));
+    bg.rect(11, 8, 1, 7, hex('#152020'));
+    if (niche) {
+      bg.rect(3, 2, 10, 11, hex('#111a1a'));
+      bg.rect(3, 12, 10, 1, hex('#3a4a42'));
+      bg.rect(5, 8, 2, 4, hex('#1f6b4c'));
+      bg.rect(9, 7, 3, 5, hex('#5a3f7d'));
+      bg.rect(10, 5, 1, 2, hex('#5a3f7d'));
+    }
+    add(niche ? 'bg_cellar_niche' : 'bg_cellar', bg);
+  }
   // ---------------------------------------------------------------------------
   // R-37 PRISM CITADEL tiles
   // ---------------------------------------------------------------------------

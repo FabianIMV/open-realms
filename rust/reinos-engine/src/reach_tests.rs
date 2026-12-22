@@ -86,6 +86,12 @@ fn moves(realm: RealmId) -> Vec<Move> {
                 }
             }
             tools.push(Move { jump: true, y: 18, ..Default::default() });
+            // A flask thrown from the top of a boost
+            for dir in [-1, 1] {
+                for x in [24, 30, 38] {
+                    tools.push(Move { dir, to: 2, jump: true, x: [x, 0], y: 18, ..Default::default() });
+                }
+            }
         }
         _ => {}
     }
@@ -327,6 +333,35 @@ fn everything_can_be_reached(level: usize) {
 #[test]
 fn every_treasure_of_the_citadel_is_reached_with_real_moves() {
     everything_can_be_reached(36);
+}
+
+#[test]
+fn every_treasure_of_the_cellar_is_reached_with_real_moves() {
+    everything_can_be_reached(37);
+}
+
+/// An old save may come back to the first shrine of the new layout with
+/// everything collected and the guardian beaten: with every gate still shut,
+/// each shrine and the portal can be walked to, and nothing else answers ▲ there
+#[test]
+fn a_finished_save_can_still_walk_the_new_layouts() {
+    for level in [36, 37] {
+        let mut e = Explorer::new(level);
+        e.w.fragments.iter_mut().for_each(|f| f.taken = true);
+        e.w.pickups.iter_mut().for_each(|p| p.taken = true);
+        e.w.chests.iter_mut().for_each(|c| c.opened = true);
+        e.w.secrets.iter_mut().for_each(|s| s.found = true);
+        e.run(true);
+        let left = e.missing();
+        assert!(left.is_empty(), "R-{}: {left:?}", level + 1);
+
+        let w = build_realm_world(level);
+        let apart = |x: f32, y: f32, d: f32| (x - w.portal_x).abs() >= 36.0 + d || (y - w.portal_y).abs() >= 96.0;
+        assert!(w.npcs.iter().all(|n| apart(n.x, n.y, 52.0)), "R-{}: villager at the portal", level + 1);
+        assert!(w.home.doors.iter().all(|d| apart(d.0, d.1, 20.0)), "R-{}: door at the portal", level + 1);
+        assert!(w.brawls.iter().all(|b| apart(b.x, b.y, 34.0)), "R-{}: brawl at the portal", level + 1);
+        assert!(apart(w.gong_x, w.gong_y, 34.0), "R-{}: gong at the portal", level + 1);
+    }
 }
 
 /// Saves point at treasures by index: a new layout keeps how many of each
