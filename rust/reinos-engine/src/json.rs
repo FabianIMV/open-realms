@@ -1420,6 +1420,11 @@ impl RealmWorld {
         j.kint("hp", p.hp as i64);
         j.kint("maxHp", p.max_hp as i64);
         j.kint("invuln", p.invuln as i64);
+        // Assist mode: the client draws the half heart (sent only while it's on)
+        if self.assist {
+            j.kb("assist", true);
+            j.kb("halfHeart", self.assist_half_lost());
+        }
         j.kint("starTimer", p.star_timer as i64);
         j.kb("climbing", p.climbing);
         j.kb("swimming", p.swimming);

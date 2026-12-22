@@ -206,6 +206,8 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         talk_npc: -1,
         quest: None,
         prev_build: false,
+        assist: false,
+        assist_half: 0,
         blocks_placed: 0,
         pristine_tiles: Vec::new(),
         pristine_paint: Vec::new(),

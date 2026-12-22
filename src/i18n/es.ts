@@ -971,6 +971,7 @@ export const ES: Record<string, string> = {
   "You fell! The fury calmed down: ring the gong for a rematch": "¡Caíste! La furia se calmó: toca el gong para la revancha",
   "NIGHT FALLS: the firefly stairs glow and the shades come out": "CAE LA NOCHE: brillan las escaleras de luciérnagas y salen las sombras",
   "DAWN: the sunflowers boost you again": "AMANECE: los girasoles vuelven a impulsarte",
+  "You wake up at the shrine • your orbs are safe": "Despiertas en el santuario • tus orbes están a salvo",
   "OUT OF AIR! Look for bubble columns or swim to the surface": "¡SIN AIRE! Busca columnas de burbujas o sal a la superficie",
   "Lava burns! Cross it by jumping, with crates or with the Eruption (Y)": "¡La lava quema! Crúzala saltando, con cajas o con la Erupción (Y)",
   // Engine: sim/music.rs
@@ -1726,6 +1727,9 @@ export const ES: Record<string, string> = {
   "Vibration": "Vibración",
   "Compass": "Brújula",
   "Controls": "Controles",
+  "Left-handed": "Para zurdos",
+  "Assist mode": "Modo asistido",
+  "Explore at your own pace: only every second hit costs a heart, you get a longer break after each hit and you keep all your orbs if you fall. Medals and achievements count just the same.": "Explora a tu ritmo: solo uno de cada dos golpes cuesta un corazón, tienes más respiro después de cada golpe y conservas todos tus orbes si caes. Las medallas y los logros cuentan igual.",
   "✓ DONE": "✓ LISTO",
   "ON": "SÍ",
   "OFF": "NO",

@@ -2876,7 +2876,7 @@ function playerFrame(w: RealmView): string {
   const left = p.facing < 0 ? '_l' : '';
   const a = p.anim;
   let f: string;
-  if (p.deathTimer > 0 || (p.invuln > 60 && !p.onGround)) f = 'hurt';
+  if (p.deathTimer > 0 || (p.invuln > (p.assist ? 135 : 60) && !p.onGround)) f = 'hurt';
   else if (p.climbing || p.stuck !== 'none') f = Math.abs(p.vy) + Math.abs(p.vx) > 0.1 ? `climb${Math.floor(a / 8) % 2}` : 'climb0';
   else if (p.swimming) f = `swim${Math.floor(a / 12) % 2}`;
   else if (p.drillUp > 0) f = 'jump';
@@ -7676,10 +7676,12 @@ function formatFury(frames: number): string {
   return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 }
 
-function icon(c: SkCanvas, a: RenderAssets, name: string, x: number, y: number, scale = 2): void {
+function icon(c: SkCanvas, a: RenderAssets, name: string, x: number, y: number, scale = 2, part = 1): void {
   const f = a.frames.get(name);
   if (!f) return;
-  c.drawImageRectOptions(a.atlas, f.src, Skia.XYWHRect(x, y, f.w * scale, f.h * scale), a.sampling.filter, a.sampling.mipmap, a.spritePaint);
+  // `part`: how much of its width is drawn, from the left
+  const src = part === 1 ? f.src : Skia.XYWHRect(f.src.x, f.src.y, f.src.width * part, f.src.height);
+  c.drawImageRectOptions(a.atlas, src, Skia.XYWHRect(x, y, f.w * scale * part, f.h * scale), a.sampling.filter, a.sampling.mipmap, a.spritePaint);
 }
 
 /** Desplazamiento del HUD izquierdo (unidades lógicas) para los botones II / MAPA */
@@ -7699,7 +7701,11 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
   for (let i = 0; i < hearts; i++) {
     const name = i < p.hp ? 'h_heart_full' : 'h_heart_empty';
     const pulse = p.hp <= 2 && i < p.hp && Math.floor(w.frame / 15) % 2 === 0 ? -1 : 0;
-    icon(c, a, name, 56 + i * 17, 11 + pulse);
+    // Assist mode: a hit that cost no heart leaves the last one half full
+    if (p.halfHeart && i === p.hp - 1) {
+      icon(c, a, 'h_heart_empty', 56 + i * 17, 11 + pulse);
+      icon(c, a, name, 56 + i * 17, 11 + pulse, 2, 0.5);
+    } else icon(c, a, name, 56 + i * 17, 11 + pulse);
   }
   icon(c, a, 'h_orb', 56, 31);
   text(c, font, `${w.orbs}`, 70, 42, '#a5f3fc', s);

@@ -64,11 +64,15 @@ const SFX_VOLUME: Partial<Record<SfxId, number>> = {
   coin: 0.6,
 };
 
+function bgmLevel(track: BgmTrackId): number {
+  return track === 'boss' ? 0.5 : 0.42;
+}
+
 class RetroSoundManager {
   private initialized = false;
   private initPromise: Promise<void> | null = null;
   private dir: Directory | null = null;
-  private sfxPools = new Map<SfxId, { players: AudioPlayer[]; cursor: number }>();
+  private sfxPools = new Map<SfxId, { players: AudioPlayer[]; cursor: number; gain: number }>();
   private sfxQueue: SfxId[] = [];
   /** Música ya sintetizada en caché (el reproductor se crea al tocarla) */
   private bgmFiles = new Map<BgmTrackId, File>();
@@ -76,8 +80,9 @@ class RetroSoundManager {
   private pending: BgmTrackId[] = [];
   private synthBusy = false;
   private currentBgm: BgmTrackId | null = null;
-  private soundEnabled = true;
-  private musicEnabled = true;
+  /** The player's volumes, 0 (off) to 1, on top of each track's and effect's level */
+  private soundGain = 1;
+  private musicGain = 1;
   private paused = false;
   private lastSfxAt = new Map<SfxId, number>();
 
@@ -124,13 +129,13 @@ class RetroSoundManager {
     if (!f) return null;
     const p = createAudioPlayer({ uri: f.uri }, { keepAudioSessionActive: true, updateInterval: 1000 });
     p.loop = true;
-    p.volume = track === 'boss' ? 0.5 : 0.42;
+    p.volume = bgmLevel(track) * this.musicGain;
     this.bgmPlayers.set(track, p);
     return p;
   }
 
   /** Reproductores de un efecto: los crea (y sintetiza el WAV) si aún no están */
-  private sfxPool(id: SfxId): { players: AudioPlayer[]; cursor: number } | null {
+  private sfxPool(id: SfxId): { players: AudioPlayer[]; cursor: number; gain: number } | null {
     const have = this.sfxPools.get(id);
     if (have) return have;
     if (!this.dir) return null;
@@ -143,10 +148,10 @@ class RetroSoundManager {
     const players: AudioPlayer[] = [];
     for (let i = 0; i < n; i++) {
       const p = createAudioPlayer({ uri: f.uri }, { keepAudioSessionActive: true, updateInterval: 1000 });
-      p.volume = SFX_VOLUME[id] ?? 0.72;
+      p.volume = (SFX_VOLUME[id] ?? 0.72) * this.soundGain;
       players.push(p);
     }
-    const pool = { players, cursor: 0 };
+    const pool = { players, cursor: 0, gain: this.soundGain };
     this.sfxPools.set(id, pool);
     return pool;
   }
@@ -209,7 +214,7 @@ class RetroSoundManager {
           f.create({ overwrite: true });
           f.write(wav.bytes);
           this.attachBgm(track, f);
-          if (this.currentBgm === track && !this.paused && this.musicEnabled) this.startBgm(track);
+          if (this.currentBgm === track && !this.paused && this.musicGain > 0) this.startBgm(track);
         }
       } catch {
         // Si falla una pista seguimos con las demás
@@ -222,15 +227,26 @@ class RetroSoundManager {
     setTimeout(slice, 60);
   }
 
-  setPreferences(soundEnabled: boolean, musicEnabled: boolean): void {
-    this.soundEnabled = soundEnabled;
-    this.musicEnabled = musicEnabled;
-    if (!musicEnabled) this.stopAll();
-    else if (this.currentBgm && !this.paused) this.startBgm(this.currentBgm);
+  /** Volumes from 0 (off) to 1. The track that is playing changes at once and
+   *  goes on from where it was; the effects take theirs the next time they play. */
+  setVolumes(sound: number, music: number): void {
+    this.soundGain = sound;
+    const changed = music !== this.musicGain;
+    this.musicGain = music;
+    if (music <= 0) {
+      this.stopAll();
+      return;
+    }
+    try {
+      if (changed) for (const [track, p] of this.bgmPlayers) p.volume = bgmLevel(track) * music;
+      if (this.currentBgm && !this.paused && !this.bgmPlayers.get(this.currentBgm)?.playing) this.startBgm(this.currentBgm);
+    } catch {
+      // Ignorar carreras transitorias
+    }
   }
 
   playSfx(id: SfxId): void {
-    if (!this.soundEnabled || !this.initialized) return;
+    if (this.soundGain <= 0 || !this.initialized) return;
     // Evita amontonar el mismo efecto en el mismo instante
     const now = Date.now();
     if (now - (this.lastSfxAt.get(id) ?? 0) < 35) return;
@@ -238,6 +254,10 @@ class RetroSoundManager {
     try {
       const pool = this.sfxPool(id);
       if (!pool || pool.players.length === 0) return;
+      if (pool.gain !== this.soundGain) {
+        pool.gain = this.soundGain;
+        for (const p of pool.players) p.volume = (SFX_VOLUME[id] ?? 0.72) * this.soundGain;
+      }
       const player = pool.players[pool.cursor];
       pool.cursor = (pool.cursor + 1) % pool.players.length;
       void player.seekTo(0).then(() => player.play());
@@ -249,7 +269,7 @@ class RetroSoundManager {
   playBgm(track: BgmTrackId | null): void {
     if (track === this.currentBgm) {
       const p = track ? this.bgmPlayers.get(track) : null;
-      if (!p || p.playing || this.paused || !this.musicEnabled) return;
+      if (!p || p.playing || this.paused || this.musicGain <= 0) return;
     }
     this.currentBgm = track;
     this.stopAll();
@@ -259,7 +279,7 @@ class RetroSoundManager {
       this.pumpSynth();
       return;
     }
-    if (this.musicEnabled && !this.paused) this.startBgm(track);
+    if (this.musicGain > 0 && !this.paused) this.startBgm(track);
   }
 
   private startBgm(track: BgmTrackId): void {
@@ -268,7 +288,7 @@ class RetroSoundManager {
       const p = this.bgmPlayer(track);
       if (!p) return;
       void p.seekTo(0).then(() => {
-        if (this.currentBgm !== track) return;
+        if (this.currentBgm !== track || this.musicGain <= 0) return;
         p.loop = true;
         p.play();
       });
@@ -282,7 +302,7 @@ class RetroSoundManager {
     if (!this.currentBgm) return;
     try {
       if (paused) this.bgmPlayers.get(this.currentBgm)?.pause();
-      else if (this.musicEnabled) this.bgmPlayer(this.currentBgm)?.play();
+      else if (this.musicGain > 0) this.bgmPlayer(this.currentBgm)?.play();
     } catch {
       // Ignorar
     }

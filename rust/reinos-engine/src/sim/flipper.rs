@@ -1186,7 +1186,7 @@ mod tests {
         }
     }
 
-    const X: RealmInput = RealmInput { left: false, right: false, up: false, down: false, jump: false, run: false, fire: true, spin: false, build: false };
+    const X: RealmInput = RealmInput { left: false, right: false, up: false, down: false, jump: false, run: false, fire: true, spin: false, build: false, assist: false };
 
     fn press_side(w: &mut RealmWorld, side: i8, steer: f32) {
         let mut inp = RealmInput { left: steer < 0.0, right: steer > 0.0, ..Default::default() };
@@ -1248,9 +1248,9 @@ mod tests {
     const RAMP_C_T: i32 = 143;
     const RAMP_TOP_T: i32 = 52;
 
-    const Y: RealmInput = RealmInput { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: true, build: false };
-    const RIGHT: RealmInput = RealmInput { left: false, right: true, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false };
-    const LEFT: RealmInput = RealmInput { left: true, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false };
+    const Y: RealmInput = RealmInput { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: true, build: false, assist: false };
+    const RIGHT: RealmInput = RealmInput { left: false, right: true, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, assist: false };
+    const LEFT: RealmInput = RealmInput { left: true, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, assist: false };
 
     fn feet(w: &RealmWorld) -> f32 {
         (w.player.y + w.player.h) / TS

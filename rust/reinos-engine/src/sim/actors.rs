@@ -2617,7 +2617,7 @@ impl RealmWorld {
             self.fx(fxk::RING, gx, gy, fxc::ORANGE, 16);
             events.extend([RealmEvent::Sfx("slam"), RealmEvent::Haptic("heavy")]);
             if player_grounded && (px - gx).abs() < 170.0 && (py - gy).abs() < 80.0 {
-                self.player.invuln = 0;
+                self.pierce_mercy();
                 self.hurt_player(events, gx);
             }
         }

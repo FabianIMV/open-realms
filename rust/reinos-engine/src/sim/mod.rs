@@ -74,6 +74,9 @@ pub const COYOTE: i32 = 6;
 pub const BUFFER: i32 = 7;
 pub const MAGNET_LAUNCH: f32 = 18.0;
 pub const RETURN_HOLD_FRAMES: i32 = 100;
+/// Mercy after a hit (frames), and with assist mode on
+pub const HURT_MERCY: i32 = 75;
+pub const ASSIST_MERCY: i32 = 150;
 
 pub fn paint_fx(color: u8) -> u8 {
     match color {
@@ -534,14 +537,40 @@ impl RealmWorld {
         self.player.climbing = false;
         self.player.last_safe_x = self.player.x;
         self.player.last_safe_y = self.player.y;
+        self.assist_half = 0;
         let lost = (self.orbs / 10).min(15);
-        if lost > 0 {
+        if lost > 0 && self.assist {
+            self.show_hint("You wake up at the shrine • your orbs are safe", 200);
+        } else if lost > 0 {
             self.orbs -= lost;
             self.show_hint(
                 &format!("You wake up at the shrine • you lost {} orbs", lost),
                 200,
             );
         }
+    }
+
+    /// Mercy frames after a hit
+    pub fn hurt_mercy(&self) -> i32 {
+        if self.assist {
+            ASSIST_MERCY
+        } else {
+            HURT_MERCY
+        }
+    }
+
+    /// Dangers that hurt through the mercy frames (spikes, seas, lightning,
+    /// quakes, quicksand) call this right before `hurt_player`. With assist
+    /// mode on, the mercy frames protect from them too.
+    pub(super) fn pierce_mercy(&mut self) {
+        if !self.assist {
+            self.player.invuln = 0;
+        }
+    }
+
+    /// Assist mode: the last hit cost no heart, so the next one will
+    pub fn assist_half_lost(&self) -> bool {
+        self.assist && self.assist_half > 0 && self.assist_half == self.player.hp
     }
 
     pub fn hurt_player(&mut self, events: &mut Vec<RealmEvent>, src_x: f32) {
@@ -559,8 +588,15 @@ impl RealmWorld {
             self.release_host(events, true);
             return;
         }
-        self.player.hp -= 1;
-        self.player.invuln = 75;
+        if self.assist && !self.assist_half_lost() {
+            // Assist mode: only every second hit costs a heart
+            self.assist_half = self.player.hp;
+            self.sprite_clean = false;
+        } else {
+            self.assist_half = 0;
+            self.player.hp -= 1;
+        }
+        self.player.invuln = self.hurt_mercy();
         let px = self.pcx();
         self.player.vx = if px < src_x { -5.0 } else { 5.0 };
         self.player.vy = -6.0;
@@ -587,6 +623,11 @@ impl RealmWorld {
     pub fn step(&mut self, input: RealmInput, view_w: f32, view_h: f32) -> Vec<RealmEvent> {
         let mut events = Vec::new();
         self.frame += 1;
+        // Before anything rebuilds the input: assist mode is a setting, not a button
+        self.assist = input.assist;
+        if !self.assist {
+            self.assist_half = 0;
+        }
         // R-23: a possessed critter can't dash, drill or build; a ghost can't build
         let input = if self.realm == RealmId::Manor { self.manor_input(input) } else { input };
         let jump_pressed = input.jump && !self.prev_jump;
@@ -1500,7 +1541,7 @@ impl RealmWorld {
         let iron = self.possess_kind == manor::HOST_ARMOR;
         if (center_t == tile::SPIKES && !iron) || is_hazard_sea(center_t) {
             let sx = self.pcx();
-            self.player.invuln = 0;
+            self.pierce_mercy();
             self.hurt_player(events, sx);
             if is_hazard_sea(center_t) && self.player.hp > 0 {
                 let (x, y) = (self.pcx(), self.player.y + self.player.h);
@@ -1561,6 +1602,8 @@ impl RealmWorld {
                 self.respawn_shrine = idx;
                 if self.player.hp < self.player.max_hp && self.frame % 40 == 0 {
                     self.player.hp += 1;
+                } else if self.frame % 40 == 0 {
+                    self.assist_half = 0;
                 }
                 if !self.shrines[idx].active {
                     self.shrines[idx].active = true;

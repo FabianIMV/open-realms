@@ -1687,6 +1687,197 @@ fn ice_flame_melts_walls_and_lights_braziers() {
     assert_eq!(w2.flames_used, w.flames_used);
 }
 
+// ---------------------------------------------------------------------------
+// Assist mode (input bit 512)
+// ---------------------------------------------------------------------------
+
+const ASSIST: u32 = 512;
+
+/// A hit from the right once the mercy frames are over
+fn hit(w: &mut RealmWorld) -> Vec<RealmEvent> {
+    w.player.invuln = 0;
+    let (mut ev, x) = (Vec::new(), w.pcx() + 40.0);
+    w.hurt_player(&mut ev, x);
+    ev
+}
+
+#[test]
+fn without_assist_mode_hits_and_respawns_cost_the_same_as_always() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 5);
+    assert!(!w.assist);
+    let hp = w.player.hp;
+    for n in 1..=3 {
+        hit(&mut w);
+        assert_eq!(w.player.hp, hp - n, "every hit costs a heart");
+        assert_eq!(w.player.invuln, 75);
+        assert!(!w.assist_half_lost());
+    }
+    w.orbs = 87;
+    w.player.hp = 1;
+    hit(&mut w);
+    assert!(w.player.death_timer > 0);
+    run(&mut w, 0, 81);
+    assert_eq!(w.player.hp, w.player.max_hp);
+    assert_eq!(w.orbs, 79, "a tenth of the orbs is lost");
+    assert!(w.hint.contains("you lost 8 orbs"));
+}
+
+#[test]
+fn assist_mode_halves_the_damage_and_keeps_the_orbs() {
+    let mut w = build_realm_world(0);
+    run(&mut w, ASSIST, 5);
+    assert!(w.assist);
+    let hp = w.player.hp;
+    let ev = hit(&mut w);
+    assert_eq!(w.player.hp, hp, "the first hit costs nothing");
+    assert!(w.assist_half_lost() && has_sfx(&ev, "power_down") && w.player.vy < 0.0, "but you feel it");
+    assert_eq!(w.player.invuln, 150, "and you get a longer break");
+    let mut ev = Vec::new();
+    w.hurt_player(&mut ev, 0.0);
+    assert!(ev.is_empty(), "nothing hurts during it");
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1, "the second one costs a heart");
+    assert!(!w.assist_half_lost());
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1);
+
+    // Healing clears the half heart
+    w.player.hp += 1;
+    assert!(!w.assist_half_lost());
+    hit(&mut w);
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1);
+
+    // You can still fall, but the orbs stay with you
+    w.orbs = 87;
+    w.player.hp = 1;
+    hit(&mut w);
+    assert!(w.player.death_timer == 0 && w.player.hp == 1);
+    hit(&mut w);
+    assert!(w.player.death_timer > 0);
+    assert_eq!(w.deaths, 1);
+    run(&mut w, ASSIST, 81);
+    assert_eq!((w.player.hp, w.orbs), (w.player.max_hp, 87));
+    assert!(!w.assist_half_lost());
+    assert!(w.hint.contains("your orbs are safe"));
+}
+
+#[test]
+fn assist_mode_switches_at_once_in_the_middle_of_a_game() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 5);
+    let hp = w.player.hp;
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1);
+    run(&mut w, ASSIST, 1);
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1, "on: from the very next step");
+    // Off: every hit costs again, and turning it back on starts over
+    run(&mut w, 0, 1);
+    hit(&mut w);
+    assert_eq!((w.player.hp, w.player.invuln), (hp - 2, 75));
+    run(&mut w, ASSIST, 1);
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 2);
+    // On when you fall and off when you wake up: the orbs follow the setting at that moment
+    w.orbs = 50;
+    w.player.hp = 1;
+    hit(&mut w);
+    hit(&mut w);
+    assert!(w.player.death_timer > 0);
+    run(&mut w, 0, 81);
+    assert_eq!(w.orbs, 45);
+}
+
+#[test]
+fn assist_mode_covers_the_dangers_that_ignore_the_mercy_frames() {
+    // Lava, twice in a row: back to safe ground both times, no heart lost
+    for (bits, lost) in [(0, 2), (ASSIST, 0)] {
+        let mut w = build_realm_world(7);
+        run(&mut w, bits, 60);
+        let hp = w.player.hp;
+        let (sx, sy) = (w.player.last_safe_x, w.player.last_safe_y);
+        for _ in 0..2 {
+            assert_eq!(w.tile_at(76, 83), tile::LAVA);
+            place_on(&mut w, 77.0 * TS, 84.0 * TS);
+            w.player.on_ground = false;
+            run(&mut w, bits, 1);
+            assert!((w.player.x - sx).abs() < 1.0 && (w.player.y - sy).abs() < 1.0);
+        }
+        assert_eq!(w.player.hp, hp - lost, "bits {bits}");
+    }
+    // Lightning during the mercy frames
+    for (bits, lost) in [(0, 1), (ASSIST, 0)] {
+        let mut w = build_realm_world(3);
+        run(&mut w, bits, 20);
+        let hp = w.player.hp;
+        w.assist_half = hp;
+        w.player.invuln = 140;
+        let (px, top) = (w.pcx(), w.player.y - 6.0 * TS);
+        w.spawn_strike(px, top, false);
+        run(&mut w, bits, 72);
+        assert_eq!(w.player.hp, hp - lost, "bits {bits}");
+    }
+    // Out of air: it still counts through the mercy frames, at half the pace
+    for (bits, lost) in [(0, 4), (ASSIST, 2)] {
+        let mut w = build_realm_world(2);
+        run(&mut w, bits, 5);
+        let hp = w.player.hp;
+        let (c, r) = (0..w.rows as i32 - 3)
+            .flat_map(|r| (2..w.cols as i32 - 2).map(move |c| (c, r)))
+            .find(|&(c, r)| (r - 2..=r + 2).all(|rr| (c - 1..=c + 1).all(|cc| w.tile_at(cc, rr) == tile::WATER)))
+            .expect("open water");
+        w.enemies.clear();
+        for _ in 0..320 {
+            w.zones.clear();
+            place_on(&mut w, c as f32 * TS + 16.0, r as f32 * TS + 20.0);
+            w.player.oxygen = 0;
+            run(&mut w, bits, 1);
+        }
+        assert_eq!(w.player.hp, hp - lost, "bits {bits}");
+    }
+}
+
+#[test]
+fn assist_mode_is_not_a_button_and_reaches_every_realm() {
+    // While nothing hurts you, a realm plays the same with and without it
+    for lvl in 0..REALM_COUNT {
+        let (mut a, mut b) = (build_realm_world(lvl), build_realm_world(lvl));
+        for f in 0..240 {
+            let bits = [R, R | A, 0, L, X, DOWN, Y, UP][(f / 13) % 8];
+            a.player.invuln = 600;
+            b.player.invuln = 600;
+            a.step(input(bits), 640.0, 360.0);
+            b.step(input(bits | ASSIST), 640.0, 360.0);
+            assert!(b.assist && !a.assist);
+        }
+        assert_eq!(
+            (a.player.x, a.player.y, a.player.vx, a.player.vy, a.orbs, a.score, a.rng),
+            (b.player.x, b.player.y, b.player.vx, b.player.vy, b.orbs, b.score, b.rng),
+            "realm {lvl}"
+        );
+        assert_eq!(a.to_save_string(), b.to_save_string(), "the setting is not in the saved game");
+    }
+}
+
+#[test]
+fn assist_mode_is_in_the_frame_only_while_it_is_on() {
+    let h = reinos_realm_create(0);
+    let frame = |bits: u32| -> serde_json::Value {
+        let p = reinos_realm_step(h, bits, 640.0, 360.0);
+        let s = unsafe { CStr::from_ptr(p).to_str().unwrap().to_string() };
+        reinos_string_free(p);
+        serde_json::from_str(&s).unwrap()
+    };
+    assert!(frame(0)["player"].get("assist").is_none());
+    let on = frame(ASSIST);
+    assert_eq!(on["player"]["assist"], true);
+    assert_eq!(on["player"]["halfHeart"], false);
+    assert!(frame(0)["player"].get("assist").is_none());
+    reinos_realm_destroy(h);
+}
+
 #[test]
 fn ice_cold_water_hurts() {
     let mut w = ice_world();

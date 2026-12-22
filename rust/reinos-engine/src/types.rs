@@ -917,6 +917,9 @@ pub struct RealmInput {
     pub fire: bool,  // X
     pub spin: bool,  // Y
     pub build: bool, // 🧱 construir
+    /// Assist mode (bit 512): not a button, the client sends it on every step
+    /// while the setting is on. `step` copies it to `RealmWorld::assist`.
+    pub assist: bool,
 }
 
 impl RealmInput {
@@ -931,6 +934,7 @@ impl RealmInput {
             fire: (bits & 64) != 0,
             spin: (bits & 128) != 0,
             build: (bits & 256) != 0,
+            assist: (bits & 512) != 0,
         }
     }
 }
@@ -3235,6 +3239,11 @@ pub struct RealmWorld {
     pub talk_npc: i32,
     pub quest: Option<Quest>,
     pub prev_build: bool,
+    /// Assist mode is on this step (the client's setting; never saved)
+    pub assist: bool,
+    /// Assist mode: the hearts you had when a hit cost none (0 = no such hit).
+    /// While it matches your hearts, the next hit costs one; healing clears it.
+    pub assist_half: i32,
     pub blocks_placed: i32,
     /// Copia del mapa recién generado (el guardado sólo guarda diferencias)
     pub pristine_tiles: Vec<u8>,

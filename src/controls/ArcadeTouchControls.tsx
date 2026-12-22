@@ -10,48 +10,28 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '../haptics/haptics';
 import type { InputState } from '../game/types';
+import { NO_BUTTONS, controlLayout, readTouches } from './layout';
 
 interface Props {
   inputRef: React.MutableRefObject<InputState>;
   controlScale: number;
+  /** The D-pad on the right and the action buttons on the left */
+  leftHanded: boolean;
   visible: boolean;
   labels: { a: string; b: string; x: string; y: string; build: string };
 }
 
-interface VisualPressed {
-  left: boolean;
-  right: boolean;
-  up: boolean;
-  down: boolean;
-  run: boolean;
-  jump: boolean;
-  fire: boolean;
-  spin: boolean;
-  build: boolean;
-}
-
-const EMPTY_VISUAL: VisualPressed = {
-  left: false,
-  right: false,
-  up: false,
-  down: false,
-  run: false,
-  jump: false,
-  fire: false,
-  spin: false,
-  build: false,
-};
-
 export const ArcadeTouchControls: React.FC<Props> = ({
   inputRef,
   controlScale,
+  leftHanded,
   visible,
   labels,
 }) => {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [pressed, setPressed] = useState<VisualPressed>(EMPTY_VISUAL);
-  const prevVisualRef = useRef<VisualPressed>(EMPTY_VISUAL);
+  const [pressed, setPressed] = useState<InputState>(NO_BUTTONS);
+  const prevVisualRef = useRef<InputState>(NO_BUTTONS);
   const kbStateRef = useRef<InputState>({
     left: false,
     right: false,
@@ -64,37 +44,12 @@ export const ArcadeTouchControls: React.FC<Props> = ({
     build: false,
   });
 
-  const leftMargin = Math.max(insets.left - 16, 12);
-  const rightMargin = Math.max(insets.right - 14, 12);
-  const bottomMargin = Math.max(insets.bottom - 10, 6);
-
-  // Cruceta grande: más fácil de acertar arriba/abajo (enredaderas, cadenas)
-  const dpadSize = Math.round(150 * controlScale);
-  const dpadCenterX = leftMargin + dpadSize * 0.5;
-  const dpadCenterY = height - bottomMargin - dpadSize * 0.5;
-
-  const btnRadius = Math.round(29 * controlScale);
-  const jumpCenterX = width - rightMargin - btnRadius - 2;
-  const jumpCenterY = height - bottomMargin - btnRadius - 26 * controlScale;
-
-  const runCenterX = jumpCenterX - 60 * controlScale;
-  const runCenterY = height - bottomMargin - btnRadius - 2;
-
-  const auxRadius = Math.round(23 * controlScale);
-  // Y (semilla, enredadera, eco…): bien separado arriba a la izquierda de B,
-  // para no pulsarlo sin querer al hacer B + ▲ (Super Taladro) o el dash
-  const spinCenterX = runCenterX - 60 * controlScale;
-  const spinCenterY = runCenterY - 88 * controlScale;
-
-  const fireCenterX = jumpCenterX - 22 * controlScale;
-  const fireCenterY = jumpCenterY - 66 * controlScale;
-
-  // Botón 🧱 construir: a la izquierda de B, con aire entre ambos
-  const buildCenterX = runCenterX - 74 * controlScale;
-  const buildCenterY = runCenterY + 4 * controlScale;
+  const layout = controlLayout({ width, height, insets, scale: controlScale, leftHanded });
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
 
   const syncMergedInput = useCallback(
-    (touchState: VisualPressed) => {
+    (touchState: InputState) => {
       const kb = kbStateRef.current;
       const merged: InputState = {
         left: touchState.left || kb.left,
@@ -186,104 +141,26 @@ export const ArcadeTouchControls: React.FC<Props> = ({
 
   useEffect(() => {
     if (!visible) {
-      inputRef.current = { ...EMPTY_VISUAL };
-      prevVisualRef.current = EMPTY_VISUAL;
-      setPressed(EMPTY_VISUAL);
+      inputRef.current = { ...NO_BUTTONS };
+      prevVisualRef.current = NO_BUTTONS;
+      setPressed(NO_BUTTONS);
     }
   }, [visible, inputRef]);
 
   const evaluateTouches = useCallback(
     (e: GestureResponderEvent) => {
-      const touches = e.nativeEvent.touches;
-      const next: VisualPressed = { ...EMPTY_VISUAL };
-      const dpadHalo = dpadSize * 0.92;
-      const actionHalo = btnRadius * 1.34;
-      const auxHalo = auxRadius * 1.38;
-
-      for (let i = 0; i < touches.length; i++) {
-        const tx = touches[i].pageX;
-        const ty = touches[i].pageY;
-
-        if (tx < width * 0.45) {
-          const dx = tx - dpadCenterX;
-          const dy = ty - dpadCenterY;
-          const dist = Math.hypot(dx, dy);
-          if (dist <= dpadHalo && dist > 12 * controlScale) {
-            // Ángulo respecto de la horizontal (0° = lados, 90° = arriba/abajo).
-            // Las direcciones puras tienen sectores anchos y las diagonales uno
-            // estrecho; además hay histéresis: si ya vas sólo hacia arriba, el
-            // dedo puede desviarse bastante sin que se cuele izquierda/derecha.
-            const a = (Math.atan2(Math.abs(dy), Math.abs(dx)) * 180) / Math.PI;
-            const prev = prevVisualRef.current;
-            const wasVertical = (prev.up || prev.down) && !prev.left && !prev.right;
-            const wasHorizontal = (prev.left || prev.right) && !prev.up && !prev.down;
-            const horizTo = wasHorizontal ? 50 : wasVertical ? 22 : 30;
-            const vertFrom = wasVertical ? 36 : wasHorizontal ? 66 : 58;
-            if (a < vertFrom) {
-              if (dx < 0) next.left = true;
-              else next.right = true;
-            }
-            if (a > horizTo) {
-              if (dy < 0) next.up = true;
-              else next.down = true;
-            }
-          }
-          continue;
-        }
-
-        // Cada dedo pulsa un solo botón: el más cercano (relativo a su tamaño).
-        // Sólo A + B se pueden pulsar juntos con un dedo entre ambos (correr y
-        // saltar a la vez); X, Y y 🧱 nunca se cuelan al pulsar otro botón.
-        const jumpD = Math.hypot(tx - jumpCenterX, ty - jumpCenterY) / actionHalo;
-        const runD = Math.hypot(tx - runCenterX, ty - runCenterY) / actionHalo;
-        const cands: Array<[keyof VisualPressed, number]> = [
-          ['jump', jumpD],
-          ['run', runD],
-          ['fire', Math.hypot(tx - fireCenterX, ty - fireCenterY) / auxHalo],
-          ['spin', Math.hypot(tx - spinCenterX, ty - spinCenterY) / auxHalo],
-          ['build', Math.hypot(tx - buildCenterX, ty - buildCenterY) / auxHalo],
-        ];
-        let best: keyof VisualPressed | null = null;
-        let bestD = 1;
-        for (const [k, d] of cands) {
-          if (d <= bestD) {
-            best = k;
-            bestD = d;
-          }
-        }
-        if (best) next[best] = true;
-        if ((best === 'jump' || best === 'run') && jumpD <= 1 && runD <= 1) {
-          next.jump = true;
-          next.run = true;
-        }
-      }
-
-      syncMergedInput(next);
+      const touches = e.nativeEvent.touches.map((t) => ({ x: t.pageX, y: t.pageY }));
+      syncMergedInput(readTouches(layoutRef.current, touches, prevVisualRef.current));
     },
-    [
-      auxRadius,
-      btnRadius,
-      buildCenterX,
-      buildCenterY,
-      controlScale,
-      dpadCenterX,
-      dpadCenterY,
-      dpadSize,
-      fireCenterX,
-      fireCenterY,
-      jumpCenterX,
-      jumpCenterY,
-      runCenterX,
-      runCenterY,
-      spinCenterX,
-      spinCenterY,
-      syncMergedInput,
-      width,
-    ]
+    [syncMergedInput]
   );
 
   if (!visible) return null;
 
+  const { dpad, jump, run, fire, spin, build } = layout;
+  const dpadSize = dpad.r * 2;
+  const btnRadius = jump.r;
+  const auxRadius = fire.r;
   const armThick = Math.round(50 * controlScale);
   const armLen = Math.round((dpadSize - armThick) / 2 - 5);
 
@@ -303,8 +180,8 @@ export const ArcadeTouchControls: React.FC<Props> = ({
             width: dpadSize,
             height: dpadSize,
             borderRadius: dpadSize * 0.5,
-            left: dpadCenterX - dpadSize * 0.5,
-            top: dpadCenterY - dpadSize * 0.5,
+            left: dpad.x - dpadSize * 0.5,
+            top: dpad.y - dpadSize * 0.5,
           },
         ]}
       >
@@ -355,8 +232,8 @@ export const ArcadeTouchControls: React.FC<Props> = ({
             width: auxRadius * 2,
             height: auxRadius * 2,
             borderRadius: auxRadius * 0.45,
-            left: buildCenterX - auxRadius,
-            top: buildCenterY - auxRadius,
+            left: build.x - auxRadius,
+            top: build.y - auxRadius,
           },
         ]}
       >
@@ -373,8 +250,8 @@ export const ArcadeTouchControls: React.FC<Props> = ({
             width: auxRadius * 2,
             height: auxRadius * 2,
             borderRadius: auxRadius,
-            left: spinCenterX - auxRadius,
-            top: spinCenterY - auxRadius,
+            left: spin.x - auxRadius,
+            top: spin.y - auxRadius,
           },
         ]}
       >
@@ -391,8 +268,8 @@ export const ArcadeTouchControls: React.FC<Props> = ({
             width: auxRadius * 2,
             height: auxRadius * 2,
             borderRadius: auxRadius,
-            left: fireCenterX - auxRadius,
-            top: fireCenterY - auxRadius,
+            left: fire.x - auxRadius,
+            top: fire.y - auxRadius,
           },
         ]}
       >
@@ -409,8 +286,8 @@ export const ArcadeTouchControls: React.FC<Props> = ({
             width: btnRadius * 2,
             height: btnRadius * 2,
             borderRadius: btnRadius,
-            left: runCenterX - btnRadius,
-            top: runCenterY - btnRadius,
+            left: run.x - btnRadius,
+            top: run.y - btnRadius,
           },
         ]}
       >
@@ -427,8 +304,8 @@ export const ArcadeTouchControls: React.FC<Props> = ({
             width: btnRadius * 2 + 4,
             height: btnRadius * 2 + 4,
             borderRadius: btnRadius + 2,
-            left: jumpCenterX - btnRadius - 2,
-            top: jumpCenterY - btnRadius - 2,
+            left: jump.x - btnRadius - 2,
+            top: jump.y - btnRadius - 2,
           },
         ]}
       >

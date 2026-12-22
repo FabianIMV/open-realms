@@ -410,7 +410,7 @@ impl RealmWorld {
             if self.quick_sink >= QUICK_HOLD {
                 self.quick_sink = 0;
                 let sx = self.pcx();
-                self.player.invuln = 0;
+                self.pierce_mercy();
                 self.hurt_player(events, sx);
                 if self.player.hp > 0 {
                     let (x, y) = (self.pcx(), self.player.y);
