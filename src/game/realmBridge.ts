@@ -403,6 +403,8 @@ interface StepDelta {
   pressureCool?: number;
   jetCool?: number;
   jetTimer?: number;
+  steam?: number;
+  jetReady?: boolean;
   nautilusDir?: number;
   calderaJets?: number;
   calderaValves?: number;
@@ -897,6 +899,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     pressureCool: 0,
     jetCool: 0,
     jetTimer: 0,
+    steam: 90,
+    jetReady: true,
     nautilusDir: -1,
     calderaJets: 0,
     calderaValves: 0,
@@ -1358,6 +1362,8 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.pressureCool = d.pressureCool ?? 0;
   w.jetCool = d.jetCool ?? 0;
   w.jetTimer = d.jetTimer ?? 0;
+  w.steam = d.steam ?? 90;
+  w.jetReady = d.jetReady ?? true;
   w.nautilusDir = d.nautilusDir ?? -1;
   w.calderaJets = d.calderaJets ?? 0;
   w.calderaValves = d.calderaValves ?? 0;

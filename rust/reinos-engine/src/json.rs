@@ -1091,6 +1091,8 @@ impl RealmWorld {
             j.kint("pressureCool", self.pressure_cool as i64);
             j.kint("jetCool", self.jet_cool as i64);
             j.kint("jetTimer", self.jet_timer as i64);
+            j.kint("steam", self.steam as i64);
+            j.kb("jetReady", !self.jet_air);
             j.kint("nautilusDir", if self.nautilus_dir < 0.0 { -1 } else { 1 });
         }
         if self.realm == RealmId::Citadel {

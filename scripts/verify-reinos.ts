@@ -3541,26 +3541,91 @@ for (let i = 0; i < REALM_COUNT; i++) {
   let evs = stepRealmSession(s, input({ spin: true }), 700, 360);
   evs.push(...idle(10));
   check(sfx(evs, 'geyser_on') && w.pressure && count(T.GEYSER_PLUME) >= 12, 'R-36: Y toggles geysers ON');
-  // X thermal jet smashes brittle coral at col 68
-  put(65, 74);
+  // X thermal jet smashes the coral in the lip of the crater
+  put(60, 40);
   idle(10);
   stepRealmSession(s, input({ right: true }), 700, 360);
   const c0 = count(T.BRITTLE_CORAL);
   evs = stepRealmSession(s, input({ fire: true, right: true }), 700, 360);
   evs.push(...idle(20));
   check(sfx(evs, 'thermal_jet') && count(T.BRITTLE_CORAL) < c0, 'R-36: X thermal jet shatters brittle coral');
-  // Debug 32 flips Steam Nautilus, then stomp hurts it
-  Engine.pe_debug(s.handle, 3, 0);
-  put(262, 74);
-  idle(10);
-  check(Engine.pe_debug(s.handle, 32, 3) === 1, 'R-36: debug 32 flips Steam Nautilus');
-  idle(15);
-  const hp0 = w.guardian!.hp;
-  const g = w.guardian!;
-  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  // One jet per jump
   idle(30);
-  check(w.guardian!.hp < hp0, `R-36: you stomp the flipped Steam Nautilus (${w.guardian!.hp}/${hp0})`);
+  put(30, 40);
+  idle(10);
+  for (let f = 0; f < 18; f++) stepRealmSession(s, input({ jump: true }), 700, 360);
+  const jets0 = w.calderaJets;
+  stepRealmSession(s, input({ fire: true, up: true }), 700, 360);
+  idle(22);
+  const air = !w.player.onGround;
+  stepRealmSession(s, input({ fire: true, up: true }), 700, 360);
+  check(air && w.calderaJets === jets0 + 1, 'R-36: one jet per jump');
+  idle(60);
+  // The Steam Nautilus, beaten with the buttons only: lead it over a vent, erupt
+  // when the steam is full, stomp it, and jet the coral out of the way
+  if (w.pressure) stepRealmSession(s, input({ spin: true }), 700, 360);
+  Engine.pe_debug(s.handle, 3, 0);
+  put(151, 108);
+  const VENTS = [156, 169, 182];
+  const FLOOR = 108 * REALM_TILE;
+  const open = (c: number) => w.tiles[107 * w.cols + c] !== T.BRITTLE_CORAL;
+  let last = input();
+  const fight = fightGuardian(s, (inAir) => {
+    const g = w.guardian!;
+    const px = w.player.x + w.player.w / 2;
+    const gx = g.x + g.w / 2;
+    const d = gx - px;
+    const p: Partial<InputState> = {};
+    const go = (x: number) => {
+      p.right = x > px + 5;
+      p.left = x < px - 5;
+    };
+    const near = VENTS.filter(open).map((c) => c * REALM_TILE + 16).sort((a, b) => Math.abs(a - px) - Math.abs(b - px))[0];
+    if (g.state === 3) {
+      go(gx);
+      p.spin = w.pressure;
+      p.jump = w.player.onGround && Math.abs(d) < 90 && g.y > FLOOR - 2.5 * REALM_TILE;
+    } else if (g.state === 2) {
+      const speed = g.vx ?? 0;
+      p.jump = w.player.onGround && d * speed < 0 && Math.abs(d) < 34 + 17 * Math.abs(speed);
+    } else {
+      go(near + (px < near ? -70 : 70));
+      p.spin =
+        w.pressure ||
+        (g.state !== 5 && g.state !== 1 && w.steam >= 90 && Math.abs(px - near) > 40 && VENTS.some((c) => open(c) && Math.abs(c * REALM_TILE + 16 - gx) < 14));
+      p.jump = w.player.onGround && w.projectiles.some((q) => Math.abs(q.x - px) < 56 && (q.x - px) * q.vx < 0 && q.y > w.player.y - 8);
+    }
+    const dir = p.right ? 1 : -1;
+    const col = Math.floor(px / REALM_TILE);
+    p.fire = (p.left || p.right) && (!open(col + dir) || !open(col + 2 * dir)) && !last.fire;
+    if (last.spin) p.spin = false;
+    p.jump = p.jump || (inAir > 0 && inAir < 14);
+    last = input(p);
+    return p;
+  });
+  check(fight.won && w.portal.open, `R-36: the Steam Nautilus falls to the real buttons (${fight.text})`);
+  check(fight.secs >= 30 && fight.secs <= 110 && fight.hits <= 6, `R-36: and the fight has the right length (${fight.text})`);
+  check(VENTS.every(open), 'R-36: its coral goes with it');
   destroyRealmSession(s);
+}
+
+// The realms made from one template (R-34 to R-38) got their own maps in 3.49:
+// no two of them may put their shrines in nearly the same columns
+{
+  // R-34, R-35 and R-36 for now: add 36 and 37 once R-37 and R-38 have new maps
+  const OWN_MAPS = [33, 34, 35];
+  const cols = OWN_MAPS.map((lvl) => {
+    const s = createRealmSession(lvl, jsEngine);
+    const list = s.world.shrines.map((q) => Math.floor(q.x / REALM_TILE));
+    destroyRealmSession(s);
+    return list;
+  });
+  for (let a = 0; a < cols.length; a++) {
+    for (let b = a + 1; b < cols.length; b++) {
+      const same = cols[a].filter((c, i) => Math.abs(c - cols[b][i]) <= 6).length;
+      check(same <= 2, `R-${OWN_MAPS[a] + 1} and R-${OWN_MAPS[b] + 1} have their own layout (${same} of ${cols[a].length} shrines in the same place)`);
+    }
+  }
 }
 
 // R-37 Prism Citadel (3.47): X cycles Ruby/Emerald/Sapphire lens,

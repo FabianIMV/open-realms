@@ -320,8 +320,9 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "apiary"
             }
         }
+        // (3.49: the crater is under the open sky down to its floor)
         RealmId::Caldera => {
-            if pr > 80 {
+            if pr > 111 {
                 "caves"
             } else {
                 "caldera"
@@ -1507,7 +1508,14 @@ impl RealmWorld {
                 };
                 if center_t == tile::LAVA {
                     self.fx(fxk::BURST, x, y, fxc::RED, 10);
-                    self.show_hint("Lava burns! Cross it by jumping, with crates or with the Eruption (Y)", 240);
+                    self.show_hint(
+                        if self.realm == RealmId::Caldera {
+                            "Lava burns! Cross it by jumping, or with the jet (X) out of a geyser"
+                        } else {
+                            "Lava burns! Cross it by jumping, with crates or with the Eruption (Y)"
+                        },
+                        240,
+                    );
                 }
                 if center_t == tile::STATIC {
                     self.fx(fxk::SPARKLE, x, y, fxc::WHITE, 10);

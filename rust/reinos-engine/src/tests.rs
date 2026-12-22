@@ -3901,16 +3901,17 @@ fn realms_35_to_38_core_mechanics_and_saves() {
         let mut w = build_realm_world(35);
         assert_eq!(w.realm, RealmId::Caldera);
         assert!(!w.pressure);
-        assert_eq!(w.tile_at(46, 73), tile::AIR);
+        // The village geyser
+        assert_eq!(w.tile_at(36, 39), tile::AIR);
         w.debug_caldera(1);
         assert!(w.pressure);
-        assert_eq!(w.tile_at(46, 73), tile::GEYSER_PLUME);
+        assert_eq!(w.tile_at(36, 39), tile::GEYSER_PLUME);
         let save = w.to_save_string();
         assert!(save.contains("caldera="));
         let mut w2 = build_realm_world(35);
         assert!(w2.apply_save(&save));
         assert!(w2.pressure);
-        assert_eq!(w2.tile_at(46, 73), tile::GEYSER_PLUME);
+        assert_eq!(w2.tile_at(36, 39), tile::GEYSER_PLUME);
     }
     // R-37 Prism Citadel
     {

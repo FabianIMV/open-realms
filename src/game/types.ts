@@ -2094,6 +2094,9 @@ export interface RealmView {
   pressureCool: number;
   jetCool: number;
   jetTimer: number;
+  /** Steam built up while the geysers are calm (90: full) and whether the jet is ready (3.49) */
+  steam: number;
+  jetReady: boolean;
   nautilusDir: number;
   calderaJets: number;
   calderaValves: number;

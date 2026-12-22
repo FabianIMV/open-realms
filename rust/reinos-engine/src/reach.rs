@@ -189,6 +189,8 @@ fn moves(realm: RealmId, mode: u8) -> (Vec<Script>, Vec<Script>) {
             m.push(vec![(Y, 1), (0, 30)]);
             for d in [L, R] {
                 m.push(vec![(d, 1), (X, 1), (d, 40)]);
+                // Off an island, all the way down to the floor of the crater
+                m.push(vec![(d, 14), (0, 130)]);
                 m.push(vec![(d, 1), (A, 12), (X | A, 1), (d, 40)]);
                 // Jump and jet up at the top of the jump
                 m.push(vec![(d | A, 18), (d | UP | X, 1), (d, 50)]);
@@ -302,6 +304,7 @@ pub fn explore(level: usize) -> Report {
             w.pressure_cool = 0;
             w.jet_cool = 0;
             w.jet_timer = 0;
+            w.jet_air = false;
             w.honey_cool = 0;
             w.smoke_cool = 0;
             w.honey_shots.clear();
@@ -448,6 +451,11 @@ fn savanna_reach() {
 #[test]
 fn apiary_reach() {
     check(34);
+}
+
+#[test]
+fn caldera_reach() {
+    check(35);
 }
 
 /// Every chest, relic, goal, shrine, secret, ring, villager and quest item of

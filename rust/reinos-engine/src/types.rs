@@ -3833,6 +3833,16 @@ pub struct RealmWorld {
     pub pressure_cool: i32,
     pub jet_cool: i32,
     pub jet_timer: i32,
+    /// The jet is spent until you touch the ground or a geyser (3.49)
+    pub jet_air: bool,
+    /// Frames the geysers have been calm (steam builds up), frames left of the
+    /// eruption that can flip the Nautilus, and what it does next (3.49)
+    pub steam: i32,
+    pub erupt_t: i32,
+    pub nautilus_turn: i32,
+    pub nautilus_rolls: i32,
+    /// Arena vents it has clogged with coral (columns; never saved)
+    pub nautilus_plugs: Vec<i32>,
     pub geyser_vents: Vec<(i32, i32, i32)>,
     pub nautilus_dir: f32,
     /// R-36 counters (saved under "caldera")

@@ -267,7 +267,8 @@ impl RealmWorld {
             if let Some(&p) = self.pristine_tiles.get(i) {
                 if *t == tile::SWARM_CALM {
                     *t = tile::SWARM;
-                } else if *t == tile::GEYSER_PLUME {
+                } else if *t == tile::GEYSER_PLUME || (*t == tile::BRITTLE_CORAL && p == tile::AIR) {
+                    // (and the coral the Nautilus clogs its vents with)
                     *t = tile::AIR;
                 } else if matches!(
                     p,
