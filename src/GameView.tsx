@@ -118,6 +118,8 @@ export const GameView: React.FC = () => {
   const [smashOn, setSmashOn] = useState(false);
   const smashOnRef = useRef(false);
   const homeVersionRef = useRef(0);
+  /** The progress the engine already has to unlock furniture */
+  const homeProgRef = useRef('');
 
   const progressRef = useRef<SaveProgress>(DEFAULT_PROGRESS);
   const settingsRef = useRef<GameSettings>(DEFAULT_SETTINGS);
@@ -267,8 +269,10 @@ export const GameView: React.FC = () => {
           pausedRef.current = true;
           setModalMode('pause');
         }
-      } else if (modalMode === 'none' && !mapOpenRef.current) {
-        soundManager.setPaused(false);
+      } else {
+        // Coming back, iOS plays again whatever was playing: only the song of
+        // now may go on, and none in the pause menu
+        soundManager.setPaused(modalMode !== 'none' || mapOpenRef.current || (pausedRef.current && !inTitleRef.current));
       }
     });
     return () => sub.remove();
@@ -325,7 +329,9 @@ export const GameView: React.FC = () => {
       }
       // 3.32: the houses' furniture lives in the progress (starting a realm over keeps it)
       const pr = progressRef.current;
-      applyHomeData(next, pr.home, homeProgress(pr.stats, pr.achievements.length));
+      const homeProg = homeProgress(pr.stats, pr.achievements.length);
+      homeProgRef.current = homeProg.join();
+      applyHomeData(next, pr.home, homeProg);
       homeVersionRef.current = next.world.home?.textVersion ?? 0;
       destroyRealmSession(sessionRef.current);
       sessionRef.current = next;
@@ -422,7 +428,12 @@ export const GameView: React.FC = () => {
                   progressRef.current = np;
                   noteOutfits(np);
                   // 3.32: new progress may unlock furniture
-                  if (sess.world.home) applyHomeData(sess, undefined, homeProgress(np.stats, np.achievements.length));
+                  // (only then: with the Block Magnet the stats change twice a second)
+                  const prog = homeProgress(np.stats, np.achievements.length);
+                  if (sess.world.home && prog.join() !== homeProgRef.current) {
+                    homeProgRef.current = prog.join();
+                    applyHomeData(sess, undefined, prog);
+                  }
                 }
                 // 3.19: especie nueva en el Bestiario
                 for (const b of discovered) {
@@ -727,6 +738,14 @@ export const GameView: React.FC = () => {
           } else resume();
         }}
         onRestart={() => void startRealm(realmIndex, true)}
+        onRebuild={
+          meta.id === 'roots'
+            ? () => {
+                sessionRef.current.rebuild = true;
+                resume();
+              }
+            : null
+        }
         onOpenMap={openMap}
         onSelectRealm={(idx) => {
           persistRef.current();

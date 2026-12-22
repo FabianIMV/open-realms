@@ -922,6 +922,8 @@ pub struct RealmInput {
     pub assist: bool,
     /// Block Magnet of R-1 (bit 1024, `sim/smash.rs`)
     pub smash: bool,
+    /// Puts back every block of R-1 (bit 2048, from the pause menu, one step)
+    pub rebuild: bool,
 }
 
 impl RealmInput {
@@ -938,6 +940,7 @@ impl RealmInput {
             build: (bits & 256) != 0,
             assist: (bits & 512) != 0,
             smash: (bits & 1024) != 0,
+            rebuild: (bits & 2048) != 0,
         }
     }
 }
@@ -3183,6 +3186,8 @@ pub struct TargetBank {
 #[derive(Clone, Debug)]
 pub struct Smash {
     pub on: bool,
+    /// On only while the button is held
+    pub held: bool,
     /// The button in the last step, and how long it has been held (-1: not counting)
     pub prev: bool,
     pub hold: i32,
@@ -3193,8 +3198,15 @@ pub struct Smash {
     pub count: i32,
     /// Row the rebuild is at (-1: not rebuilding)
     pub rebuild: i32,
-    /// Frame of the last sound
+    /// Frame it was last turned off: soon after it, the streak goes on
+    pub ended: u64,
+    /// Frames of the last sound, vibration, sparks and "+orbs" text
     pub sound: u64,
+    pub buzz: u64,
+    pub spark: u64,
+    pub told: u64,
+    /// Orbs the next text will tell
+    pub orbs: i32,
     /// Ground it never breaks, by cell (filled in when it starts)
     pub keep: Vec<bool>,
 }
@@ -3203,13 +3215,19 @@ impl Default for Smash {
     fn default() -> Self {
         Smash {
             on: false,
+            held: false,
             prev: false,
             hold: -1,
             target: None,
             steer: (0.0, 0.0),
             count: 0,
             rebuild: -1,
+            ended: 0,
             sound: 0,
+            buzz: 0,
+            spark: 0,
+            told: 0,
+            orbs: 0,
             keep: Vec::new(),
         }
     }

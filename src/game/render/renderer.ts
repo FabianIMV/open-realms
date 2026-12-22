@@ -3251,7 +3251,7 @@ function drawSmash(c: SkCanvas, w: RealmView, s: NonNullable<RealmView['smash']>
   const py = w.player.y + w.player.h / 2;
   const r = (s.radius + 0.5) * TS;
   fill.setColor(col('#c084fc'));
-  fill.setAlphaf(0.16);
+  fill.setAlphaf(s.held ? 0.26 : 0.16);
   c.drawCircle(px, py, r, fill);
   fill.setAlphaf(1);
   // Waves that close in on him
@@ -6237,7 +6237,6 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     batch.flush(c);
     if (p.slamming) ring(c, pcx, p.y + p.h / 2, 20, '#facc15', 3);
     if (w.smash) text(c, font, `${w.smash.count}`, pcx - 4 * `${w.smash.count}`.length, p.y - 14, '#fde68a', 0.6);
-    if (w.smashHold > 0) arc(c, pcx, p.y + p.h / 2, 28, '#c084fc', 4, (w.smashHold / 75) * 360);
     if (w.returnHold > 10) arc(c, pcx, p.y + p.h / 2, 24, '#fde047', 3, (w.returnHold / 100) * 360);
     if (w.realm === 'bubble' && w.floatTimer > 0 && (w.floatTimer > 24 || t % 4 < 2)) {
       // Burbuja (Y): la tuya es celeste; la del Pez Pompero, violeta (A para salir)

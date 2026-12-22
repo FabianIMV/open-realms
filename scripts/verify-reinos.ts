@@ -4558,7 +4558,7 @@ console.log('\n[Settings]');
   check(packInputBits(input(), true) === 512 && packInputBits(all) === 1535 && packInputBits(all, true) === 2047, 'Assist mode: it travels in its own bit and presses no button');
 }
 
-console.log('\n[Block Magnet of R-1 (3.51)]');
+console.log('\n[Block Magnet of R-1 (3.51, 3.52)]');
 {
   const g = createRealmSession(0, jsEngine);
   const go = (n: number, p: Partial<InputState> = {}) => {
@@ -4582,11 +4582,23 @@ console.log('\n[Block Magnet of R-1 (3.51)]');
   check(save.length < 40000, `The save stays small (${save.length} characters)`);
   go(2, { jump: true });
   check(g.world.smash === null, 'A stops it');
-  go(40, { smash: true });
-  check(g.world.smashHold > 30, 'Holding the button shows how much is left');
-  go(40, { smash: true });
+  // 3.52: held, every block shakes the phone, and letting go stops it
+  const buzz: string[] = [];
+  let sounds = 0;
+  for (let f = 0; f < 600; f++) {
+    for (const ev of stepRealmSession(g, input({ smash: true }), 640, 360)) {
+      if (ev.type === 'haptic') buzz.push(ev.kind);
+      if (ev.type === 'sfx' && (ev.id === 'gem' || ev.id === 'break_block')) sounds++;
+    }
+  }
+  const held = g.world.smash;
+  check(held !== null && held.held && buzz.length > 60 && new Set(buzz).size >= 3, `Held, you feel what breaks: ${buzz.length} vibrations in 10 s (${[...new Set(buzz)].join(', ')})`);
+  check(sounds <= 61 && g.world.particles.length <= 150, `It doesn't flood the phone: ${sounds} sounds in 10 s, ${g.world.particles.length} sparks`);
+  go(1);
+  check(g.world.smash === null, 'Letting go stops it');
+  g.rebuild = true;
   go(60);
-  check(g.world.smash === null && solidCells() === whole, `Holding it rebuilds the realm (${solidCells()} of ${whole})`);
+  check(g.world.smash === null && solidCells() === whole, `The pause menu rebuilds the realm (${solidCells()} of ${whole})`);
   destroyRealmSession(g);
 }
 
@@ -5296,4 +5308,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.51: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.52: TODAS LAS PRUEBAS PASARON 🦀🌍');

@@ -126,6 +126,7 @@ const plan: Array<{
 }> = [
   // 3.51: the Block Magnet of R-1
   { realm: 0, name: 'frame_smash_start', frames: 1, pos: [84, 38], actions: [[{ smash: true }, 3], [{}, 70]] },
+  { realm: 0, name: 'frame_smash_held', frames: 1, pos: [84, 38], actions: [[{ smash: true }, 150]] },
   { realm: 0, name: 'frame_smash_streak', frames: 1, pos: [84, 38], actions: [[{ smash: true }, 3], [{}, 1500]] },
   // 3.50: the first five realms
   { realm: 0, name: 'frame_early_tree', frames: 200, pos: [128, 37] },

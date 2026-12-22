@@ -80,6 +80,11 @@ class RetroSoundManager {
   private pending: BgmTrackId[] = [];
   private synthBusy = false;
   private currentBgm: BgmTrackId | null = null;
+  /** The song told to play. Never asked to the player: while it loads it says
+   *  it isn't playing, and it was left running under the next song (3.52) */
+  private startedBgm: BgmTrackId | null = null;
+  /** Goes up with every change: a start still waiting for its seek gives up */
+  private bgmTurn = 0;
   /** The player's volumes, 0 (off) to 1, on top of each track's and effect's level */
   private soundGain = 1;
   private musicGain = 1;
@@ -214,7 +219,7 @@ class RetroSoundManager {
           f.create({ overwrite: true });
           f.write(wav.bytes);
           this.attachBgm(track, f);
-          if (this.currentBgm === track && !this.paused && this.musicGain > 0) this.startBgm(track);
+          if (this.currentBgm === track) this.startBgm(track);
         }
       } catch {
         // Si falla una pista seguimos con las demás
@@ -239,7 +244,7 @@ class RetroSoundManager {
     }
     try {
       if (changed) for (const [track, p] of this.bgmPlayers) p.volume = bgmLevel(track) * music;
-      if (this.currentBgm && !this.paused && !this.bgmPlayers.get(this.currentBgm)?.playing) this.startBgm(this.currentBgm);
+      if (this.currentBgm && this.startedBgm !== this.currentBgm) this.startBgm(this.currentBgm);
     } catch {
       // Ignorar carreras transitorias
     }
@@ -267,10 +272,7 @@ class RetroSoundManager {
   }
 
   playBgm(track: BgmTrackId | null): void {
-    if (track === this.currentBgm) {
-      const p = track ? this.bgmPlayers.get(track) : null;
-      if (!p || p.playing || this.paused || this.musicGain <= 0) return;
-    }
+    if (track === this.currentBgm && (track === null || track === this.startedBgm)) return;
     this.currentBgm = track;
     this.stopAll();
     if (!track) return;
@@ -279,39 +281,55 @@ class RetroSoundManager {
       this.pumpSynth();
       return;
     }
-    if (this.musicGain > 0 && !this.paused) this.startBgm(track);
+    this.startBgm(track);
   }
 
+  /** From the beginning, and only it */
   private startBgm(track: BgmTrackId): void {
     this.stopAll();
+    if (this.paused || this.musicGain <= 0) return;
     try {
       const p = this.bgmPlayer(track);
       if (!p) return;
-      void p.seekTo(0).then(() => {
-        if (this.currentBgm !== track || this.musicGain <= 0) return;
+      this.startedBgm = track;
+      const turn = this.bgmTurn;
+      const play = () => {
+        if (turn !== this.bgmTurn) return;
         p.loop = true;
         p.play();
-      });
+      };
+      void p.seekTo(0).then(play, play);
     } catch {
-      // Ignorar
+      this.startedBgm = null;
     }
   }
 
   setPaused(paused: boolean): void {
     this.paused = paused;
-    if (!this.currentBgm) return;
+    const resumed = this.currentBgm;
+    if (!paused && resumed && this.startedBgm === resumed) return; // Already going
+    // Every song stops, not just the current one: iOS may have woken up another
+    this.stopAll();
+    if (paused || !resumed || this.musicGain <= 0) return;
     try {
-      if (paused) this.bgmPlayers.get(this.currentBgm)?.pause();
-      else if (this.musicGain > 0) this.bgmPlayer(this.currentBgm)?.play();
+      const p = this.bgmPlayer(resumed);
+      if (!p) return;
+      // It goes on from where it was
+      this.startedBgm = resumed;
+      p.loop = true;
+      p.play();
     } catch {
-      // Ignorar
+      this.startedBgm = null;
     }
   }
 
+  /** Stops every song, also the ones still loading */
   private stopAll(): void {
+    this.bgmTurn++;
+    this.startedBgm = null;
     for (const p of this.bgmPlayers.values()) {
       try {
-        if (p.playing) p.pause();
+        p.pause();
       } catch {
         // Ignorar
       }

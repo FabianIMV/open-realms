@@ -274,15 +274,21 @@ impl RealmWorld {
     pub(super) fn vein_reward(&mut self, events: &mut Vec<RealmEvent>, t: u8, c: i32, r: i32) {
         let (x, y) = (c as f32 * TS + 16.0, r as f32 * TS + 16.0);
         let color = vein_fx(self.realm);
-        self.fx(fxk::DEBRIS, x, y, color, 7);
+        // The Block Magnet breaks many at once and shows them all together
+        let quiet = self.smash.on;
+        if !quiet {
+            self.fx(fxk::DEBRIS, x, y, color, 7);
+        }
         if t == tile::GEM_VEIN {
             self.gems_broken += 1;
             let n = if self.upgrades.vein_sense { 4 } else { 2 };
             self.orbs += n;
             self.score += 60 * n;
-            self.text(x, r as f32 * TS, &format!("+{} ●", n), fxc::GOLD);
-            self.fx(fxk::SPARKLE, x, y, fxc::GOLD, 10);
-            events.push(RealmEvent::Sfx("gem"));
+            if !quiet {
+                self.text(x, r as f32 * TS, &format!("+{} ●", n), fxc::GOLD);
+                self.fx(fxk::SPARKLE, x, y, fxc::GOLD, 10);
+                events.push(RealmEvent::Sfx("gem"));
+            }
         } else {
             self.veins_broken += 1;
             self.score += 20;
