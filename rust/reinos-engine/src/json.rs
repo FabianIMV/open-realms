@@ -505,6 +505,7 @@ impl RealmWorld {
         j.kint("secretsFound", self.secrets_found as i64);
         j.kint("chestsOpened", self.chests_opened as i64);
         j.kb("portalOpen", self.portal_open);
+        j.kb("portalNear", self.at_portal());
         j.kint("respawnShrine", self.respawn_shrine as i64);
         j.kb("cleared", self.cleared);
         j.kint("clearTimer", self.clear_timer as i64);
@@ -1072,6 +1073,8 @@ impl RealmWorld {
             j.kint("smokeTimer", self.smoke_timer as i64);
             j.kb("honeyCling", self.honey_cling);
             j.kint("hornetDir", if self.hornet_dir < 0.0 { -1 } else { 1 });
+            j.kint("hornetGum", self.hornet_gum as i64);
+            j.kint("hornetBees", self.hornet_bees as i64);
             j.key("honeyShots");
             j.ch('[');
             for (k, s) in self.honey_shots.iter().enumerate() {
@@ -1089,6 +1092,8 @@ impl RealmWorld {
             j.kint("pressureCool", self.pressure_cool as i64);
             j.kint("jetCool", self.jet_cool as i64);
             j.kint("jetTimer", self.jet_timer as i64);
+            j.kint("steam", self.steam as i64);
+            j.kb("jetReady", !self.jet_air);
             j.kint("nautilusDir", if self.nautilus_dir < 0.0 { -1 } else { 1 });
         }
         if self.realm == RealmId::Citadel {
@@ -1097,6 +1102,8 @@ impl RealmWorld {
             j.kint("prismCool", self.prism_cool as i64);
             j.kint("gargoyleDir", if self.gargoyle_dir < 0.0 { -1 } else { 1 });
             j.kint("gargoyleColor", self.gargoyle_color as i64);
+            j.kint("gargoyleLayers", self.gargoyle_layers as i64);
+            j.kb("gargoyleFlicker", self.gargoyle_flickers());
             j.key("prismRays");
             j.ch('[');
             for (k, r) in self.prism_rays.iter().enumerate() {
@@ -1116,6 +1123,7 @@ impl RealmWorld {
             j.kb("fizzUsed", self.fizz_used);
             j.kint("fizzTimer", self.fizz_timer as i64);
             j.kint("alembicDir", if self.alembic_dir < 0.0 { -1 } else { 1 });
+            j.kint("alembicRoom", self.alembic_room as i64);
             j.key("flasks");
             j.ch('[');
             for (k, f) in self.flasks.iter().enumerate() {
@@ -1420,6 +1428,11 @@ impl RealmWorld {
         j.kint("hp", p.hp as i64);
         j.kint("maxHp", p.max_hp as i64);
         j.kint("invuln", p.invuln as i64);
+        // Assist mode: the client draws the half heart (sent only while it's on)
+        if self.assist {
+            j.kb("assist", true);
+            j.kb("halfHeart", self.assist_half_lost());
+        }
         j.kint("starTimer", p.star_timer as i64);
         j.kb("climbing", p.climbing);
         j.kb("swimming", p.swimming);
@@ -1776,7 +1789,7 @@ impl RealmWorld {
                 RealmEvent::Cleared {
                     realm_index,
                     score,
-                    orbs,
+                    new_orbs,
                     relics,
                     explored_pct,
                     time_frames,
@@ -1786,7 +1799,7 @@ impl RealmWorld {
                     j.raw("{\"type\":\"realm_cleared\",");
                     j.kint("realmIndex", *realm_index as i64);
                     j.kint("score", *score as i64);
-                    j.kint("orbs", *orbs as i64);
+                    j.kint("newOrbs", *new_orbs as i64);
                     j.kint("relics", *relics as i64);
                     j.kint("exploredPct", *explored_pct as i64);
                     j.kint("timeFrames", *time_frames as i64);

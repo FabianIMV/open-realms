@@ -10,7 +10,11 @@ import { jsEngine } from '../src/engine/jsEngine';
 import { ACHIEVEMENTS, AchievementTracker } from '../src/game/achievements';
 import { BEASTS, GUARDIANS, beastInfo, beastSprite, sanitizeBestiary, speciesSeen } from '../src/game/bestiary';
 import { buildGameAtlas } from '../src/game/sprites/gameAtlas';
-import { medalChecks, realmMedal } from '../src/game/medals';
+import { buildBackgrounds } from '../src/game/sprites/backgrounds';
+import { FirstSteps } from '../src/game/firstSteps';
+import { endingDue, firstStepsDue, journeyComplete, journeyTotals, nextOnJourney, realmAction, recommendedRealm } from '../src/game/journey';
+import { medalChecks, nextMedal, realmMedal } from '../src/game/medals';
+import { WORLDS, worldOf, worldProgress, worldRealms, type WorldDef } from '../src/game/worlds';
 import {
   DEFAULT_OUTFIT,
   NATURALIST_SPECIES,
@@ -32,14 +36,18 @@ import {
   destroyRealmSession,
   homeProgress,
   fragmentsCollected,
+  saveRealmSession,
+  packInputBits,
   stepRealmSession,
   teleportRealmSession,
 } from '../src/game/realmBridge';
-import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, decodeBackup, encodeBackup, mergeProgress, sanitizeProgress, updateHome } from '../src/storage/saveStorage';
+import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, decodeBackup, encodeBackup, mergeProgress, recordRealmClear, sanitizeProgress, updateHome } from '../src/storage/saveStorage';
 import { MUSIC_TRACKS } from '../src/audio/trackList';
 import { MEDAL_NAME } from '../src/game/medals';
-import { getLang, hasTranslation, setLang, tr, trf } from '../src/i18n';
-import { ALL_BGM, ALL_SFX, REALM_COUNT, REALM_METAS, REALM_TILE, T, type GameEvent, type InputState, type RealmRecord, type SaveProgress } from '../src/game/types';
+import { CORNER_BUTTONS, NO_BUTTONS, controlLayout, readTouches } from '../src/controls/layout';
+import { changeVolume, sanitizeSettings, settingsFromText, volumeOf } from '../src/game/settings';
+import { getLang, hasTranslation, langFromLocales, setLang, tr, trf } from '../src/i18n';
+import { ALL_BGM, ALL_SFX, REALM_COUNT, REALM_METAS, REALM_TILE, T, type GameEvent, type GameSettings, type InputState, type RealmRecord, type SaveProgress } from '../src/game/types';
 
 let failures = 0;
 function check(cond: boolean, msg: string): void {
@@ -55,10 +63,31 @@ function input(p: Partial<InputState> = {}): InputState {
   return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, ...p };
 }
 
+/**
+ * Plays a guardian's fight with the buttons a player has. `bot` gets the frames
+ * since the last jump and says what to press. The same buttons every time, so
+ * the result never changes.
+ */
+function fightGuardian(s: ReturnType<typeof createRealmSession>, bot: (air: number) => Partial<InputState>, maxSecs = 240): { won: boolean; secs: number; hits: number; deaths: number; text: string } {
+  const w = s.world;
+  let [air, hits, deaths, hp] = [0, 0, 0, w.player.hp];
+  let f = 0;
+  for (; f < maxSecs * 60 && w.guardian && !w.guardian.defeated; f++) {
+    const p = input(bot(air));
+    air = w.player.onGround && !p.jump ? 0 : air + 1;
+    stepRealmSession(s, p, 760, 360);
+    if (w.player.hp < hp) hits++;
+    if (w.player.hp <= 0 && hp > 0) deaths++;
+    hp = w.player.hp;
+  }
+  const won = w.guardian?.defeated === true;
+  return { won, secs: f / 60, hits, deaths, text: `${won ? 'won' : 'lost'} in ${(f / 60).toFixed(1)} s, ${hits} hits taken, ${deaths} deaths` };
+}
+
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.48 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.49 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
@@ -3341,49 +3370,69 @@ for (let i = 0; i < REALM_COUNT; i++) {
     return evs;
   };
   const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
-  // Y throws it straight up at the high totem: the reed gate opens
-  put(64, 74);
+  // X throws it forward at the totem in the tunnel: the reed gate opens
+  put(109, 74);
+  stepRealmSession(s, input({ left: true }), 700, 360);
   idle(20);
-  let evs = stepRealmSession(s, input({ spin: true }), 700, 360);
-  check(sfx(evs, 'boomerang_throw') && w.boomerang !== null, 'R-34: Y throws the boomerang up');
+  let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
+  check(sfx(evs, 'boomerang_throw') && w.boomerang !== null, 'R-34: X throws the boomerang');
   evs.push(...idle(60));
-  check(sfx(evs, 'totem_lit') && tileAt(64, 67) === T.TOTEM_LIT && tileAt(68, 70) === T.AIR, 'R-34: the totem lights and its reed gate opens');
+  check(sfx(evs, 'totem_lit') && tileAt(104, 73) === T.TOTEM_LIT && tileAt(100, 72) === T.AIR, 'R-34: the totem lights and its reed gate opens');
   check(sfx(evs, 'boomerang_catch') && w.boomerang === null, 'R-34: the boomerang comes back to your hand');
-  // X throws it forward at a rope: the drawbridge comes down
-  put(106, 74);
+  // Y throws it straight up at the one that hangs in the well
+  put(83, 74);
   idle(20);
-  evs = stepRealmSession(s, input({ right: true }), 700, 360);
-  put(106, 74);
-  idle(2);
+  evs = stepRealmSession(s, input({ spin: true }), 700, 360);
+  evs.push(...idle(60));
+  check(sfx(evs, 'totem_lit') && tileAt(83, 67) === T.TOTEM_LIT && tileAt(72, 72) === T.AIR, 'R-34: Y throws it up at the hanging totem');
+  // X at a rope: the drawbridge comes down
+  put(157, 74);
+  stepRealmSession(s, input({ right: true }), 700, 360);
+  idle(20);
   evs = stepRealmSession(s, input({ fire: true }), 700, 360);
   evs.push(...idle(60));
-  check(sfx(evs, 'rope_cut') && sfx(evs, 'bridge_drop') && tileAt(115, 74) === T.DECK, 'R-34: cutting the rope lets the drawbridge down');
+  check(sfx(evs, 'rope_cut') && sfx(evs, 'bridge_drop') && tileAt(161, 74) === T.DECK, 'R-34: cutting the rope lets the drawbridge down');
   // Debug 30 throws at once
   check(Engine.pe_debug(s.handle, 30, 0) === 1 && w.boomerang === null, 'R-34: debug 30 throws');
   idle(1);
   check(w.boomerang !== null, 'R-34: the boomerang flies');
   idle(80);
-  // The Rhino: a log on its head, then a stomp
+  // The Rhino, beaten with the buttons only: wait under a rope, throw up when
+  // it charges, jump over it and stomp it while it is dizzy
   Engine.pe_debug(s.handle, 3, 0);
-  put(250, 74);
-  idle(10);
-  let dazed = false;
-  for (let f = 0; f < 3000 && !dazed; f++) {
-    put(262, 74);
+  put(22, 74);
+  const ROPES = [29.5 * REALM_TILE, 52.5 * REALM_TILE];
+  const fight = fightGuardian(s, (air) => {
     const g = w.guardian!;
+    const px = w.player.x + w.player.w / 2;
     const gx = g.x + g.w / 2;
-    if (g.state === 2 && Math.abs(gx - 262.5 * REALM_TILE) < 230 && Math.abs(gx - 262.5 * REALM_TILE) > 170 && w.boomerang === null && w.ropeLogs.includes(262)) {
-      Engine.pe_debug(s.handle, 30, 1);
+    const p: Partial<InputState> = {};
+    const go = (x: number) => {
+      p.right = x > px + 5;
+      p.left = x < px - 5;
+    };
+    if (g.state === 3) {
+      go(gx);
+      p.jump = (w.player.onGround && Math.abs(px - gx) < 110) || (air > 0 && air < 14);
+      return p;
     }
-    idle(1);
-    dazed = w.guardian!.state === 3;
-  }
-  check(dazed && w.rhinoDrops >= 1, `R-34: a log knocks the Rhino dizzy (${w.rhinoDrops})`);
-  const hp0 = w.guardian!.hp;
-  const g = w.guardian!;
-  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
-  idle(30);
-  check(w.guardian!.hp < hp0, `R-34: you stomp the dizzy Rhino (${w.guardian!.hp}/${hp0})`);
+    const cost = (x: number) => Math.abs(x - px) - Math.min(300, Math.abs(x - gx));
+    const rope = ROPES.filter((x) => w.ropeLogs.includes(Math.floor(x / REALM_TILE))).sort((a, b) => cost(a) - cost(b))[0];
+    const speed = g.phase === 2 ? 6.4 : 5.6;
+    const coming = (px - gx) * w.rhinoDir > 0;
+    const bolt = w.strikes.find((b) => Math.abs(b.x - px) < 40);
+    if (bolt) go(bolt.x > px ? px - 60 : px + 60);
+    else if (rope !== undefined) {
+      go(rope);
+      const d = Math.abs(gx - rope);
+      p.spin = g.state === 2 && coming && Math.abs(px - rope) < 20 && !w.boomerang && d < 44 * speed && d > 34 * speed;
+    } else go((gx > 40 * REALM_TILE ? 24 : 58) * REALM_TILE);
+    const near = Math.abs(px - gx) - 38;
+    p.jump = (w.player.onGround && ((g.state === 2 && coming && near < 95) || (g.state !== 2 && near < 30))) || (air > 0 && air < 14);
+    return p;
+  });
+  check(fight.won && w.guardian!.defeated && w.portal?.open === true, `R-34: the Thunder Rhino falls to the real buttons (${fight.text})`);
+  check(fight.secs >= 40 && fight.secs <= 100 && fight.hits <= 6, `R-34: and the fight has the right length (${fight.text})`);
   destroyRealmSession(s);
 }
 
@@ -3401,7 +3450,7 @@ for (let i = 0; i < REALM_COUNT; i++) {
   check(w.guardian?.kind === 'royal_hornet' && w.guardian.name === 'ROYAL HORNET', 'R-35: guardian Royal Hornet');
   for (const k of ['drone_bee', 'wax_grub', 'pollen_mite', 'wasp_guard'] as const) check(w.enemies.some((e) => e.kind === k), `R-35: ${k}`);
   check(w.music === 'apiary' && BGM.has('apiary'), `R-35: Golden Comb Rag plays (${w.music})`);
-  for (const id of ['honey_splat', 'honey_coat', 'honey_climb', 'smoke_puff', 'valve_fill', 'hornet_drop', 'hornet_sting']) check(SFX.has(id), `R-35: sound ${id}`);
+  for (const id of ['honey_splat', 'honey_coat', 'honey_climb', 'smoke_puff', 'valve_fill', 'hornet_drop', 'hornet_sting', 'hornet_buzz']) check(SFX.has(id), `R-35: sound ${id}`);
   const put = (c: number, r: number) => Engine.pe_debug(s.handle, 5, (c << 16) | r);
   const idle = (n: number) => {
     const evs: GameEvent[] = [];
@@ -3409,30 +3458,69 @@ for (let i = 0; i < REALM_COUNT; i++) {
     return evs;
   };
   const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
-  // X shoots Honey Glob onto WAX_WALL at col 64
-  put(61, 74);
+  // X shoots a Honey Glob onto the wax stump
+  put(98, 110);
   idle(10);
   stepRealmSession(s, input({ right: true }), 700, 360);
   let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
   evs.push(...idle(30));
   check(sfx(evs, 'honey_coat') && count(T.HONEY_WALL) >= 1, 'R-35: X honey glob coats wax wall sticky');
-  // Y puffs Smoker next to SWARM at col 110
-  put(108, 74);
+  // Y puffs the smoker next to the first bee curtain of the hive
+  put(151, 88);
   idle(10);
   evs = stepRealmSession(s, input({ spin: true }), 700, 360);
   evs.push(...idle(10));
   check(sfx(evs, 'smoke_puff') && count(T.SWARM_CALM) >= 4, 'R-35: Y smoker calms swarm curtain');
-  // Debug 31 dazes the Royal Hornet, then stomp hurts it
+  // The Royal Hornet, beaten with the buttons only: honey when it comes down,
+  // over it when it dives, smoke for its bees, and a stomp when it falls
   Engine.pe_debug(s.handle, 3, 0);
-  put(262, 74);
-  idle(10);
-  check(Engine.pe_debug(s.handle, 31, 2) === 1, 'R-35: debug 31 dazes Royal Hornet');
-  idle(15);
-  const hp0 = w.guardian!.hp;
-  const g = w.guardian!;
-  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
-  idle(30);
-  check(w.guardian!.hp < hp0, `R-35: you stomp the drowsy Royal Hornet (${w.guardian!.hp}/${hp0})`);
+  put(138, 38);
+  const [L0, R0, FLOOR] = [132 * REALM_TILE, 176 * REALM_TILE, 38 * REALM_TILE];
+  let last = input();
+  const fight = fightGuardian(s, (air) => {
+    const g = w.guardian!;
+    const px = w.player.x + w.player.w / 2;
+    const gx = g.x + g.w / 2;
+    const d = gx - px;
+    const p: Partial<InputState> = {};
+    const go = (x: number) => {
+      p.right = x > px + 5;
+      p.left = x < px - 5;
+    };
+    const face = () => {
+      if (w.player.facing > 0 !== d > 0) go(gx);
+    };
+    if (g.state === 3) {
+      go(gx);
+      p.jump = w.player.onGround && Math.abs(d) < 100 && g.y > FLOOR - 2.5 * REALM_TILE;
+    } else if (g.state === 2) {
+      const speed = g.vx ?? 0;
+      p.jump = w.player.onGround && d * speed < 0 && Math.abs(d) < 30 + 22 * Math.abs(speed) && g.y > FLOOR - 4 * REALM_TILE;
+    } else if (g.state === 6) go((L0 + R0) / 2);
+    else {
+      if (w.hornetBees) {
+        go(gx);
+        p.spin = Math.hypot(d, g.y - w.player.y) < 6 * REALM_TILE;
+      } else if (g.state === 4 && g.y > FLOOR - 2.6 * REALM_TILE) {
+        face();
+        p.fire = true;
+      } else if (Math.abs(d) > 56 && Math.abs(d) < 110) {
+        face();
+        p.up = true;
+        p.fire = !p.left && !p.right;
+      } else go(Math.abs(d) > 80 ? gx - Math.sign(d) * 80 : px - Math.sign(d) * 60);
+      const sting = w.projectiles.some((q) => q.kind === 'stinger' && Math.abs(q.x - px) < 60 && (q.x - px) * q.vx < 0 && q.y > w.player.y + 2);
+      p.jump = sting && w.player.onGround;
+    }
+    // (X and Y answer to a press, not to holding them)
+    if (last.fire) p.fire = false;
+    if (last.spin) p.spin = false;
+    p.jump = p.jump || (air > 0 && air < 14);
+    last = input(p);
+    return p;
+  });
+  check(fight.won && w.portal.open, `R-35: the Royal Hornet falls to the real buttons (${fight.text})`);
+  check(fight.secs >= 30 && fight.secs <= 100 && fight.hits <= 6, `R-35: and the fight has the right length (${fight.text})`);
   destroyRealmSession(s);
 }
 
@@ -3461,26 +3549,146 @@ for (let i = 0; i < REALM_COUNT; i++) {
   let evs = stepRealmSession(s, input({ spin: true }), 700, 360);
   evs.push(...idle(10));
   check(sfx(evs, 'geyser_on') && w.pressure && count(T.GEYSER_PLUME) >= 12, 'R-36: Y toggles geysers ON');
-  // X thermal jet smashes brittle coral at col 68
-  put(65, 74);
+  // X thermal jet smashes the coral in the lip of the crater
+  put(60, 40);
   idle(10);
   stepRealmSession(s, input({ right: true }), 700, 360);
   const c0 = count(T.BRITTLE_CORAL);
   evs = stepRealmSession(s, input({ fire: true, right: true }), 700, 360);
   evs.push(...idle(20));
   check(sfx(evs, 'thermal_jet') && count(T.BRITTLE_CORAL) < c0, 'R-36: X thermal jet shatters brittle coral');
-  // Debug 32 flips Steam Nautilus, then stomp hurts it
-  Engine.pe_debug(s.handle, 3, 0);
-  put(262, 74);
-  idle(10);
-  check(Engine.pe_debug(s.handle, 32, 3) === 1, 'R-36: debug 32 flips Steam Nautilus');
-  idle(15);
-  const hp0 = w.guardian!.hp;
-  const g = w.guardian!;
-  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
+  // One jet per jump
   idle(30);
-  check(w.guardian!.hp < hp0, `R-36: you stomp the flipped Steam Nautilus (${w.guardian!.hp}/${hp0})`);
+  put(30, 40);
+  idle(10);
+  for (let f = 0; f < 18; f++) stepRealmSession(s, input({ jump: true }), 700, 360);
+  const jets0 = w.calderaJets;
+  stepRealmSession(s, input({ fire: true, up: true }), 700, 360);
+  idle(22);
+  const air = !w.player.onGround;
+  stepRealmSession(s, input({ fire: true, up: true }), 700, 360);
+  check(air && w.calderaJets === jets0 + 1, 'R-36: one jet per jump');
+  idle(60);
+  // The Steam Nautilus, beaten with the buttons only: lead it over a vent, erupt
+  // when the steam is full, stomp it, and jet the coral out of the way
+  if (w.pressure) stepRealmSession(s, input({ spin: true }), 700, 360);
+  Engine.pe_debug(s.handle, 3, 0);
+  put(151, 108);
+  const VENTS = [156, 169, 182];
+  const FLOOR = 108 * REALM_TILE;
+  const open = (c: number) => w.tiles[107 * w.cols + c] !== T.BRITTLE_CORAL;
+  let last = input();
+  const fight = fightGuardian(s, (inAir) => {
+    const g = w.guardian!;
+    const px = w.player.x + w.player.w / 2;
+    const gx = g.x + g.w / 2;
+    const d = gx - px;
+    const p: Partial<InputState> = {};
+    const go = (x: number) => {
+      p.right = x > px + 5;
+      p.left = x < px - 5;
+    };
+    const near = VENTS.filter(open).map((c) => c * REALM_TILE + 16).sort((a, b) => Math.abs(a - px) - Math.abs(b - px))[0];
+    if (g.state === 3) {
+      go(gx);
+      p.spin = w.pressure;
+      p.jump = w.player.onGround && Math.abs(d) < 90 && g.y > FLOOR - 2.5 * REALM_TILE;
+    } else if (g.state === 2) {
+      const speed = g.vx ?? 0;
+      p.jump = w.player.onGround && d * speed < 0 && Math.abs(d) < 34 + 17 * Math.abs(speed);
+    } else {
+      go(near + (px < near ? -70 : 70));
+      p.spin =
+        w.pressure ||
+        (g.state !== 5 && g.state !== 1 && w.steam >= 90 && Math.abs(px - near) > 40 && VENTS.some((c) => open(c) && Math.abs(c * REALM_TILE + 16 - gx) < 14));
+      p.jump = w.player.onGround && w.projectiles.some((q) => Math.abs(q.x - px) < 56 && (q.x - px) * q.vx < 0 && q.y > w.player.y - 8);
+    }
+    const dir = p.right ? 1 : -1;
+    const col = Math.floor(px / REALM_TILE);
+    p.fire = (p.left || p.right) && (!open(col + dir) || !open(col + 2 * dir)) && !last.fire;
+    if (last.spin) p.spin = false;
+    p.jump = p.jump || (inAir > 0 && inAir < 14);
+    last = input(p);
+    return p;
+  });
+  check(fight.won && w.portal.open, `R-36: the Steam Nautilus falls to the real buttons (${fight.text})`);
+  check(fight.secs >= 30 && fight.secs <= 110 && fight.hits <= 6, `R-36: and the fight has the right length (${fight.text})`);
+  check(VENTS.every(open), 'R-36: its coral goes with it');
   destroyRealmSession(s);
+}
+
+// The realms made from one template (R-34 to R-38) got their own maps in 3.49:
+// no two of them may put their shrines in nearly the same columns
+{
+  const OWN_MAPS = [33, 34, 35, 36, 37];
+  const cols = OWN_MAPS.map((lvl) => {
+    const s = createRealmSession(lvl, jsEngine);
+    const list = s.world.shrines.map((q) => Math.floor(q.x / REALM_TILE));
+    destroyRealmSession(s);
+    return list;
+  });
+  for (let a = 0; a < cols.length; a++) {
+    for (let b = a + 1; b < cols.length; b++) {
+      const same = cols[a].filter((c, i) => Math.abs(c - cols[b][i]) <= 6).length;
+      check(same <= 2, `R-${OWN_MAPS[a] + 1} and R-${OWN_MAPS[b] + 1} have their own layout (${same} of ${cols[a].length} shrines in the same place)`);
+    }
+  }
+}
+
+// R-37 and R-38: a duel with a guardian, all with the player's own buttons. The
+// bot sees everything `LAG` frames late, dodges what flies at it and leaves the
+// rest to `brain`. `moments` keeps the guardian states it went through.
+interface DuelView {
+  gx: number;
+  gy: number;
+  state: number;
+  /** R-37: the color of its heart */
+  color: number;
+  shots: Array<{ x: number; y: number; vx: number; vy: number }>;
+}
+interface DuelMove {
+  go: number;
+  jump?: number;
+  keys?: Partial<InputState>;
+}
+function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, danger: boolean, f: number) => DuelMove): { won: boolean; seconds: number; hits: number; moments: Set<string> } {
+  const LAG = 12;
+  const w = s.world;
+  const seen: DuelView[] = [];
+  // Where each shot was a frame ago: the view doesn't carry its full speed
+  let before = new Map<number, { x: number; y: number }>();
+  const moments = new Set<string>();
+  let hits = 0;
+  let hp = w.player.hp;
+  let jumping = 0;
+  let f = 0;
+  for (; f < 60 * 180 && !w.guardian!.defeated && w.player.hp > 0; f++) {
+    const g = w.guardian!;
+    seen.push({
+      gx: g.x + g.w / 2,
+      gy: g.y,
+      state: g.state,
+      color: w.gargoyleColor,
+      shots: w.projectiles.map((p) => {
+        const last = before.get(p.id) ?? p;
+        return { x: p.x, y: p.y, vx: p.x - last.x, vy: p.y - last.y };
+      }),
+    });
+    before = new Map(w.projectiles.map((p) => [p.id, { x: p.x, y: p.y }]));
+    moments.add(`${g.phase}:${g.state}`);
+    const v = seen[Math.max(0, seen.length - 1 - LAG)];
+    const px = w.player.x + w.player.w / 2;
+    const py = w.player.y + w.player.h / 2;
+    const danger = v.shots.some((q) => Math.hypot(px - q.x, py - q.y) < 110 && q.vx * (px - q.x) + q.vy * (py - q.y) > 0);
+    const m = brain(v, danger, f);
+    if (m.jump && w.player.onGround && jumping === 0) jumping = m.jump;
+    stepRealmSession(s, input({ left: m.go < -4, right: m.go > 4, jump: jumping > 0, ...m.keys }), 700, 360);
+    if (jumping > 0) jumping--;
+    if (w.player.hp < hp) hits++;
+    hp = w.player.hp;
+  }
+  // (falling to a furious guardian ends its fury too: that isn't a win)
+  return { won: w.guardian!.defeated && w.player.hp > 0, seconds: f / 60, hits, moments };
 }
 
 // R-37 Prism Citadel (3.47): X cycles Ruby/Emerald/Sapphire lens,
@@ -3513,7 +3721,7 @@ for (let i = 0; i < REALM_COUNT; i++) {
   check(sfx(evs, 'prism_ray') && w.prismRays.length >= 3, 'R-37: Y fires Prism Ray');
   // Debug 33 shatters Prism Gargoyle shield, then stomp hurts it
   Engine.pe_debug(s.handle, 3, 0);
-  put(262, 74);
+  put(206, 58);
   idle(10);
   check(Engine.pe_debug(s.handle, 33, 5) === 1, 'R-37: debug 33 shatters Prism Gargoyle shield');
   idle(15);
@@ -3523,6 +3731,52 @@ for (let i = 0; i < REALM_COUNT; i++) {
   idle(30);
   check(w.guardian!.hp < hp0, `R-37: you stomp the dazed Prism Gargoyle (${w.guardian!.hp}/${hp0})`);
   destroyRealmSession(s);
+
+  // The whole fight with real buttons: match its color, shoot it from below
+  // (▲ + Y), stomp it, dodge the shard rain and jump over the dive
+  for (const fury of [false, true]) {
+    const d = createRealmSession(CITADEL, jsEngine);
+    const dw = d.world;
+    Engine.pe_debug(d.handle, 3, 0);
+    if (fury) {
+      Engine.pe_debug(d.handle, 10, 0);
+      Engine.pe_debug(d.handle, 5, (Math.floor(dw.gongX / REALM_TILE) << 16) | Math.round(dw.gongY / REALM_TILE));
+      for (let f = 0; f < 120; f++) stepRealmSession(d, input(), 700, 360);
+      stepRealmSession(d, input({ up: true }), 700, 360);
+      stepRealmSession(d, input(), 700, 360);
+      check(dw.fury, 'R-37: the gong brings the Prism Gargoyle back furious');
+    }
+    let pressX = 0;
+    let pressY = 0;
+    let pace = 100;
+    const r = duel(d, (v, danger) => {
+      const px = dw.player.x + dw.player.w / 2;
+      const dx = v.gx - px;
+      const keys: Partial<InputState> = {};
+      if (pressX > 0) keys.fire = --pressX === 1;
+      if (pressY > 0) {
+        pressY--;
+        keys.up = pressY < 4;
+        keys.spin = pressY === 1;
+      }
+      if (v.state === 3) return { go: dx, jump: Math.abs(dx) < 80 ? 16 : 0, keys };
+      if (v.state === 5) return { go: dw.player.onGround ? 0 : -dx, jump: Math.abs(dx) < 230 ? 20 : 0, keys };
+      if (v.state === 4) {
+        // Never stand still under the rain: walk from end to end
+        if (px < 201 * REALM_TILE) pace = 100;
+        else if (px > 233 * REALM_TILE) pace = -100;
+        return { go: pace, keys };
+      }
+      if (dw.lens !== v.color) pressX ||= dw.lensCool === 0 ? 6 : 0;
+      else if (Math.abs(dx) < 40 && dw.prismCool === 0) pressY ||= 12;
+      return { go: Math.abs(dx) > 26 ? dx : 0, jump: danger ? 14 : 0, keys };
+    });
+    const name = fury ? 'the furious Prism Gargoyle' : 'the Prism Gargoyle';
+    check(r.won, `R-37: ${name} falls to real buttons (${r.seconds.toFixed(1)} s, ${r.hits} hits taken)`);
+    check(r.seconds >= 20 && r.seconds < 120, `R-37: ${name} lasts a while (${r.seconds.toFixed(1)} s)`);
+    check(['2:0', '2:2', '2:3', '2:4'].every((k) => r.moments.has(k)) && (fury || r.moments.has('1:4')), `R-37: ${name} dives in phase 2 and reforms its shield after every daze`);
+    destroyRealmSession(d);
+  }
 }
 
 // R-38 Alchemist's Cellar (3.48): X tosses arcing Transmute Flask (crystallizes
@@ -3533,7 +3787,7 @@ for (let i = 0; i < REALM_COUNT; i++) {
   const w = s.world;
   check(w.realm === 'alchemy' && w.name === "ALCHEMIST'S CELLAR" && w.code === 'R-38', "R-38: Alchemist's Cellar");
   const count = (t: number) => w.tiles.filter((v) => v === t).length;
-  check(count(T.ACID_POOL) >= 30 && count(T.CAULDRON) >= 2 && count(T.RUNE_GATE) >= 12, `R-38: acid pools, cauldrons and rune gates`);
+  check(count(T.ACID_POOL) >= 30 && count(T.CAULDRON) >= 4 && count(T.RUNE_GATE) >= 12, `R-38: acid pools, cauldrons and rune gates`);
   for (let f = 0; f < 30; f++) stepRealmSession(s, input(), 12000, 4000);
   check(w.guardian?.kind === 'grand_alembic' && w.guardian.name === 'GRAND ALEMBIC', 'R-38: guardian Grand Alembic');
   for (const k of ['flask_slime', 'homunculus', 'fume_bat', 'mortar_golem'] as const) check(w.enemies.some((e) => e.kind === k), `R-38: ${k}`);
@@ -3546,8 +3800,8 @@ for (let i = 0; i < REALM_COUNT; i++) {
     return evs;
   };
   const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
-  // X tosses flask into acid vat at cols 66..79
-  put(63, 74);
+  // X tosses flask into acid vat at cols 101..108
+  put(98, 32);
   idle(10);
   stepRealmSession(s, input({ right: true }), 700, 360);
   let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
@@ -3559,7 +3813,7 @@ for (let i = 0; i < REALM_COUNT; i++) {
   check(sfx(evs, 'fizz_boost') && w.fizzUsed && w.player.vy < -5, 'R-38: Y mid-air Fizz Boost launches upward');
   // Debug 34 foams Grand Alembic, then stomp hurts it
   Engine.pe_debug(s.handle, 3, 0);
-  put(262, 74);
+  put(250, 78);
   idle(10);
   check(Engine.pe_debug(s.handle, 34, 2) === 1, 'R-38: debug 34 foams Grand Alembic');
   idle(15);
@@ -3569,6 +3823,46 @@ for (let i = 0; i < REALM_COUNT; i++) {
   idle(30);
   check(w.guardian!.hp < hp0, `R-38: you stomp the foaming Grand Alembic (${w.guardian!.hp}/${hp0})`);
   destroyRealmSession(s);
+
+  // The whole fight with real buttons: keep away, toss a flask while the lid
+  // is open, stomp it, get out from under its leap and jump over the waves
+  for (const fury of [false, true]) {
+    const d = createRealmSession(ALCHEMY, jsEngine);
+    const dw = d.world;
+    Engine.pe_debug(d.handle, 3, 0);
+    if (fury) {
+      Engine.pe_debug(d.handle, 10, 0);
+      Engine.pe_debug(d.handle, 5, (Math.floor(dw.gongX / REALM_TILE) << 16) | Math.round(dw.gongY / REALM_TILE));
+      for (let f = 0; f < 120; f++) stepRealmSession(d, input(), 700, 360);
+      stepRealmSession(d, input({ up: true }), 700, 360);
+      stepRealmSession(d, input(), 700, 360);
+      check(dw.fury, 'R-38: the gong brings the Grand Alembic back furious');
+    } else {
+      Engine.pe_debug(d.handle, 5, (257 << 16) | 78);
+    }
+    // Which way it runs from the leap (from a corner, under it)
+    let flee = 0;
+    const r = duel(d, (v, danger, f) => {
+      const px = dw.player.x + dw.player.w / 2;
+      const dx = v.gx - px;
+      const away = px < 243 * REALM_TILE ? 100 : px > 283 * REALM_TILE ? -100 : -dx;
+      const jump = danger ? 14 : 0;
+      if (v.state === 3) return { go: dx, jump: Math.abs(dx) < 80 ? 16 : 0 };
+      if (v.state !== 5 && v.state !== 6) flee = 0;
+      else if (flee === 0) flee = dx > 0 && px < 247 * REALM_TILE ? 100 : dx < 0 && px > 279 * REALM_TILE ? -100 : -dx;
+      if (v.state === 6) return { go: flee, jump, keys: { run: Math.abs(flee) === 100 } };
+      if (v.state !== 1) return { go: Math.abs(dx) < 150 ? away : 0, jump };
+      if (Math.abs(dx) > 250) return { go: dx, jump };
+      if (Math.abs(dx) < 70) return { go: away, jump };
+      const facing = dx > 0 === dw.player.facing > 0;
+      return { go: facing ? 0 : dx, jump, keys: { fire: facing && dw.flaskCool === 0 && f % 2 === 0 } };
+    });
+    const name = fury ? 'the furious Grand Alembic' : 'the Grand Alembic';
+    check(r.won, `R-38: ${name} falls to real buttons (${r.seconds.toFixed(1)} s, ${r.hits} hits taken)`);
+    check(r.seconds >= 20 && r.seconds < 120, `R-38: ${name} lasts a while (${r.seconds.toFixed(1)} s)`);
+    check(['2:6', '2:5', '2:3', '2:4'].every((k) => r.moments.has(k)) && (fury || r.moments.has('1:4')), `R-38: ${name} leaps in phase 2 and gets back up after every daze`);
+    destroyRealmSession(d);
+  }
 }
 
 // Wonders (3.41): every now and then something wonderful happens in any
@@ -3777,6 +4071,66 @@ for (let i = 0; i < REALM_COUNT; i++) {
   check(!w.fury && w.guardian?.defeated === true && w.portal.open, `${w.code}: alejarse calma la furia`);
   destroyRealmSession(s);
 }
+
+// 3.49: the portal is entered with ▲ and the run goes on when you come back.
+// Fast travel used to end the realm at once: the portal stands on a shrine
+type ClearEvent = Extract<GameEvent, { type: 'realm_cleared' }>;
+for (let i = 0; i < REALM_COUNT; i++) {
+  const s = createRealmSession(i, jsEngine);
+  const w = s.world;
+  const cleared = (evs: GameEvent[]) => evs.filter((e): e is ClearEvent => e.type === 'realm_cleared');
+  const steps = (session: typeof s, n: number, p: Partial<InputState> = {}) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(session, input(p), 700, 360));
+    return evs;
+  };
+  Engine.pe_debug(s.handle, 1, 0);
+  Engine.pe_debug(s.handle, 4, 37);
+  steps(s, 5);
+  const shrine = w.shrines.findIndex((q) => q.x === w.portal.x && q.y === w.portal.y);
+  teleportRealmSession(s, shrine);
+  const closed = [...steps(s, 10), ...steps(s, 1, { up: true })];
+  check(shrine >= 0 && !w.portal.near && !w.cleared && cleared(closed).length === 0, `${w.code}: ▲ at the closed portal does nothing`);
+  Engine.pe_debug(s.handle, 10, 0);
+  steps(s, 5, { up: true });
+  teleportRealmSession(s, shrine);
+  const wait = [...steps(s, 20, { up: true }), ...steps(s, 280)];
+  check(w.portal.open && w.portal.near && !w.cleared && cleared(wait).length === 0, `${w.code}: fast travel to the portal's shrine doesn't end the realm`);
+  const orbs = w.orbs;
+  const first = cleared(steps(s, 1, { up: true }));
+  check(w.cleared && first.length === 1 && first[0].newOrbs === orbs, `${w.code}: ▲ at the portal ends it (${orbs} orbs)`);
+
+  // On the clear screen the run is saved; it loads back at the open portal
+  steps(s, 30);
+  const data = saveRealmSession(s);
+  const back = createRealmSession(i, jsEngine, data);
+  steps(back, 30);
+  const b = back.world;
+  check(back.loaded && !b.cleared && b.portal.near && b.guardian?.defeated === true && b.orbs === orbs, `${w.code}: coming back, the run goes on at the open portal`);
+  const second = cleared(steps(back, 1, { up: true }));
+  const record = (p: SaveProgress, e: ClearEvent) => recordRealmClear(p, e.realmIndex, e.score, e.newOrbs, e.relics, e.exploredPct, e.timeFrames, e.secrets);
+  if (first.length === 1 && second.length === 1) {
+    const one = record(DEFAULT_PROGRESS, first[0]);
+    const two = record(one, second[0]);
+    check(
+      two.totalOrbs === one.totalOrbs && two.highScore === one.highScore && two.realms[i].bestTimeFrames === one.realms[i].bestTimeFrames && second[0].timeFrames === first[0].timeFrames,
+      `${w.code}: leaving twice pays once (${two.totalOrbs} orbs, ${two.highScore} points)`
+    );
+  } else check(false, `${w.code}: leaves the realm twice`);
+  if (i === 0) {
+    const next = nextMedal(w);
+    check(next?.tier === 2 && next.missing.length === 2 && next.missing[0].startsWith('Relics 0/'), `the clear screen says what silver still needs (${next?.missing.join(', ')})`);
+    // B stays in the realm, A asks for the next one
+    steps(back, 60);
+    steps(back, 1, { run: true });
+    check(!b.cleared && !b.requestNext && b.portal.near, 'clear screen: B keeps playing here');
+    steps(s, 30);
+    steps(s, 1, { jump: true });
+    check(w.cleared && w.requestNext, 'clear screen: A goes on to the next realm');
+  }
+  destroyRealmSession(back);
+  destroyRealmSession(s);
+}
 {
   // El trofeo de furia queda en la ficha del reino y da el logro
   const s = createRealmSession(0, jsEngine);
@@ -3822,6 +4176,9 @@ for (let i = 0; i < REALM_COUNT; i++) {
   check(missing.length === 0, `todas las especies tienen ficha en el Bestiario (${found.size} especies) ${missing.join(',')}`);
   const badHome = BEASTS.filter((b) => !found.get(b.kind)?.has(b.realms[0]) || b.realms.some((r) => !found.get(b.kind)?.has(r)));
   check(badHome.length === 0, `cada ficha dice bien en qué reinos vive ${badHome.map((b) => b.kind).join(',')}`);
+  // (3.49: R-31 to R-34 had none, and their veins looked like holes)
+  const noVein = REALM_METAS.filter((m) => !['vein', 'gem'].every((k) => atlas.frames.has(`t_${k}_${m.id}_0`) && atlas.frames.has(`t_${k}_${m.id}_1`)));
+  check(noVein.length === 0, `Every realm has its vein sprites (${noVein.map((m) => m.code).join(', ') || 'none missing'})`);
   const noSprite = BEASTS.filter((b) => !atlas.frames.has(beastSprite(b.kind)));
   check(noSprite.length === 0, `cada especie tiene sprite ${noSprite.map((b) => b.kind).join(',')}`);
   check(new Set(BEASTS.map((b) => b.kind)).size === BEASTS.length && GUARDIANS.length === REALM_COUNT, `${BEASTS.length} especies y ${GUARDIANS.length} guardianes sin repetir`);
@@ -4023,6 +4380,33 @@ console.log('\n[Partidas guardadas]');
   }
   check(realmFails === 0, `Partidas: las 18 partidas guardadas con 3.24 cargan con este motor (orbes, puntos, cofres, posición y el terreno cavado)`);
 
+  // 3.49: R-34 to R-38 have new maps. Real saves made on the old ones (3.48,
+  // never regenerated) load at the first shrine of the new map with everything
+  // earned and without the old terrain.
+  const fx48 = JSON.parse(readFileSync('scripts/fixtures/saves-3.48.json', 'utf8')) as { realms: Array<{ realm: number; name: string; save: string }> };
+  check([33, 34, 35, 36, 37].every((i) => fx48.realms.filter((r) => r.realm === i).length === 2), 'Saves: two 3.48 saves of each of R-34 to R-38');
+  const mapFails: string[] = [];
+  for (const r of fx48.realms) {
+    const m = Object.fromEntries(r.save.split('\n').map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    const fresh = createRealmSession(r.realm, jsEngine);
+    const s = createRealmSession(r.realm, jsEngine, r.save);
+    const [w, f] = [s.world, fresh.world];
+    const flags = (l: boolean[]) => l.map((v) => (v ? '1' : '0')).join('');
+    const wrong: string[] = [];
+    if (!s.loaded) wrong.push('not loaded');
+    if (w.orbs !== Number(m.orbs) || w.score !== Number(m.score)) wrong.push('orbs or score');
+    if (w.relics !== Number(m.relics) || w.secretsFound !== Number(m.secrets) || w.chestsOpened !== Number(m.chests)) wrong.push('relics, secrets or chests');
+    if (flags(w.chests.map((c) => c.opened)) !== m.chs || flags(w.secrets.map((c) => c.found)) !== m.sec) wrong.push('which chests or secrets');
+    if (flags(w.fragments.map((c) => c.taken)) !== m.frag || flags(w.shrines.map((c) => c.active)) !== m.shr) wrong.push('goals or shrines');
+    if (w.guardian!.defeated !== (m.guardian[0] === '1') || w.questState !== Number(m.quest[0])) wrong.push('guardian or quest');
+    if (w.player.x !== f.player.x || w.player.y !== f.player.y) wrong.push('not at the first shrine');
+    if (w.tiles.some((t, i) => t !== f.tiles[i])) wrong.push('old terrain on the new map');
+    if (wrong.length) mapFails.push(`R-${r.realm + 1} ${r.name}: ${wrong.join('; ')}`);
+    destroyRealmSession(s);
+    destroyRealmSession(fresh);
+  }
+  check(mapFails.length === 0, `Saves: ${fx48.realms.length} saves of the old maps keep everything earned on the new ones${mapFails.length ? ' (' + mapFails.join(' | ') + ')' : ''}`);
+
   // Save backup code: everything saved fits in one code and comes back intact
   const fxProgress = sanitizeProgress(JSON.parse(JSON.stringify(fx.progress)) as Partial<SaveProgress>);
   const fxRealms: Record<number, string> = Object.fromEntries(fx.realms.map((r) => [r.realm, r.save]));
@@ -4044,6 +4428,134 @@ console.log('\n[Partidas guardadas]');
     mergedLost.length === 0 && merged.achievements.length === fxProgress.achievements.length && merged.highScore === fxProgress.highScore,
     'Save backup: restoring joins the progress and never loses medals, records, achievements or Bestiary counts'
   );
+}
+
+console.log('\n[Settings]');
+{
+  // What is saved: nothing the player chose is lost, and nothing broken gets through
+  const noPhone = () => {
+    throw new Error('asked for the phone language');
+  };
+  const es = () => langFromLocales([() => ['es-CL', 'en-CL']]);
+  const en = () => langFromLocales([() => ['en-US', 'es-ES']]);
+  const first = settingsFromText(null, es);
+  check(
+    first.language === 'es' && settingsFromText(null, en).language === 'en' && JSON.stringify({ ...first, language: 'en' }) === JSON.stringify(DEFAULT_SETTINGS),
+    'Settings: the first start is in Spanish on a phone in Spanish and in English otherwise, with everything else by default'
+  );
+  const fail = () => {
+    throw new Error('not here');
+  };
+  check(
+    langFromLocales([fail, () => undefined, () => 'es_MX']) === 'es' &&
+      langFromLocales([() => null, () => 'es']) === 'es' &&
+      langFromLocales([() => ['fr-FR', 'es-ES'], () => 'es-ES']) === 'en' &&
+      langFromLocales([() => 'est-EE']) === 'en' &&
+      langFromLocales([fail, () => 7, () => [], () => '']) === 'en' &&
+      langFromLocales([]) === 'en',
+    'Settings: the phone language takes the first one it can read, and English if none can be read'
+  );
+  const old = { soundEnabled: false, musicEnabled: true, hapticsEnabled: false, controlScale: 1.15, showCompass: false, outfit: 'jardinero' };
+  const oldBack = settingsFromText(JSON.stringify(old), noPhone);
+  check(
+    Object.entries(old).every(([k, v]) => oldBack[k as keyof GameSettings] === v) &&
+      oldBack.language === 'en' &&
+      oldBack.soundVolume === 100 &&
+      oldBack.musicVolume === 100 &&
+      !oldBack.leftHanded &&
+      !oldBack.assistMode,
+    'Settings: older settings keep every value, stay in English without a language, and the new options start off and at 100 %'
+  );
+  check(settingsFromText(JSON.stringify({ ...old, language: 'es' }), noPhone).language === 'es', 'Settings: a saved language is kept without asking the phone');
+  check(volumeOf(oldBack, 'sound') === 0 && volumeOf(oldBack, 'music') === 100, 'Settings: an old SFX: OFF is silence, an old Music: ON sounds as always');
+  const bad = sanitizeSettings({ soundEnabled: 'yes', musicVolume: 'loud', soundVolume: 1e9, controlScale: null, leftHanded: 1, assistMode: 'true', outfit: 5, language: 'fr' });
+  check(JSON.stringify(bad) === JSON.stringify(DEFAULT_SETTINGS), 'Settings: values that make no sense become the default ones');
+  check(
+    sanitizeSettings({ musicVolume: 60, soundVolume: -3 }).musicVolume === 50 && sanitizeSettings({ soundVolume: -3 }).soundVolume === 0 && sanitizeSettings({ controlScale: 9 }).controlScale === 1.3,
+    'Settings: a volume between two steps goes to the nearest one, and the size of the controls stays in range'
+  );
+  check(
+    [null, [], 'x', 3].every((v) => JSON.stringify(sanitizeSettings(v)) === JSON.stringify(DEFAULT_SETTINGS)) && JSON.stringify(settingsFromText('{oops', es)) === JSON.stringify(DEFAULT_SETTINGS),
+    'Settings: a damaged file gives the default settings'
+  );
+
+  // Volume steps: down to OFF and up again, each kind on its own
+  let s: GameSettings = { ...DEFAULT_SETTINGS };
+  const seen: number[] = [];
+  for (const dir of [-1, -1, -1, -1, -1, 1, 1, 1, 1, 1] as const) {
+    s = { ...s, ...changeVolume(s, 'music', dir) };
+    seen.push(volumeOf(s, 'music'));
+    if (seen.length === 5) check(!s.musicEnabled && s.soundEnabled, 'Settings: volume zero is the old OFF, so older versions understand it');
+  }
+  check(seen.join() === '75,50,25,0,0,25,50,75,100,100' && volumeOf(s, 'sound') === 100, 'Settings: the music goes 100, 75, 50, 25, OFF and back, and the effects do not change');
+
+  // Backup codes, new and old
+  const mine: GameSettings = { ...DEFAULT_SETTINGS, language: 'es', soundVolume: 25, musicVolume: 75, musicEnabled: false, leftHanded: true, assistMode: true, controlScale: 1.3 };
+  const round = decodeBackup(encodeBackup({ progress: DEFAULT_PROGRESS, settings: mine, realms: {} }));
+  check(JSON.stringify(round?.settings) === JSON.stringify(mine), 'Settings: a backup code brings back the volumes, the hand and the assist mode');
+  const oldCode = decodeBackup(encodeBackup({ progress: DEFAULT_PROGRESS, settings: old as GameSettings, realms: {} }));
+  check(JSON.stringify(oldCode?.settings) === JSON.stringify(oldBack), 'Settings: a backup code from an older version still works');
+
+  // Touch controls: every size, both hands and the notch on either side
+  const BTN = ['jump', 'run', 'fire', 'spin', 'build'] as const;
+  const ARROWS = [['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]] as const;
+  const wrong: string[] = [];
+  for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430], [1194, 834]])
+    for (const [left, right] of [[0, 0], [59, 59], [59, 0], [0, 59]])
+      for (const scale of [1, 1.15, 1.3]) {
+        const at = (leftHanded: boolean) => controlLayout({ width, height, insets: { left, right, bottom: left || right ? 21 : 0 }, scale, leftHanded });
+        const mirror = controlLayout({ width, height, insets: { left: right, right: left, bottom: left || right ? 21 : 0 }, scale, leftHanded: false });
+        for (const hand of [false, true]) {
+          const l = at(hand);
+          const where = `${width}x${height} notch ${left}/${right} x${scale} ${hand ? 'left' : 'right'}-handed`;
+          for (const k of [...BTN, 'dpad'] as const) {
+            const b = l[k];
+            if (b.x - b.r < 8 || b.x + b.r > width - 8 || b.y - b.r < 0 || b.y + b.r > height) wrong.push(`${where}: ${k} off the screen`);
+            for (const [name, c] of Object.entries(CORNER_BUTTONS)) {
+              const gap = Math.hypot(Math.max(c.left - b.x, 0, b.x - c.left - c.width), Math.max(c.top - b.y, 0, b.y - c.top - c.height)) - b.r;
+              if (gap < 4) wrong.push(`${where}: ${k} under ${name}`);
+            }
+            if (hand && (Math.abs(b.x + mirror[k].x - width) > 0.01 || b.y !== mirror[k].y)) wrong.push(`${where}: ${k} is not mirrored`);
+          }
+          for (const k of BTN) {
+            const got = readTouches(l, [l[k]], NO_BUTTONS);
+            if (JSON.stringify(got) !== JSON.stringify({ ...NO_BUTTONS, [k]: true })) wrong.push(`${where}: touching ${k}`);
+          }
+          for (const [k, dx, dy] of ARROWS) {
+            const got = readTouches(l, [{ x: l.dpad.x + dx * l.dpad.r * 0.7, y: l.dpad.y + dy * l.dpad.r * 0.7 }, l.jump], NO_BUTTONS);
+            if (JSON.stringify(got) !== JSON.stringify({ ...NO_BUTTONS, [k]: true, jump: true })) wrong.push(`${where}: arrow ${k} with A`);
+          }
+        }
+      }
+  for (const w of wrong.slice(0, 8)) console.error('    ' + w);
+  check(wrong.length === 0, `Controls: with either hand, every size and the notch on either side, all buttons fit, answer and leave PAUSE and MAP free (${wrong.length} problems)`);
+
+  // Assist mode reaches the engine: two falls into the lava of R-8, one right after the other
+  const falls = (assist: boolean) => {
+    const g = createRealmSession(7, jsEngine);
+    const wait = (n: number) => {
+      for (let f = 0; f < n; f++) stepRealmSession(g, input(), 640, 360, assist);
+    };
+    wait(60);
+    const hp = g.world.player.hp;
+    const half: boolean[] = [];
+    for (let i = 0; i < 2; i++) {
+      Engine.pe_debug(g.handle, 5, (77 << 16) | 84);
+      wait(1);
+      half.push(!!g.world.player.halfHeart);
+    }
+    const out = { lost: hp - g.world.player.hp, half, on: g.world.player.assist };
+    stepRealmSession(g, input(), 640, 360, false);
+    const off = g.world.player.assist;
+    destroyRealmSession(g);
+    return { ...out, off };
+  };
+  const plain = falls(false);
+  const eased = falls(true);
+  check(plain.lost === 2 && !plain.on && !plain.half.includes(true), `Assist mode off: two falls into lava cost two hearts (${plain.lost})`);
+  check(eased.lost === 0 && eased.on === true && eased.half.join() === 'true,true' && eased.off === false, `Assist mode on: they cost half a heart (${eased.lost} whole ones), and it turns off at once`);
+  const all: InputState = { left: true, right: true, up: true, down: true, jump: true, run: true, fire: true, spin: true, build: true };
+  check(packInputBits(input(), true) === 512 && packInputBits(all) === 511 && packInputBits(all, true) === 1023, 'Assist mode: it travels in its own bit and presses no button');
 }
 
 console.log('\n[Casitas de la Aldea Raíz (3.32)]');
@@ -4254,6 +4766,122 @@ console.log('\n[Casitas en todos los reinos (3.33)]');
     `Casitas: restoring a backup keeps every realm's house from either phone (${(m.home ?? '').replace(/\n/g, ' ')})`
   );
   check(sanitizeProgress({ home: 'home7=1.0\nhome25b=2.0\nhome999=1\nhomex=1\n' }).home === 'home7=1.0\nhome25b=2.0\n', 'Casitas: progress keeps the lines of every realm house (and future ones), nothing else');
+}
+
+// The world map (3.49): every realm is in exactly one world, in the order of
+// the journey; one realm is recommended; the first steps are only for somebody
+// who never played; the ending shows once when every realm is beaten
+console.log('\n[World map, first steps and ending]');
+{
+  const worldProblems = (worlds: WorldDef[]): string[] => {
+    const out: string[] = [];
+    for (const m of REALM_METAS) {
+      const n = worlds.flatMap((w) => w.realms).filter((r) => r.id === m.id).length;
+      if (n !== 1) out.push(`${m.code} is in ${n} worlds`);
+    }
+    const order = worlds.flatMap(worldRealms);
+    if (order.some((v, i) => v < 0 || (i > 0 && v <= order[i - 1]))) out.push('out of order');
+    for (const w of worlds) if (w.realms.length === 0) out.push(`${w.id} is empty`);
+    return out;
+  };
+  const problems = worldProblems(WORLDS);
+  check(problems.length === 0, `Worlds: every realm is in one world and in order (${WORLDS.map((w) => w.realms.length).join('+')}) ${problems.join(', ')}`);
+  const without = WORLDS.map((w, i) => (i === 0 ? { ...w, realms: w.realms.slice(1) } : w));
+  const twice = WORLDS.map((w, i) => (i === 1 ? { ...w, realms: [WORLDS[0].realms[4], ...w.realms] } : w));
+  check(worldProblems(without).includes('R-1 is in 0 worlds') && worldProblems(twice).includes('R-5 is in 2 worlds'), 'Worlds: a realm in no world, or in two, is caught');
+  check(new Set(WORLDS.map((w) => w.id)).size === WORLDS.length && new Set(WORLDS.map((w) => w.name)).size === WORLDS.length, 'Worlds: each has its own id and name');
+  for (const w of WORLDS) for (const t of [w.name, w.line]) check(hasTranslation('es', t), `Worlds: "${t}" is translated`);
+  const atlas = buildGameAtlas();
+  const layers = new Set(buildBackgrounds().map((l) => l.name));
+  const lost = WORLDS.flatMap((w) => [...w.decor, ...w.realms.flatMap((r) => [r.top, r.soil])]).filter((n) => !atlas.frames.has(n));
+  for (const w of WORLDS) if (!layers.has(w.back)) lost.push(w.back);
+  for (let i = 0; i < REALM_COUNT; i++) if (!GUARDIANS.some((g) => g.realm === i && atlas.frames.has(g.sprite))) lost.push(`guardian of ${REALM_METAS[i].code}`);
+  check(lost.length === 0, `Worlds: every sprite of the map exists ${lost.join(',')}`);
+  check(REALM_METAS.every((_, i) => worldRealms(WORLDS[worldOf(i)]).includes(i)), 'Worlds: worldOf finds the world of each realm');
+
+  // Progress with some realms beaten, and the saved games of others
+  const prog = (beaten: number[], patch: Partial<SaveProgress> = {}): SaveProgress =>
+    sanitizeProgress({ realms: Object.fromEntries(beaten.map((i) => [i, { cleared: true, medal: 1 + (i % 3) } as RealmRecord])), ...patch });
+  const saved = (...idx: number[]): boolean[] => Array.from({ length: REALM_COUNT }, (_, i) => idx.includes(i));
+  const all = REALM_METAS.map((_, i) => i);
+  check(recommendedRealm(prog([]), saved()) === 0, 'Recommended realm: a new player starts at R-1');
+  check(recommendedRealm(prog([0], { lastRealmIndex: 4 }), saved(2, 4)) === 4, 'Recommended realm: the last one played, if it has a saved game');
+  check(recommendedRealm(prog([0, 1], { lastRealmIndex: 1 }), saved(7)) === 2, 'Recommended realm: otherwise the first one not beaten');
+  check(recommendedRealm(prog([0, 1, 2], { lastRealmIndex: 9 }), saved(0, 1, 2)) === 3, 'Recommended realm: a beaten realm with a saved game still counts as beaten');
+  check(recommendedRealm(prog([0, 1], { lastRealmIndex: 1 }), saved(0, 1)) === 1 && nextOnJourney(prog([0, 1], { lastRealmIndex: 1 }), saved(0, 1)) === 2, 'Recommended realm: a beaten one can be continued, with the next one beside it');
+  check(nextOnJourney(prog([0], { lastRealmIndex: 4 }), saved(4)) === -1, 'Recommended realm: no second button while it is not beaten');
+  check(nextOnJourney(prog([0, 5, 37], { lastRealmIndex: 37 }), saved(37)) === 1, 'Recommended realm: after the last realm, the next one is the first left behind');
+  check(recommendedRealm(prog(all, { lastRealmIndex: 12 }), saved()) === 12 && nextOnJourney(prog(all, { lastRealmIndex: 12 }), saved()) === -1, 'Recommended realm: with all beaten, the last one played');
+  check(
+    [0, 1, 2, 3].map((i) => realmAction(prog([0, 1]), saved(1, 2), i)).join() === '👑 BEATEN,👑 CONTINUE,▶ CONTINUE,▶ PLAY',
+    'Realm button: a beaten realm with a saved game shows both things'
+  );
+  const wp = worldProgress(WORLDS[0], prog([0, 1, 2, 3]));
+  check(wp.beaten === 4 && wp.total === 5 && wp.bronze === 2 && wp.silver === 1 && wp.gold === 1, 'Worlds: realms beaten and medals are counted');
+
+  check(firstStepsDue(prog([]), saved()), 'First steps: shown to somebody who never played');
+  check(
+    ![prog([3]), prog([], { totalOrbs: 5 }), prog([], { achievements: ['primer_cofre'] }), prog([], { bestiary: { mole: { kills: 1, golden: 0 } } })].some((p) => firstStepsDue(p, saved())) &&
+      !firstStepsDue(prog([]), saved(6)),
+    'First steps: never shown to somebody with progress or a saved game'
+  );
+  check(firstStepsDue(prog([], { seen: { firstSteps: 3 }, totalOrbs: 9 }), saved(0)) && !firstStepsDue(prog([], { seen: { firstSteps: 'done' } }), saved()), 'First steps: they go on where they were left, and never come back once done or skipped');
+  const fx = JSON.parse(readFileSync('scripts/fixtures/saves-3.24.json', 'utf8')) as { progress: Partial<SaveProgress> };
+  const old = sanitizeProgress(fx.progress);
+  check(old.seen === undefined && !firstStepsDue(old, saved()), 'First steps: a player from 3.24 loads and is not coached');
+
+  check(!endingDue(prog(all.slice(1))) && endingDue(prog(all)), 'Ending: due when the last realm is beaten, not before');
+  check(!endingDue(prog(all, { seen: { ending: true } })) && journeyComplete(prog(all, { seen: { ending: true } })), 'Ending: shown by itself once, and still available');
+  check(!endingDue(old), 'Ending: a player from 3.24 with realms left does not get it');
+  const totals = journeyTotals(prog(all, { totalOrbs: 77 }));
+  check(totals.beaten === REALM_COUNT && totals.gold + totals.silver + totals.bronze === REALM_COUNT && totals.orbs === 77, 'Ending: the totals add up');
+
+  const seen = sanitizeProgress({ seen: { ending: true, firstSteps: 2, junk: 1 } as SaveProgress['seen'] }).seen;
+  check(JSON.stringify(seen) === '{"ending":true,"firstSteps":2}' && sanitizeProgress({ seen: 'x' as unknown as SaveProgress['seen'] }).seen === undefined, 'Progress: what was already shown is kept, and anything odd is dropped');
+  const merged = mergeProgress(prog([], { seen: { firstSteps: 0 } }), prog([2], { seen: { ending: true } }));
+  check(merged.seen?.ending === true && merged.seen.firstSteps === 'done', 'Progress: restoring the backup of a player who is past them ends the first steps');
+
+  // The coaching in the real R-1: each step waits for the player to do it
+  const s = createRealmSession(0, jsEngine);
+  const w = s.world;
+  const coach = new FirstSteps();
+  const play = (frames: number, at: (f: number) => Partial<InputState>): void => {
+    for (let f = 0; f < frames; f++) {
+      const i = input(at(f));
+      stepRealmSession(s, i, 700, 360);
+      coach.update(i, w);
+    }
+  };
+  const on = (): string => coach.current?.id ?? '-';
+  play(100, () => ({}));
+  check(on() === '-', 'First steps: they wait for the name of the realm to go');
+  play(400, () => ({}));
+  check(on() === 'move', 'First steps: standing still changes nothing');
+  play(150, (f) => ({ right: f < 60 }));
+  check(on() === 'jump', 'First steps: walking completes the first one');
+  play(200, (f) => ({ right: f < 60 }));
+  check(on() === 'jump', 'First steps: walking does not count as jumping');
+  const did: string[] = [];
+  const doing: Array<(f: number) => Partial<InputState>> = [
+    (f) => ({ jump: f < 12 }),
+    (f) => ({ run: f < 3 }),
+    (f) => ({ jump: f < 12, down: f > 18 && f < 26 }),
+    (f) => ({ fire: f < 3 }),
+  ];
+  for (const d of doing) {
+    play(160, d);
+    did.push(on());
+  }
+  check(did.join() === 'dash,slam,tool,shrine', `First steps: jump, dash, slam and drill (${did.join()})`);
+  play(200, (f) => ({ right: f < 100 }));
+  check(on() === 'shrine' && w.shrines.filter((x) => x.active).length === 1, 'First steps: the shrine of the village does not count');
+  Engine.pe_debug(s.handle, 5, (Math.floor(w.shrines[1].x / REALM_TILE) << 16) | Math.floor(w.shrines[1].y / REALM_TILE));
+  play(200, () => ({}));
+  check(on() === 'map', `First steps: reaching another shrine leads to the map (${on()})`);
+  coach.noteMapOpened();
+  play(200, () => ({}));
+  check(coach.done && coach.current === null, 'First steps: opening the map ends them');
+  destroyRealmSession(s);
 }
 
 console.log('\n[Arranque]');
@@ -4571,7 +5199,7 @@ for (let i = 0; i < REALM_COUNT; i++) {
     return /^[A-Z][A-Z0-9'!?.-]{1,}$/.test(t);
   };
   for (const file of filesIn('rust/reinos-engine/src', /\.rs$/)) {
-    if (/(tests|json)\.rs$/.test(file)) continue;
+    if (/(tests|reach|json)\.rs$/.test(file)) continue;
     let src = readFileSync(file, 'utf8');
     const cut = src.indexOf('#[cfg(test)]');
     if (cut >= 0) src = src.slice(0, cut);
@@ -4636,4 +5264,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.48: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.49: TODAS LAS PRUEBAS PASARON 🦀🌍');

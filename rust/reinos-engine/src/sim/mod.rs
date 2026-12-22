@@ -74,6 +74,13 @@ pub const COYOTE: i32 = 6;
 pub const BUFFER: i32 = 7;
 pub const MAGNET_LAUNCH: f32 = 18.0;
 pub const RETURN_HOLD_FRAMES: i32 = 100;
+/// 3.49, clear screen: A and B answer from CLEAR_MIN frames on; at CLEAR_MAX it
+/// goes on to the next realm by itself
+pub const CLEAR_MIN: i32 = 40;
+pub const CLEAR_MAX: i32 = 600;
+/// Mercy after a hit (frames), and with assist mode on
+pub const HURT_MERCY: i32 = 75;
+pub const ASSIST_MERCY: i32 = 150;
 
 pub fn paint_fx(color: u8) -> u8 {
     match color {
@@ -310,22 +317,19 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "foundry"
             }
         }
-        RealmId::Savanna => {
-            if pr > 80 {
-                "caves"
-            } else {
-                "savanna"
-            }
-        }
+        // (3.49: the riverbed is under the open sky too)
+        RealmId::Savanna => "savanna",
+        // (3.49: the meadow is at the bottom of the map; only the cave is deeper)
         RealmId::Apiary => {
-            if pr > 80 {
+            if pr > 114 {
                 "caves"
             } else {
                 "apiary"
             }
         }
+        // (3.49: the crater is under the open sky down to its floor)
         RealmId::Caldera => {
-            if pr > 80 {
+            if pr > 111 {
                 "caves"
             } else {
                 "caldera"
@@ -534,14 +538,40 @@ impl RealmWorld {
         self.player.climbing = false;
         self.player.last_safe_x = self.player.x;
         self.player.last_safe_y = self.player.y;
+        self.assist_half = 0;
         let lost = (self.orbs / 10).min(15);
-        if lost > 0 {
+        if lost > 0 && self.assist {
+            self.show_hint("You wake up at the shrine • your orbs are safe", 200);
+        } else if lost > 0 {
             self.orbs -= lost;
             self.show_hint(
                 &format!("You wake up at the shrine • you lost {} orbs", lost),
                 200,
             );
         }
+    }
+
+    /// Mercy frames after a hit
+    pub fn hurt_mercy(&self) -> i32 {
+        if self.assist {
+            ASSIST_MERCY
+        } else {
+            HURT_MERCY
+        }
+    }
+
+    /// Dangers that hurt through the mercy frames (spikes, seas, lightning,
+    /// quakes, quicksand) call this right before `hurt_player`. With assist
+    /// mode on, the mercy frames protect from them too.
+    pub(super) fn pierce_mercy(&mut self) {
+        if !self.assist {
+            self.player.invuln = 0;
+        }
+    }
+
+    /// Assist mode: the last hit cost no heart, so the next one will
+    pub fn assist_half_lost(&self) -> bool {
+        self.assist && self.assist_half > 0 && self.assist_half == self.player.hp
     }
 
     pub fn hurt_player(&mut self, events: &mut Vec<RealmEvent>, src_x: f32) {
@@ -559,8 +589,15 @@ impl RealmWorld {
             self.release_host(events, true);
             return;
         }
-        self.player.hp -= 1;
-        self.player.invuln = 75;
+        if self.assist && !self.assist_half_lost() {
+            // Assist mode: only every second hit costs a heart
+            self.assist_half = self.player.hp;
+            self.sprite_clean = false;
+        } else {
+            self.assist_half = 0;
+            self.player.hp -= 1;
+        }
+        self.player.invuln = self.hurt_mercy();
         let px = self.pcx();
         self.player.vx = if px < src_x { -5.0 } else { 5.0 };
         self.player.vy = -6.0;
@@ -587,6 +624,11 @@ impl RealmWorld {
     pub fn step(&mut self, input: RealmInput, view_w: f32, view_h: f32) -> Vec<RealmEvent> {
         let mut events = Vec::new();
         self.frame += 1;
+        // Before anything rebuilds the input: assist mode is a setting, not a button
+        self.assist = input.assist;
+        if !self.assist {
+            self.assist_half = 0;
+        }
         // R-23: a possessed critter can't dash, drill or build; a ghost can't build
         let input = if self.realm == RealmId::Manor { self.manor_input(input) } else { input };
         let jump_pressed = input.jump && !self.prev_jump;
@@ -624,8 +666,15 @@ impl RealmWorld {
                 let sy = self.portal_y - 90.0 - ((self.clear_timer as f32) * 0.3).cos() * 30.0;
                 self.fx(fxk::BURST, sx, sy, c, 16);
             }
-            if self.clear_timer > 260 {
-                self.request_next = true;
+            // 3.49: the clear screen waits for you to read it. A goes on to the
+            // next realm (it goes on by itself in the end) and B keeps playing here
+            // (`request_next` lasts one step: the client loads the realm once)
+            let ready = self.clear_timer > CLEAR_MIN;
+            self.request_next = (ready && jump_pressed) || self.clear_timer == CLEAR_MAX;
+            if ready && run_pressed && !self.request_next {
+                self.cleared = false;
+                self.clear_timer = 0;
+                events.push(RealmEvent::Sfx("portal"));
             }
             self.update_camera(view_w, view_h);
             return events;
@@ -792,8 +841,16 @@ impl RealmWorld {
         // Entorno: agua, oxígeno, enredaderas, zonas
         self.physics(&mut events, input, jump_pressed);
 
-        // Peligros, girasoles, santuarios, portal
-        if self.hazards_and_landmarks(&mut events) {
+        // Peligros, girasoles, santuarios
+        self.hazards_and_landmarks(&mut events);
+
+        // 3.49: the portal is entered on purpose: a fresh ▲ standing at it, and
+        // not while ▲ aims a tool, a block or the Super Drill
+        if up_pressed
+            && !(run_pressed || input.fire || input.spin || input.build)
+            && self.at_portal()
+        {
+            self.enter_portal(&mut events);
             return events;
         }
 
@@ -1491,8 +1548,53 @@ impl RealmWorld {
         }
     }
 
-    /// Devuelve true si el reino se completó este frame.
-    fn hazards_and_landmarks(&mut self, events: &mut Vec<RealmEvent>) -> bool {
+    /// 3.49: you stand at the open portal and ▲ would take you out (the client
+    /// shows its sign with this same rule). Climbing, swimming or jumping, ▲
+    /// keeps its other meaning.
+    pub fn at_portal(&self) -> bool {
+        self.portal_open
+            && !self.cleared
+            && (self.pcx() - self.portal_x).abs() < 36.0
+            && (self.player.y + self.player.h - self.portal_y).abs() < 48.0
+            && self.player.on_ground
+            && !self.player.climbing
+            && self.player.death_timer <= 0
+            && self.active_brawl.is_none()
+            && self.possess_kind == 0
+    }
+
+    /// Leaves the realm. The run goes on when you come back, so each exit only
+    /// pays what the run's earlier exits didn't: the realm's bonus and its orbs
+    /// count once, and its time is the one of the first exit.
+    fn enter_portal(&mut self, events: &mut Vec<RealmEvent>) {
+        self.cleared = true;
+        self.clear_timer = 0;
+        if self.exit_paid == 0 {
+            self.exit_time = self.frame;
+        }
+        let bonus = 5000 + self.relics_collected * 1000 + self.secrets_found * 500;
+        self.score += (bonus - self.exit_paid).max(0);
+        self.exit_paid = self.exit_paid.max(bonus);
+        let new_orbs = (self.orbs - self.exit_orbs).max(0);
+        self.exit_orbs = self.exit_orbs.max(self.orbs);
+        self.fail_trial();
+        events.extend([
+            RealmEvent::Sfx("stage_clear"),
+            RealmEvent::Haptic("success"),
+        ]);
+        events.push(RealmEvent::Cleared {
+            realm_index: self.level_index,
+            score: self.score,
+            new_orbs,
+            relics: self.relics_collected,
+            explored_pct: self.explored_pct(),
+            time_frames: self.exit_time,
+            secrets: self.secrets_found,
+            chests: self.chests_opened,
+        });
+    }
+
+    fn hazards_and_landmarks(&mut self, events: &mut Vec<RealmEvent>) {
         let feet_c = (self.pcx() / TS).floor() as i32;
         let feet_r = ((self.player.y + self.player.h - 2.0) / TS).floor() as i32;
         let center_t = self.tile_at(feet_c, feet_r);
@@ -1500,7 +1602,7 @@ impl RealmWorld {
         let iron = self.possess_kind == manor::HOST_ARMOR;
         if (center_t == tile::SPIKES && !iron) || is_hazard_sea(center_t) {
             let sx = self.pcx();
-            self.player.invuln = 0;
+            self.pierce_mercy();
             self.hurt_player(events, sx);
             if is_hazard_sea(center_t) && self.player.hp > 0 {
                 let (x, y) = (self.pcx(), self.player.y + self.player.h);
@@ -1511,7 +1613,14 @@ impl RealmWorld {
                 };
                 if center_t == tile::LAVA {
                     self.fx(fxk::BURST, x, y, fxc::RED, 10);
-                    self.show_hint("Lava burns! Cross it by jumping, with crates or with the Eruption (Y)", 240);
+                    self.show_hint(
+                        if self.realm == RealmId::Caldera {
+                            "Lava burns! Cross it by jumping, or with the jet (X) out of a geyser"
+                        } else {
+                            "Lava burns! Cross it by jumping, with crates or with the Eruption (Y)"
+                        },
+                        240,
+                    );
                 }
                 if center_t == tile::STATIC {
                     self.fx(fxk::SPARKLE, x, y, fxc::WHITE, 10);
@@ -1561,6 +1670,8 @@ impl RealmWorld {
                 self.respawn_shrine = idx;
                 if self.player.hp < self.player.max_hp && self.frame % 40 == 0 {
                     self.player.hp += 1;
+                } else if self.frame % 40 == 0 {
+                    self.assist_half = 0;
                 }
                 if !self.shrines[idx].active {
                     self.shrines[idx].active = true;
@@ -1575,32 +1686,6 @@ impl RealmWorld {
                 }
             }
         }
-
-        if self.portal_open
-            && (self.pcx() - self.portal_x).abs() < 36.0
-            && (self.player.y + self.player.h - self.portal_y).abs() < 48.0
-        {
-            self.cleared = true;
-            self.clear_timer = 0;
-            self.score += 5000 + self.relics_collected * 1000 + self.secrets_found * 500;
-            self.fail_trial();
-            events.extend([
-                RealmEvent::Sfx("stage_clear"),
-                RealmEvent::Haptic("success"),
-            ]);
-            events.push(RealmEvent::Cleared {
-                realm_index: self.level_index,
-                score: self.score,
-                orbs: self.orbs,
-                relics: self.relics_collected,
-                explored_pct: self.explored_pct(),
-                time_frames: self.frame,
-                secrets: self.secrets_found,
-                chests: self.chests_opened,
-            });
-            return true;
-        }
-        false
     }
 
     fn explore(&mut self) {

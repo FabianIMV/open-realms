@@ -413,6 +413,7 @@ export const ALL_SFX = [
   'valve_fill',
   'hornet_drop',
   'hornet_sting',
+  'hornet_buzz',
   'thermal_jet',
   'geyser_on',
   'geyser_off',
@@ -521,7 +522,8 @@ export type GameEvent =
       type: 'realm_cleared';
       realmIndex: number;
       score: number;
-      orbs: number;
+      /** 3.49: orbs earned since this run last left the realm */
+      newOrbs: number;
       relics: number;
       exploredPct: number;
       timeFrames: number;
@@ -1296,6 +1298,10 @@ export interface PlayerView {
   hp: number;
   maxHp: number;
   invuln: number;
+  /** Assist mode is on in the engine (it sends this only while it is) */
+  assist?: boolean;
+  /** Assist mode: the last hit cost no heart, the next one will */
+  halfHeart?: boolean;
   /** Fotogramas restantes de Estrella Prisma (invencible) */
   starTimer: number;
   climbing: boolean;
@@ -1653,7 +1659,8 @@ export interface RealmView {
   brawlWins: number;
   secrets: SecretView[];
   decor: DecorView[];
-  portal: { x: number; y: number; open: boolean };
+  /** near (3.49): you stand at it and ▲ goes in */
+  portal: { x: number; y: number; open: boolean; near: boolean };
   fragmentsNeeded: number;
   relicsTotal: number;
   guardianName: string;
@@ -2080,6 +2087,9 @@ export interface RealmView {
   smokeTimer: number;
   honeyCling: boolean;
   hornetDir: number;
+  /** Honey globs stuck to its wings, and whether its bees cover it (3.49) */
+  hornetGum: number;
+  hornetBees: boolean;
   honeyShots: number[];
   apiaryShots: number;
   apiaryPuffs: number;
@@ -2090,6 +2100,9 @@ export interface RealmView {
   pressureCool: number;
   jetCool: number;
   jetTimer: number;
+  /** Steam built up while the geysers are calm (90: full) and whether the jet is ready (3.49) */
+  steam: number;
+  jetReady: boolean;
   nautilusDir: number;
   calderaJets: number;
   calderaValves: number;
@@ -2101,6 +2114,9 @@ export interface RealmView {
   prismCool: number;
   gargoyleDir: number;
   gargoyleColor: number;
+  /** Shield layers left, and whether its heart is about to change color */
+  gargoyleLayers: number;
+  gargoyleFlicker: boolean;
   prismRays: number[];
   lensShifts: number;
   prismShots: number;
@@ -2111,6 +2127,8 @@ export interface RealmView {
   fizzUsed: boolean;
   fizzTimer: number;
   alembicDir: number;
+  /** Flasks the Grand Alembic still takes before it foams over */
+  alembicRoom: number;
   flasks: number[];
   flasksThrown: number;
   acidCured: number;
@@ -2699,13 +2717,24 @@ export interface SaveProgress {
    *  Optional: older progress has none and gets the starter rooms. Kept here,
    *  not only in the realms' saves, because clearing a realm deletes its save. */
   home?: string;
+  /** 3.49: things shown only once. Optional: older progress has none.
+   *  `ending`: the closing scene; `firstSteps`: the coaching of the first game
+   *  (the step it is at, or `done` once finished or skipped). */
+  seen?: { ending?: boolean; firstSteps?: number | 'done' };
 }
 
 export interface GameSettings {
   soundEnabled: boolean;
   musicEnabled: boolean;
+  /** Volume in percent, one of `VOLUME_STEPS` (heard only while it's enabled) */
+  soundVolume: number;
+  musicVolume: number;
   hapticsEnabled: boolean;
   controlScale: number;
+  /** The D-pad on the right and the action buttons on the left */
+  leftHanded: boolean;
+  /** Easier hits and no orbs lost: goes to the engine with every step (bit 512) */
+  assistMode: boolean;
   showCompass: boolean;
   /** Vestuario: id del traje elegido (si está bloqueado se usa el clásico) */
   outfit: string;

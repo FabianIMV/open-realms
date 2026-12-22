@@ -917,6 +917,9 @@ pub struct RealmInput {
     pub fire: bool,  // X
     pub spin: bool,  // Y
     pub build: bool, // 🧱 construir
+    /// Assist mode (bit 512): not a button, the client sends it on every step
+    /// while the setting is on. `step` copies it to `RealmWorld::assist`.
+    pub assist: bool,
 }
 
 impl RealmInput {
@@ -931,6 +934,7 @@ impl RealmInput {
             fire: (bits & 64) != 0,
             spin: (bits & 128) != 0,
             build: (bits & 256) != 0,
+            assist: (bits & 512) != 0,
         }
     }
 }
@@ -2848,7 +2852,8 @@ pub enum RealmEvent {
     Cleared {
         realm_index: usize,
         score: i32,
-        orbs: i32,
+        /// 3.49: orbs earned since this run last went through the portal
+        new_orbs: i32,
         relics: i32,
         explored_pct: u32,
         time_frames: u64,
@@ -3202,6 +3207,11 @@ pub struct RealmWorld {
     pub cleared: bool,
     pub clear_timer: i32,
     pub request_next: bool,
+    /// 3.49: the bonus and the orbs this run has already paid through the
+    /// portal, and the frame of its first exit (0: it never left)
+    pub exit_paid: i32,
+    pub exit_orbs: i32,
+    pub exit_time: u64,
     pub prev_jump: bool,
     pub prev_fire: bool,
     pub prev_spin: bool,
@@ -3235,6 +3245,11 @@ pub struct RealmWorld {
     pub talk_npc: i32,
     pub quest: Option<Quest>,
     pub prev_build: bool,
+    /// Assist mode is on this step (the client's setting; never saved)
+    pub assist: bool,
+    /// Assist mode: the hearts you had when a hit cost none (0 = no such hit).
+    /// While it matches your hearts, the next hit costs one; healing clears it.
+    pub assist_half: i32,
     pub blocks_placed: i32,
     /// Copia del mapa recién generado (el guardado sólo guarda diferencias)
     pub pristine_tiles: Vec<u8>,
@@ -3794,6 +3809,16 @@ pub struct RealmWorld {
     pub logs: Vec<FallingLog>,
     pub rope_regrow: Vec<(i32, i32, i32, i32)>,
     pub rhino_dir: f32,
+    /// R-35 (3.49): honey stuck to the Royal Hornet's wings (globs) and the
+    /// frames until it dries, and the bees that cover it in phase 2: what's
+    /// left of the cloak (0 none) and the frames until they come back
+    pub hornet_gum: i32,
+    pub hornet_gum_t: i32,
+    pub hornet_swoops: i32,
+    pub hornet_bees: bool,
+    pub hornet_bees_t: i32,
+    /// R-34 (3.49): charges the Thunder Rhino made since it last rested
+    pub rhino_charges: i32,
     /// R-34: throws, totems lit, ropes cut, logs dropped on the Rhino and
     /// orbs the boomerang fetched
     pub boomerang_throws: i32,
@@ -3823,6 +3848,16 @@ pub struct RealmWorld {
     pub pressure_cool: i32,
     pub jet_cool: i32,
     pub jet_timer: i32,
+    /// The jet is spent until you touch the ground or a geyser (3.49)
+    pub jet_air: bool,
+    /// Frames the geysers have been calm (steam builds up), frames left of the
+    /// eruption that can flip the Nautilus, and what it does next (3.49)
+    pub steam: i32,
+    pub erupt_t: i32,
+    pub nautilus_turn: i32,
+    pub nautilus_rolls: i32,
+    /// Arena vents it has clogged with coral (columns; never saved)
+    pub nautilus_plugs: Vec<i32>,
     pub geyser_vents: Vec<(i32, i32, i32)>,
     pub nautilus_dir: f32,
     /// R-36 counters (saved under "caldera")
@@ -3840,6 +3875,12 @@ pub struct RealmWorld {
     pub lens_pending: Vec<(i32, i32, u8)>,
     pub gargoyle_dir: f32,
     pub gargoyle_color: u8,
+    /// Shield layers left (two in phase 2), frames since its heart last changed
+    /// color, attacks made so far and where its dive is aimed
+    pub gargoyle_layers: i32,
+    pub gargoyle_clock: i32,
+    pub gargoyle_turn: i32,
+    pub gargoyle_aim: f32,
     /// R-37 counters (saved under "ciudadela")
     pub lens_shifts: i32,
     pub prism_shots: i32,
@@ -3853,6 +3894,8 @@ pub struct RealmWorld {
     pub fizz_used: bool,
     pub fizz_timer: i32,
     pub alembic_dir: f32,
+    /// Flasks the Grand Alembic still takes before it foams over (two in phase 2)
+    pub alembic_room: i32,
     /// R-38 counters (saved under "alquimia")
     pub flasks_thrown: i32,
     pub acid_cured: i32,

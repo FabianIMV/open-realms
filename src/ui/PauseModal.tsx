@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MEDAL_ICON, MEDAL_NAME, medalChecks, realmMedal } from '../game/medals';
-import { REALM_METAS, type GameSettings, type RealmView } from '../game/types';
+import { VOLUME_STEPS, changeVolume, volumeOf, type VolumeKind } from '../game/settings';
+import type { GameSettings, RealmView, SaveProgress } from '../game/types';
 import { LANG_LABEL, LANGS, tr } from '../i18n';
 import { useLang } from '../i18n/useLang';
+import { RealmPicker } from './RealmPicker';
 
 const CONTROL_SCALES: Array<[number, string]> = [
   [1.0, 'NORMAL'],
@@ -34,6 +36,8 @@ interface Props {
   realmIndex: number;
   world: RealmView | null;
   settings: GameSettings;
+  progress: SaveProgress;
+  saves: boolean[];
   onResume: () => void;
   onRestart: () => void;
   onOpenMap: () => void;
@@ -52,6 +56,8 @@ export const PauseModal: React.FC<Props> = ({
   realmIndex,
   world,
   settings,
+  progress,
+  saves,
   onResume,
   onRestart,
   onOpenMap,
@@ -85,8 +91,6 @@ export const PauseModal: React.FC<Props> = ({
   const btnInner = (leftW - 8) / 2 - 18;
   const btnFont = Math.max(9.5, Math.min(12, btnInner / 13));
   const mapLabel = tr(btnInner < 128 ? '🗺 MAP' : '🗺 MAP & SHRINES');
-  const chipsPerRow = wide || rightW < 420 ? 4 : REALM_METAS.length;
-  const realmFont = Math.max(7, Math.min(9.5, ((rightW - 6 * (chipsPerRow - 1)) / chipsPerRow - 11) / 8.6));
 
   const actions = (
     <View style={styles.btnGrid}>
@@ -145,26 +149,43 @@ export const PauseModal: React.FC<Props> = ({
   const realms = (
     <>
       <Text style={styles.sectionLabel}>{tr('SWITCH REALMS INSTANTLY')}</Text>
-      <View style={styles.realmGrid}>
-        {REALM_METAS.map((m, idx) => (
-          <Pressable
-            key={m.id}
-            onPress={() => onSelectRealm(idx)}
-            style={[
-              styles.realmChip,
-              { flexBasis: chipsPerRow === 4 ? '22%' : `${(86 / chipsPerRow).toFixed(1)}%` },
-              idx === realmIndex && { borderColor: m.accent, backgroundColor: '#1e293b' },
-            ]}
-          >
-            <Text style={[styles.realmCode, { color: m.accent }]}>{m.code}</Text>
-            <Text style={[styles.realmChipTxt, { fontSize: realmFont }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
-              {tr(m.name)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <RealmPicker width={rightW} realmIndex={realmIndex} progress={progress} saves={saves} onSelect={onSelectRealm} />
     </>
   );
+
+  // − and + with room for a thumb: one under the other where the column is narrow
+  const prefsW = wide ? rightW : inner;
+  const volumeRow = (kind: VolumeKind, icon: string, label: string) => {
+    const v = volumeOf(settings, kind);
+    const step = (dir: 1 | -1, sign: string, off: boolean) => (
+      <Pressable
+        style={[styles.volumeBtn, off && styles.btnOff]}
+        disabled={off}
+        onPress={() => onUpdateSettings(changeVolume(settings, kind, dir))}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} ${sign}`}
+      >
+        <Text style={styles.volumeSign}>{sign}</Text>
+      </Pressable>
+    );
+    return (
+      <View style={[styles.volume, prefsW < 420 && styles.toggleWide, v > 0 && styles.toggleOn]}>
+        {step(-1, '−', v === 0)}
+        <View style={styles.volumeMid}>
+          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
+            {icon} {label}: {v === 0 ? onOff(false) : `${v}%`}
+          </Text>
+          <View style={styles.volumeBar}>
+            {VOLUME_STEPS.slice(1).map((s) => (
+              <View key={s} style={[styles.volumeTick, v >= s && styles.volumeTickOn]} />
+            ))}
+          </View>
+        </View>
+        {step(1, '+', v === VOLUME_STEPS[VOLUME_STEPS.length - 1])}
+      </View>
+    );
+  };
 
   const prefs = (
     <>
@@ -178,22 +199,8 @@ export const PauseModal: React.FC<Props> = ({
             🌍 {tr('Language')}: {LANG_LABEL[lang]}
           </Text>
         </Pressable>
-        <Pressable
-          style={[styles.toggle, settings.soundEnabled && styles.toggleOn]}
-          onPress={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
-        >
-          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
-            🔊 {tr('SFX')}: {onOff(settings.soundEnabled)}
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.toggle, settings.musicEnabled && styles.toggleOn]}
-          onPress={() => onUpdateSettings({ musicEnabled: !settings.musicEnabled })}
-        >
-          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
-            🎵 {tr('Music')}: {onOff(settings.musicEnabled)}
-          </Text>
-        </Pressable>
+        {volumeRow('music', '🎵', tr('Music'))}
+        {volumeRow('sound', '🔊', tr('SFX'))}
         <Pressable
           style={[styles.toggle, settings.hapticsEnabled && styles.toggleOn]}
           onPress={() => onUpdateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
@@ -211,11 +218,30 @@ export const PauseModal: React.FC<Props> = ({
           </Text>
         </Pressable>
         <Pressable
-          style={[styles.toggle, styles.toggleWide, settings.controlScale > 1.01 && styles.toggleOn]}
+          style={[styles.toggle, settings.controlScale > 1.01 && styles.toggleOn]}
           onPress={() => onUpdateSettings({ controlScale: nextControlScale(settings.controlScale) })}
         >
           <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
             🎮 {tr('Controls')}: {controlScaleLabel(settings.controlScale)}
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.toggle, settings.leftHanded && styles.toggleOn]}
+          onPress={() => onUpdateSettings({ leftHanded: !settings.leftHanded })}
+        >
+          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
+            ↔️ {tr('Left-handed')}: {onOff(settings.leftHanded)}
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.toggle, styles.toggleWide, settings.assistMode && styles.toggleOn]}
+          onPress={() => onUpdateSettings({ assistMode: !settings.assistMode })}
+        >
+          <Text style={styles.toggleTxt} numberOfLines={1} adjustsFontSizeToFit>
+            🤝 {tr('Assist mode')}: {onOff(settings.assistMode)}
+          </Text>
+          <Text style={styles.toggleHelp}>
+            {tr('Explore at your own pace: only every second hit costs a heart, you get a longer break after each hit and you keep all your orbs if you fall. Medals and achievements count just the same.')}
           </Text>
         </Pressable>
       </View>
@@ -406,22 +432,6 @@ const styles = StyleSheet.create({
   medalDone: { color: '#86efac' },
   help: { color: '#94a3b8', fontSize: 9.5, lineHeight: 13, marginTop: 8, textAlign: 'center' },
   sectionLabel: { color: '#94a3b8', fontSize: 10, fontWeight: '900', marginTop: 8, marginBottom: 6, letterSpacing: 1 },
-  realmGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
-  realmChip: {
-    flexGrow: 1,
-    flexBasis: '22%',
-    minHeight: 48,
-    backgroundColor: '#090f1d',
-    borderWidth: 1.5,
-    borderColor: '#334155',
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  realmCode: { fontSize: 10, fontWeight: '900', marginBottom: 1 },
-  realmChipTxt: { color: '#e2e8f0', fontSize: 9.5, fontWeight: '800', textAlign: 'center' },
   settingsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   toggle: {
     flexGrow: 1,
@@ -436,6 +446,24 @@ const styles = StyleSheet.create({
   },
   toggleWide: { flexBasis: '100%' },
   toggleOn: { borderColor: '#38bdf8', backgroundColor: '#0c4a6e' },
+  toggleHelp: { color: '#cbd5e1', fontSize: 10, lineHeight: 13, marginTop: 4, textAlign: 'center' },
+  volume: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    backgroundColor: '#1e293b',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  volumeBtn: { width: 46, minHeight: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(56, 189, 248, 0.22)' },
+  volumeSign: { color: '#ffffff', fontSize: 18, fontWeight: '900', lineHeight: 22 },
+  volumeMid: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  volumeBar: { flexDirection: 'row', gap: 3, marginTop: 4 },
+  volumeTick: { width: 16, height: 4, borderRadius: 2, backgroundColor: '#475569' },
+  volumeTickOn: { backgroundColor: '#38bdf8' },
   toggleTxt: { color: '#f8fafc', fontSize: 11, fontWeight: '800' },
   backupHelp: { color: '#94a3b8', fontSize: 9.5, lineHeight: 13, marginBottom: 6 },
   restoreBox: { marginTop: 8, flexDirection: 'row', gap: 8, alignItems: 'stretch' },

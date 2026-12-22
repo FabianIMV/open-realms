@@ -28,6 +28,22 @@ export function isLang(v: unknown): v is Lang {
   return v === 'en' || v === 'es';
 }
 
+/** Spanish if the first language that can be read is Spanish; otherwise, or if
+ *  nothing can be read, English. Each source gives a locale (`es-CL`) or a
+ *  list of them, the preferred one first. */
+export function langFromLocales(sources: Array<() => unknown>): Lang {
+  for (const read of sources) {
+    try {
+      const v = read();
+      const locale: unknown = Array.isArray(v) ? v[0] : v;
+      if (typeof locale === 'string' && /^[a-z]{2,3}([-_]|$)/i.test(locale)) return /^es([-_]|$)/i.test(locale) ? 'es' : 'en';
+    } catch {
+      // Not available on this phone: try the next one
+    }
+  }
+  return 'en';
+}
+
 export function setLang(lang: Lang): void {
   if (lang === current) return;
   current = lang;

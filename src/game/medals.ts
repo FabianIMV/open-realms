@@ -42,3 +42,10 @@ export function realmMedal(w: RealmView): number {
   }
   return medal;
 }
+
+/** 3.49: the medal after the one you have and what it still needs (null: you have the gold one). */
+export function nextMedal(w: RealmView): { tier: number; missing: string[] } | null {
+  const tier = realmMedal(w) + 1;
+  if (tier > 3) return null;
+  return { tier, missing: medalChecks(w).filter((c) => c.tier === tier && !c.done).map((c) => c.label) };
+}

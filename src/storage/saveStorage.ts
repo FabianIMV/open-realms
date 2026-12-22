@@ -1,6 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sanitizeBestiary } from '../game/bestiary';
+import { hasPlayed } from '../game/journey';
+import { DEFAULT_SETTINGS, sanitizeSettings, settingsFromText } from '../game/settings';
 import { REALM_COUNT, type GameSettings, type RealmRecord, type SaveProgress } from '../game/types';
+import type { Lang } from '../i18n';
 
 const PROGRESS_KEY = '@reinos_abiertos_rust_progress_v3';
 const SETTINGS_KEY = '@reinos_abiertos_rust_settings_v2';
@@ -50,15 +53,7 @@ export const DEFAULT_PROGRESS: SaveProgress = {
   realms: Object.fromEntries(Array.from({ length: REALM_COUNT }, (_, i) => [i, emptyRecord()])),
 };
 
-export const DEFAULT_SETTINGS: GameSettings = {
-  soundEnabled: true,
-  musicEnabled: true,
-  hapticsEnabled: true,
-  controlScale: 1.0,
-  showCompass: true,
-  outfit: 'clasico',
-  language: 'en',
-};
+export { DEFAULT_SETTINGS };
 
 export function sanitizeProgress(parsed: Partial<SaveProgress> = {}): SaveProgress {
   const realms: SaveProgress['realms'] = { ...DEFAULT_PROGRESS.realms };
@@ -92,7 +87,28 @@ export function sanitizeProgress(parsed: Partial<SaveProgress> = {}): SaveProgre
     stats: { ...DEFAULT_PROGRESS.stats, ...(parsed.stats ?? {}) },
     bestiary: sanitizeBestiary(parsed.bestiary),
     ...(sanitizeHome(parsed.home) ? { home: sanitizeHome(parsed.home) } : {}),
+    ...(sanitizeSeen(parsed.seen) ? { seen: sanitizeSeen(parsed.seen) } : {}),
   };
+}
+
+/** 3.49: what was already shown once (the ending and the first steps) */
+function sanitizeSeen(v: unknown): SaveProgress['seen'] {
+  if (!v || typeof v !== 'object') return undefined;
+  const { ending, firstSteps } = v as { ending?: unknown; firstSteps?: unknown };
+  const step = firstSteps === 'done' ? 'done' : typeof firstSteps === 'number' && firstSteps >= 0 ? Math.floor(firstSteps) : undefined;
+  if (ending !== true && step === undefined) return undefined;
+  return { ...(ending === true ? { ending: true } : {}), ...(step !== undefined ? { firstSteps: step } : {}) };
+}
+
+/** Joins what two phones already showed. If either player is past the first
+ *  steps (finished them, or played before they existed), they are done. */
+function mergeSeen(a: SaveProgress, b: SaveProgress): SaveProgress['seen'] {
+  const past = (p: SaveProgress): boolean => p.seen?.firstSteps === 'done' || (p.seen?.firstSteps === undefined && hasPlayed(p, []));
+  const steps = [a.seen?.firstSteps, b.seen?.firstSteps].filter((s): s is number => typeof s === 'number');
+  return sanitizeSeen({
+    ending: a.seen?.ending || b.seen?.ending,
+    firstSteps: past(a) || past(b) ? 'done' : steps.length ? Math.max(...steps) : undefined,
+  });
 }
 
 /** A line of the houses' text: `homea`/`homeb` (R-1), `home<n>` for the house of
@@ -137,11 +153,14 @@ export function updateHome(kept: string | undefined, fromEngine: string | undefi
   return mergeHome(kept, fromEngine);
 }
 
+/** The realm was left through its portal. 3.49: a run can leave more than once;
+ *  the engine sends only the orbs earned since its last exit (`newOrbs`) and
+ *  always the time of its first exit, so nothing is counted twice. */
 export function recordRealmClear(
   prog: SaveProgress,
   realmIndex: number,
   score: number,
-  orbs: number,
+  newOrbs: number,
   relics: number,
   exploredPct: number,
   timeFrames: number,
@@ -151,7 +170,7 @@ export function recordRealmClear(
   return {
     ...prog,
     highScore: Math.max(prog.highScore, score),
-    totalOrbs: prog.totalOrbs + orbs,
+    totalOrbs: prog.totalOrbs + newOrbs,
     lastRealmIndex: realmIndex,
     realms: {
       ...prog.realms,
@@ -187,14 +206,10 @@ export async function saveProgress(progress: SaveProgress): Promise<void> {
   }
 }
 
-export async function loadSettings(): Promise<GameSettings> {
+/** `phoneLanguage` is only asked on the very first start (nothing saved yet) */
+export async function loadSettings(phoneLanguage: () => Lang = () => 'en'): Promise<GameSettings> {
   try {
-    const raw = await AsyncStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    const merged = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<GameSettings>) };
-    if (typeof merged.outfit !== 'string') merged.outfit = DEFAULT_SETTINGS.outfit;
-    if (merged.language !== 'en' && merged.language !== 'es') merged.language = DEFAULT_SETTINGS.language;
-    return merged;
+    return settingsFromText(await AsyncStorage.getItem(SETTINGS_KEY), phoneLanguage);
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -325,10 +340,7 @@ export function decodeBackup(code: string): SaveBackup | null {
       const idx = Number(k);
       if (Number.isInteger(idx) && idx >= 0 && idx < REALM_COUNT && typeof v === 'string' && v.length > 0) realms[idx] = v;
     }
-    const settings = { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) };
-    if (typeof settings.outfit !== 'string') settings.outfit = DEFAULT_SETTINGS.outfit;
-    if (settings.language !== 'en' && settings.language !== 'es') settings.language = DEFAULT_SETTINGS.language;
-    return { progress: sanitizeProgress(raw.progress), settings, realms };
+    return { progress: sanitizeProgress(raw.progress), settings: sanitizeSettings(raw.settings), realms };
   } catch {
     return null;
   }
@@ -386,6 +398,7 @@ export function mergeProgress(a: SaveProgress, b: SaveProgress): SaveProgress {
     stats,
     bestiary,
     ...(mergeHome(a.home, b.home) ? { home: mergeHome(a.home, b.home) } : {}),
+    ...(mergeSeen(a, b) ? { seen: mergeSeen(a, b) } : {}),
   };
 }
 

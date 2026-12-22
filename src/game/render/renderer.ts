@@ -18,6 +18,7 @@ import {
   type SkRect,
 } from '@shopify/react-native-skia';
 import { tr as tl, trf } from '../../i18n';
+import { MEDAL_NAME, nextMedal } from '../medals';
 import { fragmentsCollected } from '../realmBridge';
 import { isSolidTile, LIGHT_RADIUS, PAINT, POMPA, REALM_TILE, T, type RealmView } from '../types';
 import { bgShader, getRenderAssets, outfitImage, type RenderAssets, type SpriteFrame } from './assets';
@@ -855,6 +856,20 @@ function bolt(c: SkCanvas, x: number, top: number, bottom: number, seed: number,
 }
 
 /** Rombo relleno (destellos de cristal de R-9). */
+/** R-37: the mark of each glass color: diamond (ruby), square (emerald), disc (sapphire) */
+function lensMark(c: SkCanvas, x: number, y: number, r: number, lens: number, hex: string, core: string): void {
+  if (lens === 2) {
+    rect(c, x - r * 0.8, y - r * 0.8, r * 1.6, r * 1.6, hex);
+    rect(c, x - r * 0.4, y - r * 0.4, r * 0.8, r * 0.8, core);
+  } else if (lens === 3) {
+    circle(c, x, y, r * 0.9, hex);
+    circle(c, x, y, r * 0.45, core);
+  } else {
+    diamond(c, x, y, r * 1.15, hex);
+    diamond(c, x, y, r * 0.55, core);
+  }
+}
+
 function diamond(c: SkCanvas, x: number, y: number, r: number, hex: string): void {
   const pb = Skia.PathBuilder.Make();
   pb.moveTo(x, y - r);
@@ -1751,6 +1766,32 @@ function drawFlipperPieces(c: SkCanvas, w: RealmView, t: number, inView: (x: num
   fill.setAntiAlias(false);
 }
 
+/** R-35: the inside of the Great Hive (shaped like a skep) and of the old skep */
+function hiveInterior(c: number, r: number): boolean {
+  if (r >= 104 && r < 110 && c >= 6 && c <= 20) return true;
+  if (r < 38 || r >= 110) return false;
+  const cut = r < 44 ? 8 : r < 52 ? 4 : r < 62 ? 2 : 0;
+  return c >= 118 + cut && c <= 238 - cut;
+}
+
+/** R-36: the grottos, wells and halls inside the rock of the crater */
+function calderaInterior(c: number, r: number): boolean {
+  for (const [c0, r0, c1, r1] of CALDERA_ROOMS) if (c >= c0 && c <= c1 && r >= r0 && r <= r1) return true;
+  return false;
+}
+const CALDERA_ROOMS: Array<[number, number, number, number]> = [
+  [58, 36, 68, 39],
+  [52, 45, 68, 49],
+  [74, 59, 92, 63],
+  [76, 64, 77, 75],
+  [78, 71, 88, 75],
+  [98, 74, 116, 79],
+  [197, 108, 198, 117],
+  [155, 112, 198, 123],
+  [230, 78, 232, 90],
+  [246, 70, 259, 75],
+];
+
 function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, viewH: number): void {
   const camRow = (w.cameraY + viewH * 0.5) / TS;
   const surfaceGuess = w.realm === 'roots' ? 40 : w.realm === 'magnet' ? w.waterRow : 999;
@@ -2184,8 +2225,9 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
     return;
   }
   if (w.realm === 'apiary') {
-    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
-    if (w.cameraY > 82 * TS) {
+    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 99 * TS) * 0.12));
+    // (the meadow is at row 110: only the cave under it is dark)
+    if (w.cameraY > 107 * TS) {
       skyBands(c, viewW, viewH, ['#361f08', '#42260a', '#4f2e0c', '#5c360e']);
       return;
     }
@@ -2203,8 +2245,9 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
     return;
   }
   if (w.realm === 'caldera') {
-    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
-    if (w.cameraY > 82 * TS) {
+    const parY = Math.max(-220, Math.min(80, -(w.cameraY - 34 * TS) * 0.1));
+    // (the crater is open to the sky down to its floor, at row 108)
+    if (w.cameraY > 106 * TS) {
       skyBands(c, viewW, viewH, ['#071e2b', '#0a293a', '#0d3449', '#103f58']);
       return;
     }
@@ -2219,6 +2262,14 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
     fill.setAlphaf(1);
     layer(c, a, 'bg_caldera_far', w.cameraX, 0.12, 110 + parY, 240, viewW);
     rect(c, 0, 110 + parY + 236, viewW, viewH, '#0f766e');
+    // Deeper down, less light
+    const deep = Math.max(0, Math.min(1, (w.cameraY / TS - 40) / 60));
+    if (deep > 0) {
+      fill.setColor(col('#083344'));
+      fill.setAlphaf(deep * 0.5);
+      c.drawRect(Skia.XYWHRect(0, 0, viewW, viewH), fill);
+      fill.setAlphaf(1);
+    }
     return;
   }
   if (w.realm === 'citadel') {
@@ -2248,7 +2299,8 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
   }
   if (w.realm === 'savanna') {
     const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
-    if (w.cameraY > 82 * TS) {
+    // (the riverbed of the gorge, row 92, is under the open sky)
+    if (w.cameraY > 88 * TS) {
       skyBands(c, viewW, viewH, ['#2a160c', '#301a0e', '#361d10', '#3c2112']);
       return;
     }
@@ -2876,7 +2928,7 @@ function playerFrame(w: RealmView): string {
   const left = p.facing < 0 ? '_l' : '';
   const a = p.anim;
   let f: string;
-  if (p.deathTimer > 0 || (p.invuln > 60 && !p.onGround)) f = 'hurt';
+  if (p.deathTimer > 0 || (p.invuln > (p.assist ? 135 : 60) && !p.onGround)) f = 'hurt';
   else if (p.climbing || p.stuck !== 'none') f = Math.abs(p.vy) + Math.abs(p.vx) > 0.1 ? `climb${Math.floor(a / 8) % 2}` : 'climb0';
   else if (p.swimming) f = `swim${Math.floor(a / 12) % 2}`;
   else if (p.drillUp > 0) f = 'jump';
@@ -3053,6 +3105,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fForest = a.frames.get('bg_forestcave');
   const fAnthill = a.frames.get('bg_anthill');
   const fPaper = a.frames.get('bg_wallpaper');
+  const fComb = a.frames.get('bg_combwall');
   const fTempleWall = a.frames.get('bg_templewall');
   const fTempleFrieze = a.frames.get('bg_templewall_frieze');
   const fNapWall = a.frames.get('bg_napwall');
@@ -3069,10 +3122,14 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fPlayfield = a.frames.get('bg_playfield');
   const fPlayArrow = a.frames.get('bg_playfield_arrow');
   const fCabinet = a.frames.get('bg_cabinet');
+  const fCitadel = a.frames.get('bg_citadel');
+  const fCitadelWin = a.frames.get('bg_citadel_window');
+  const fCellar = a.frames.get('bg_cellar');
+  const fCellarNiche = a.frames.get('bg_cellar_niche');
   // Pared de fondo de huecos cerrados, tapones abiertos y pozos (3.11.1)
   const wallMask = backdropMask(w);
   const fWall =
-    w.realm === 'roots' ? fCave : w.realm === 'magnet' ? fMetal : w.realm === 'storm' ? fStone : w.realm === 'ice' ? fIce : w.realm === 'volcano' ? fLavaCave : w.realm === 'mirror' ? fPalace : w.realm === 'bubble' ? fSoap : w.realm === 'lantern' ? fForest : w.realm === 'garden' ? fAnthill : w.realm === 'observatory' ? fStone : fWood;
+    w.realm === 'roots' ? fCave : w.realm === 'magnet' ? fMetal : w.realm === 'storm' ? fStone : w.realm === 'ice' ? fIce : w.realm === 'volcano' ? fLavaCave : w.realm === 'mirror' ? fPalace : w.realm === 'bubble' ? fSoap : w.realm === 'lantern' ? fForest : w.realm === 'garden' ? fAnthill : w.realm === 'observatory' ? fStone : w.realm === 'citadel' ? fCitadel : w.realm === 'alchemy' ? fCellar : fWood;
   const wallSolid = (t: number) => isSolidTile(t) && t !== T.BRAZIER && t !== T.BELL;
   for (let r = r0; r <= r1; r++) {
     for (let cc = c0; cc <= c1; cc++) {
@@ -3186,6 +3243,15 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         batch.add(fStone, cc * TS, r * TS);
         continue;
       }
+      if (w.realm === 'apiary' && hiveInterior(cc, r)) {
+        // R-35: the cells inside the Great Hive and the old skep
+        batch.add(fComb, cc * TS, r * TS);
+        continue;
+      }
+      if (w.realm === 'caldera' && calderaInterior(cc, r)) {
+        batch.add(fStone, cc * TS, r * TS);
+        continue;
+      }
       if (w.realm === 'tides' && tidesInterior(cc, r) > 0) {
         // R-19: la bodega del barco hundido es de madera; las grutas, de piedra
         batch.add(tidesInterior(cc, r) === 2 ? fWood : fStone, cc * TS, r * TS);
@@ -3220,6 +3286,26 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       if (wallMask[r * w.cols + cc]) {
         // R-11: sobre el suelo (torre, árbol) madera; bajo tierra, la cueva del bosque
         batch.add(w.realm === 'lantern' && r <= 80 ? fWood : fWall, cc * TS, r * TS);
+        continue;
+      }
+      if (w.realm === 'alchemy') {
+        // R-38: brick below the yard, with a bottle niche here and there; the
+        // Moonlight Well stays open to the sky
+        const well = cc >= 320 && cc <= 332 && r < 66;
+        if (r > 16 && !well) batch.add(cc % 9 === 4 && r % 5 === 2 ? fCellarNiche : fCellar, cc * TS, r * TS);
+        continue;
+      }
+      if (w.realm === 'citadel') {
+        // R-37: masonry inside the towers, the cathedral and the undercroft,
+        // with a row of tall windows along the nave
+        const inside =
+          (cc >= 50 && cc <= 78 && r >= 26) ||
+          (cc >= 151 && cc <= 181 && r >= 10) ||
+          (cc >= 182 && cc <= 262 && r >= 30) ||
+          (cc >= 268 && cc <= 304 && r > 58 && r > w.surface[cc]) ||
+          wallMask[r * w.cols + cc];
+        const win = cc >= 186 && cc <= 256 && r >= 41 && r <= 52 && cc % 6 === 1;
+        if (inside) batch.add(win ? fCitadelWin : fCitadel, cc * TS, r * TS);
         continue;
       }
       if (w.realm === 'ink') {
@@ -4900,9 +4986,35 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           const ang = t * 0.16 + i * 2.1;
           diamond(c, gx + Math.cos(ang) * 22, g.y + 2 + Math.sin(ang) * 5, 3, '#fde047');
         }
-        arc(c, gx, g.y - 10, 12, '#f59e0b', 3, Math.min(1, g.stun / 210) * 360);
-      } else if (g.state === 1 && t % 10 < 6) {
-        text(c, font, '!', gx - 3, g.y - 12, '#f87171', 0.9);
+        arc(c, gx, g.y - 10, 12, '#f59e0b', 3, Math.min(1, g.stun / 200) * 360);
+      } else if (g.state === 1) {
+        // About to dive
+        if (t % 10 < 6) text(c, font, '!', gx - 3, g.y - 12, '#f87171', 0.9);
+      } else if (g.state === 5) {
+        // Its sting glows: a fan of stingers is coming
+        const k = (t % 16) / 16;
+        fill.setColor(col('#fde047'));
+        fill.setAlphaf(0.2 + 0.4 * k);
+        c.drawCircle(gx, g.y + g.h, 4 + k * 9, fill);
+        fill.setAlphaf(1);
+        if (t % 10 < 6) text(c, font, '!', gx - 3, g.y - 12, '#fde047', 0.9);
+      }
+      // Honey stuck to its wings
+      for (let i = 0; i < w.hornetGum; i++) {
+        circle(c, gx - 12 + i * 12, g.y + 8, 6, '#f59e0b');
+        circle(c, gx - 14 + i * 12, g.y + 6, 2, '#fde68a');
+        rect(c, gx - 13 + i * 12, g.y + 12, 3, 5 + ((t >> 3) + i) % 4, '#f59e0b');
+      }
+      // Its bees, all round it: smoke them out
+      if (w.hornetBees) {
+        for (let i = 0; i < 14; i++) {
+          const a = t * 0.07 + (i / 14) * Math.PI * 2;
+          const bx = gx + Math.cos(a) * (42 + (i % 3) * 5);
+          const by = g.y + g.h / 2 + Math.sin(a * 1.3 + i) * 30;
+          rect(c, bx - 3, by - 2, 6, 4, '#facc15');
+          rect(c, bx - 1, by - 2, 2, 4, '#292524');
+          rect(c, bx - 2, by - 4 - (t + i) % 2, 4, 2, '#f8fafc');
+        }
       }
     }
     if (g.kind === 'steam_nautilus') {
@@ -4912,9 +5024,20 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           const ang = t * 0.16 + i * 2.1;
           diamond(c, gx + Math.cos(ang) * 24, g.y + 4 + Math.sin(ang) * 5, 3, '#fde047');
         }
-        arc(c, gx, g.y - 10, 12, '#38bdf8', 3, Math.min(1, g.stun / 210) * 360);
-      } else if (g.state === 1 && t % 10 < 6) {
-        text(c, font, '!', gx - 3, g.y - 12, '#38bdf8', 0.9);
+        arc(c, gx, g.y - 10, 12, '#38bdf8', 3, Math.min(1, g.stun / 200) * 360);
+      } else if (g.state === 1 || g.state === 6) {
+        // About to roll (red), or to spit foam (blue)
+        if (t % 10 < 6) text(c, font, '!', gx - 3, g.y - 12, g.state === 1 ? '#f87171' : '#38bdf8', 0.9);
+        if (g.state === 6) ring(c, gx, g.y + g.h / 2, 30 + (t % 16), '#a5f3fc', 2);
+      } else if (g.state === 7) {
+        // Coral on its way to the vents
+        for (let i = 0; i < 4; i++) {
+          const ang = t * 0.2 + i * 1.57;
+          diamond(c, gx + Math.cos(ang) * 40, g.y + g.h / 2 + Math.sin(ang) * 26, 5, '#f472b6');
+        }
+      } else if (g.state === 2) {
+        // Rolling: streaks round the shell
+        for (let i = 0; i < 3; i++) arc(c, gx, g.y + g.h / 2, 34 + i * 4, i % 2 ? '#e0f2fe' : '#67e8f9', 2, 70);
       }
     }
     if (g.kind === 'prism_gargoyle') {
@@ -4926,11 +5049,19 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         }
         arc(c, gx, g.y - 12, 12, '#c084fc', 3, Math.min(1, g.stun / 210) * 360);
       } else {
-        // Colored prism shield halo matching the required lens color
+        // One halo per shield layer in the color to match, with the mark of
+        // that glass hanging below. White while it reforms; it flickers when
+        // the color is about to change
         const sh = w.gargoyleColor === 2 ? '#10b981' : w.gargoyleColor === 3 ? '#3b82f6' : '#f43f5e';
-        ring(c, gx, g.y + g.h / 2, 42 + Math.sin(t * 0.18) * 3, sh, 3);
-        diamond(c, gx, g.y - 14, 7, sh);
-        diamond(c, gx, g.y - 14, 3.5, '#ffffff');
+        const cy = g.y + g.h / 2;
+        if (g.state === 4) {
+          if (t % 8 < 5) ring(c, gx, cy, 40, '#e2e8f0', 2);
+        } else {
+          const blink = w.gargoyleFlicker && t % 8 < 4;
+          for (let k = 0; k < w.gargoyleLayers; k++) ring(c, gx, cy, 42 + k * 8 + Math.sin(t * 0.18) * 3, blink ? '#ffffff' : sh, 3);
+          lensMark(c, gx, cy + 42 + w.gargoyleLayers * 4, 10, w.gargoyleColor, blink ? '#ffffff' : sh, '#ffffff');
+          if ((g.state === 1 || g.state === 2) && t % 8 < 5) text(c, font, '!', gx + 50, cy + 6, '#fde047', 1);
+        }
       }
     }
     if (g.kind === 'grand_alembic') {
@@ -4941,9 +5072,18 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           diamond(c, gx + Math.cos(ang) * 24, g.y + 2 + Math.sin(ang) * 5, 3, '#4ade80');
         }
         arc(c, gx, g.y - 12, 12, '#4ade80', 3, Math.min(1, g.stun / 210) * 360);
-      } else if (g.state === 1 && t % 10 < 6) {
-        text(c, font, '!', gx - 3, g.y - 12, '#4ade80', 0.9);
+      } else if (g.state === 5) {
+        // The lid rattles: get ready
+        for (const side of [-1, 1]) circle(c, gx + side * (12 + (t % 8)), g.y - 2 - (t % 8), 3, '#e2e8f0');
+        if (t % 8 < 5) text(c, font, '!', gx - 3, g.y - 14, '#fde047', 1);
+      } else if (g.state === 1) {
+        // Open: an arrow into its mouth
+        const ay = g.y - 26 + Math.sin(t * 0.25) * 4;
+        rect(c, gx - 2, ay - 8, 4, 8, '#4ade80');
+        for (let k = 0; k < 6; k++) rect(c, gx - 6 + k, ay + k, 12 - k * 2, 1, '#4ade80');
       }
+      // The flasks it still takes
+      if (g.state !== 3 && g.state !== 4) for (let k = 0; k < w.alembicRoom; k++) circle(c, gx + (k - (w.alembicRoom - 1) / 2) * 14, g.y + g.h + 8, 4, '#4ade80');
     }
     if (g.kind === 'thunder_rhino') {
       if (g.state === 3) {
@@ -4952,11 +5092,19 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           const ang = t * 0.16 + i * 2.1;
           diamond(c, gx + Math.cos(ang) * 22, g.y + 2 + Math.sin(ang) * 5, 3, '#fde047');
         }
-        arc(c, gx, g.y - 10, 12, '#facc15', 3, Math.min(1, g.stun / 220) * 360);
+        arc(c, gx, g.y - 10, 12, '#facc15', 3, Math.min(1, g.stun / 200) * 360);
       } else if (g.state === 1) {
         // Pawing: dust kicks up, then the charge
         for (let i = 0; i < 3; i++) circle(c, gx - w.rhinoDir * 30 - i * 6, g.y + g.h - 4 - ((t + i * 5) % 12), 3, '#d6a35c');
         if (t % 10 < 6) text(c, font, '!', gx - 3, g.y - 12, '#f87171', 0.9);
+      } else if (g.state === 4) {
+        // Rearing up: sparks climb round its horn before the thunder
+        const hx = gx + w.rhinoDir * 32;
+        for (let i = 0; i < 4; i++) diamond(c, hx + Math.sin(t * 0.4 + i * 1.7) * 9, g.y + 14 - ((t * 1.5 + i * 8) % 30), 3, i % 2 ? '#fde047' : '#93c5fd');
+        if (t % 10 < 6) text(c, font, '!', gx - 3, g.y - 12, '#fde047', 0.9);
+      } else if (g.state === 5) {
+        // Galloping off after a stomp: only dust, no danger
+        for (let i = 0; i < 3; i++) circle(c, gx - w.rhinoDir * 32 - i * 8, g.y + g.h - 3 - ((t + i * 4) % 9), 3, '#d6a35c');
       }
     }
     if (g.kind === 'brass_colossus' && g.state === 3) {
@@ -5330,15 +5478,15 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     : g.kind === 'jackpot_warden'
                                     ? `b_jackpot_warden${g.hurtTimer > 0 ? 2 : w.warden && w.warden.relight > 0 ? 3 : Math.floor(t / 12) % 2}${w.player.x + w.player.w / 2 < gx ? '_l' : ''}`
                                     : g.kind === 'royal_hornet'
-                                    ? `b_royal_hornet${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 6) % 2}${w.hornetDir < 0 ? '_l' : ''}`
+                                    ? `b_royal_hornet${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 2 || g.state === 5 ? 2 : Math.floor(t / 6) % 2}${w.hornetDir < 0 ? '_l' : ''}`
                                     : g.kind === 'steam_nautilus'
-                                    ? `b_steam_nautilus${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : Math.floor(t / 12) % 2}${w.nautilusDir < 0 ? '_l' : ''}`
+                                    ? `b_steam_nautilus${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 2 || g.state >= 6 ? 2 : Math.floor(t / 12) % 2}${w.nautilusDir < 0 ? '_l' : ''}`
                                     : g.kind === 'prism_gargoyle'
-                                    ? `b_prism_gargoyle${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : Math.floor(t / 10) % 2}${w.gargoyleDir < 0 ? '_l' : ''}`
+                                    ? `b_prism_gargoyle${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(t / 10) % 2}${w.gargoyleDir < 0 ? '_l' : ''}`
                                     : g.kind === 'grand_alembic'
                                     ? `b_grand_alembic${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 12) % 2}${w.alembicDir < 0 ? '_l' : ''}`
                                     : g.kind === 'thunder_rhino'
-                                    ? `b_thunder_rhino${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / (g.state === 2 ? 4 : 12)) % 2}${w.rhinoDir < 0 ? '_l' : ''}`
+                                    ? `b_thunder_rhino${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 4 ? 2 : Math.floor(t / (g.state === 2 || g.state === 5 ? 4 : 12)) % 2}${w.rhinoDir < 0 ? '_l' : ''}`
                                     : g.kind === 'brass_colossus'
                                     ? `b_brass_colossus${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 16) % 2}${w.colossusDir < 0 ? '_l' : ''}`
                                     : g.kind === 'grand_marionette'
@@ -6376,6 +6524,13 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     drawNpcBubble(c, w, font);
     c.restore();
   }
+  // 3.49: the sign of the open portal
+  if (w.portal.near) {
+    c.save();
+    c.translate(-Math.round(cx0) + shakeX, -Math.round(cy0) + shakeY);
+    drawPortalSign(c, w, font);
+    c.restore();
+  }
 
   // Compañera luciérnaga (Imán de Orbes): brilla incluso en la oscuridad
   if (w.upgrades.orbMagnet) drawCompanion(c, w);
@@ -6455,6 +6610,27 @@ function drawApiary(c: SkCanvas, batch: Batch, w: RealmView): void {
 
 /** R-36: turquoise thermal jet wake behind Rumbo */
 function drawCaldera(c: SkCanvas, w: RealmView): void {
+  const g = w.guardian;
+  if (g?.active && !g.defeated && !w.pressure) {
+    // The arena vents: how much steam has built up. They boil over when an
+    // eruption can flip the Nautilus
+    const row = Math.max(1, Math.floor(w.cameraY / TS));
+    const k = Math.min(1, w.steam / 90);
+    for (let r = row; r < Math.min(w.mapRows, row + 14); r++) {
+      for (let cc = Math.max(0, Math.floor(w.cameraX / TS) - 1); cc < Math.min(w.cols, Math.floor(w.cameraX / TS) + 32); cc++) {
+        if (w.tiles[r * w.cols + cc] !== T.GEYSER_VENT || isSolidTile(w.tiles[(r - 1) * w.cols + cc])) continue;
+        const [vx, vy] = [cc * TS + TS / 2, r * TS];
+        rect(c, vx - 13, vy - 3, 26 * k, 3, k >= 1 ? '#a5f3fc' : '#0e7490');
+        for (let i = 0; i < 4 && k >= 1; i++) {
+          const q = ((w.frame + i * 9) % 36) / 36;
+          fill.setColor(col('#e0f2fe'));
+          fill.setAlphaf(0.7 * (1 - q));
+          c.drawCircle(vx + Math.sin(i * 2.4 + w.frame * 0.1) * 8, vy - 4 - q * 30, 2 + q * 4, fill);
+        }
+        fill.setAlphaf(1);
+      }
+    }
+  }
   if (w.jetTimer > 0) {
     const p = w.player;
     const cx = p.x + p.w / 2;
@@ -6694,6 +6870,16 @@ export function drawToast(c: SkCanvas, font: SkFont | null | undefined, viewW: n
   text(c, font, toast.desc, x + 40, y + 32, '#e2e8f0', s2);
 }
 
+/** The ponds of R-34 to R-38: first column, the one after the last, and the
+ * row of the water */
+const PONDS: Partial<Record<RealmView['realm'], Array<[number, number, number]>>> = {
+  savanna: [[148, 152, 74], [195, 201, 92]],
+  apiary: [[46, 51, 110], [202, 208, 38], [332, 339, 110]],
+  caldera: [[2, 7, 40], [209, 213, 108], [322, 328, 44]],
+  citadel: [[133, 137, 74], [338, 343, 74]],
+  alchemy: [[28, 32, 16], [341, 346, 78]],
+};
+
 /** Cardúmenes deterministas: sólo se dibujan si caen en agua dentro de la vista. */
 function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH: number): void {
   const t = w.frame;
@@ -6715,19 +6901,14 @@ function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH:
     y0 = 80 * TS;
     y1 = 89.5 * TS;
     n = 46;
-  } else if (
-    w.realm === 'savanna' ||
-    w.realm === 'apiary' ||
-    w.realm === 'caldera' ||
-    w.realm === 'citadel' ||
-    w.realm === 'alchemy'
-  ) {
-    // R-34..R-38: fish in the twin ponds (west camp & east overlook)
-    const west = w.cameraX < 200 * TS;
-    x0 = (west ? 40.3 : 330.3) * TS;
-    x1 = (west ? 43.7 : 334.7) * TS;
-    y0 = 74.4 * TS;
-    y1 = 76.6 * TS;
+  } else if (PONDS[w.realm]) {
+    // R-34..R-38: fish in the pond nearest to the camera
+    const mid = w.cameraX / TS + 12;
+    const [c0, c1, top] = PONDS[w.realm]!.reduce((a, b) => (Math.abs(b[0] - mid) < Math.abs(a[0] - mid) ? b : a));
+    x0 = (c0 + 0.3) * TS;
+    x1 = (c1 - 0.3) * TS;
+    y0 = (top + 0.4) * TS;
+    y1 = (top + 1.8) * TS;
     n = 3;
   } else if (w.realm === 'foundry') {
     // R-33: catfish in the quench tank and in the pond of the Cooling Yard
@@ -6812,6 +6993,27 @@ function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH:
     batch.center(`o_fish_${kind}${Math.floor((t + i * 5) / 10) % 2}${right ? '_l' : ''}`, x, y, 2);
   }
   batch.flush(c);
+}
+
+/** 3.49: while ▲ goes in, what the next medal still needs, so you know it
+ *  before you leave. At the foot of the portal: over it the HUD would hide it */
+function drawPortalSign(c: SkCanvas, w: RealmView, font: SkFont | null | undefined): void {
+  const s = 0.42;
+  const next = nextMedal(w);
+  const head = '▲: ENTER THE PORTAL';
+  const goal = next ? trf('NEXT MEDAL: {0}', tl(MEDAL_NAME[next.tier])) : 'GOLD MEDAL: nothing left to find!';
+  const lines = [goal, ...(next?.missing ?? [])];
+  const bw = Math.max(textWidth(font, head, s), ...lines.map((l) => textWidth(font, l, s))) + 20;
+  const bh = 22 + lines.length * 12;
+  const bx = Math.round(w.portal.x - bw / 2);
+  const by = Math.round(w.portal.y + 12);
+  rrect(c, bx, by, bw, bh, 6, '#0f172a');
+  stroke.setAntiAlias(true);
+  stroke.setColor(col('#38bdf8'));
+  stroke.setStrokeWidth(2);
+  c.drawRRect(Skia.RRectXY(Skia.XYWHRect(bx, by, bw, bh), 6, 6), stroke);
+  text(c, font, head, bx + 10, by + 14, '#7dd3fc', s);
+  lines.forEach((l, i) => text(c, font, l, bx + 10, by + 28 + i * 12, i === 0 ? '#fde047' : '#f8fafc', s));
 }
 
 function drawNpcBubble(c: SkCanvas, w: RealmView, font: SkFont | null | undefined): void {
@@ -7676,10 +7878,12 @@ function formatFury(frames: number): string {
   return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 }
 
-function icon(c: SkCanvas, a: RenderAssets, name: string, x: number, y: number, scale = 2): void {
+function icon(c: SkCanvas, a: RenderAssets, name: string, x: number, y: number, scale = 2, part = 1): void {
   const f = a.frames.get(name);
   if (!f) return;
-  c.drawImageRectOptions(a.atlas, f.src, Skia.XYWHRect(x, y, f.w * scale, f.h * scale), a.sampling.filter, a.sampling.mipmap, a.spritePaint);
+  // `part`: how much of its width is drawn, from the left
+  const src = part === 1 ? f.src : Skia.XYWHRect(f.src.x, f.src.y, f.src.width * part, f.src.height);
+  c.drawImageRectOptions(a.atlas, src, Skia.XYWHRect(x, y, f.w * scale * part, f.h * scale), a.sampling.filter, a.sampling.mipmap, a.spritePaint);
 }
 
 /** Desplazamiento del HUD izquierdo (unidades lógicas) para los botones II / MAPA */
@@ -7699,7 +7903,11 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
   for (let i = 0; i < hearts; i++) {
     const name = i < p.hp ? 'h_heart_full' : 'h_heart_empty';
     const pulse = p.hp <= 2 && i < p.hp && Math.floor(w.frame / 15) % 2 === 0 ? -1 : 0;
-    icon(c, a, name, 56 + i * 17, 11 + pulse);
+    // Assist mode: a hit that cost no heart leaves the last one half full
+    if (p.halfHeart && i === p.hp - 1) {
+      icon(c, a, 'h_heart_empty', 56 + i * 17, 11 + pulse);
+      icon(c, a, name, 56 + i * 17, 11 + pulse, 2, 0.5);
+    } else icon(c, a, name, 56 + i * 17, 11 + pulse);
   }
   icon(c, a, 'h_orb', 56, 31);
   text(c, font, `${w.orbs}`, 70, 42, '#a5f3fc', s);
@@ -8158,14 +8366,15 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
     const bx = tx + 18;
     circle(c, bx, 18, 7, w.pressure ? '#06b6d4' : '#334155');
     circle(c, bx, 18, 3.5, w.pressure ? '#a5f3fc' : '#64748b');
+    // (the jet: one per jump, until the ground or a geyser)
+    circle(c, bx + 7, 11, 3, w.jetReady ? '#fde047' : '#475569');
     if (w.jetCool > 0) arc(c, bx, 18, 11, '#67e8f9', 2, (1 - w.jetCool / 20) * 360);
     text(c, font, w.pressure ? 'GEYSER' : 'CALM', tx + 34, 24, w.pressure ? '#67e8f9' : '#94a3b8', 0.36);
   } else if (w.realm === 'citadel') {
     const bx = tx + 18;
     const lc = w.lens === 1 ? '#f43f5e' : w.lens === 2 ? '#10b981' : '#3b82f6';
     const ln = w.lens === 1 ? 'RUBY' : w.lens === 2 ? 'EMER.' : 'SAPPH.';
-    diamond(c, bx, 18, 8, lc);
-    diamond(c, bx, 18, 4, '#ffffff');
+    lensMark(c, bx, 18, 8, w.lens, lc, '#ffffff');
     if (w.prismCool > 0) arc(c, bx, 18, 11, lc, 2, (1 - w.prismCool / 16) * 360);
     text(c, font, ln, tx + 34, 24, lc, 0.36);
   } else if (w.realm === 'alchemy') {
@@ -8620,7 +8829,7 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
   }
 
   // Pista
-  if (w.hintTimer > 0 && w.hint) {
+  if (w.hintTimer > 0 && w.hint && !w.cleared) {
     const sc = 0.44;
     const lines = wrap(font, w.hint, viewW - 80, sc);
     const hw = Math.min(viewW - 40, Math.max(...lines.map((l) => textWidth(font, l, sc))) + 24);
@@ -8637,17 +8846,26 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
   if (w.cleared) {
     const k = Math.min(1, w.clearTimer / 40);
     fill.setColor(col('#05030f'));
-    fill.setAlphaf(0.55 * k);
+    fill.setAlphaf(0.7 * k);
     c.drawRect(Skia.XYWHRect(0, 0, viewW, viewH), fill);
     fill.setAlphaf(1);
-    const title = 'REALM COMPLETE!';
-    text(c, font, title, viewW / 2 - textWidth(font, title, 0.9) / 2, viewH / 2 - 40, '#fde047', 0.9);
+    const line = (l: string, y: number, hex: string, s: number) => text(c, font, l, viewW / 2 - textWidth(font, l, s) / 2, y, hex, s);
+    line('REALM COMPLETE!', viewH / 2 - 52, '#fde047', 0.9);
     const stats = [
       trf('SCORE {0}', w.score),
       trf('RELICS {0}/{1}   SECRETS {2}/{3}', w.relics, w.relicsTotal, w.secretsFound, w.secrets.length),
       trf('CHESTS {0}/{1}   ORBS {2}', w.chestsOpened, w.chests.length, w.orbs),
     ];
-    stats.forEach((l, i) => text(c, font, l, viewW / 2 - textWidth(font, l, 0.5) / 2, viewH / 2 + i * 18, '#f8fafc', 0.5));
+    stats.forEach((l, i) => line(l, viewH / 2 - 26 + i * 16, '#f8fafc', 0.5));
+    // 3.49: what the next medal still needs, and that you can come back for it
+    const next = nextMedal(w);
+    line(next ? trf('NEXT MEDAL: {0}', tl(MEDAL_NAME[next.tier])) : 'GOLD MEDAL: nothing left to find!', viewH / 2 + 34, '#fde047', 0.5);
+    next?.missing.forEach((l, i) => line(l, viewH / 2 + 50 + i * 14, '#fdba74', 0.46));
+    line('This game is saved: come back whenever you want', viewH / 2 + 104, '#86efac', 0.42);
+    if (w.clearTimer > 40) {
+      line('A: NEXT REALM', viewH / 2 + 126, '#7dd3fc', 0.5);
+      line('B: KEEP PLAYING HERE', viewH / 2 + 142, '#7dd3fc', 0.5);
+    }
   }
 }
 

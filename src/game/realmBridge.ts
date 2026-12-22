@@ -107,6 +107,8 @@ interface StepDelta {
   secretsFound: number;
   chestsOpened: number;
   portalOpen: boolean;
+  /** 3.49: ▲ would take you through the portal */
+  portalNear?: boolean;
   respawnShrine: number;
   cleared: boolean;
   clearTimer: number;
@@ -392,6 +394,8 @@ interface StepDelta {
   smokeTimer?: number;
   honeyCling?: boolean;
   hornetDir?: number;
+  hornetGum?: number;
+  hornetBees?: number;
   honeyShots?: number[];
   apiaryShots?: number;
   apiaryPuffs?: number;
@@ -401,6 +405,8 @@ interface StepDelta {
   pressureCool?: number;
   jetCool?: number;
   jetTimer?: number;
+  steam?: number;
+  jetReady?: boolean;
   nautilusDir?: number;
   calderaJets?: number;
   calderaValves?: number;
@@ -411,6 +417,8 @@ interface StepDelta {
   prismCool?: number;
   gargoyleDir?: number;
   gargoyleColor?: number;
+  gargoyleLayers?: number;
+  gargoyleFlicker?: boolean;
   prismRays?: number[];
   lensShifts?: number;
   prismShots?: number;
@@ -420,6 +428,7 @@ interface StepDelta {
   fizzUsed?: boolean;
   fizzTimer?: number;
   alembicDir?: number;
+  alembicRoom?: number;
   flasks?: number[];
   flasksThrown?: number;
   acidCured?: number;
@@ -471,7 +480,8 @@ interface StepDelta {
   events: GameEvent[];
 }
 
-export function packInputBits(input: InputState): number {
+/** `assist` is the assist mode setting: not a button, but it goes with every step */
+export function packInputBits(input: InputState, assist = false): number {
   let bits = 0;
   if (input.left) bits |= 1;
   if (input.right) bits |= 2;
@@ -482,6 +492,7 @@ export function packInputBits(input: InputState): number {
   if (input.fire) bits |= 64;
   if (input.spin) bits |= 128;
   if (input.build) bits |= 256;
+  if (assist) bits |= 512;
   return bits;
 }
 
@@ -585,7 +596,7 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     furyBest: 0,
     secrets: snap.secrets.map(([x, y, w, h]) => ({ x, y, w, h, found: false })),
     decor: snap.decor.map(([kind, x, y]) => ({ kind, x, y })),
-    portal: { x: snap.portalX, y: snap.portalY, open: false },
+    portal: { x: snap.portalX, y: snap.portalY, open: false, near: false },
     fragmentsNeeded: snap.fragmentsNeeded,
     relicsTotal: snap.relicsTotal,
     guardianName: snap.guardianName,
@@ -884,6 +895,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     smokeTimer: 0,
     honeyCling: false,
     hornetDir: -1,
+    hornetGum: 0,
+    hornetBees: false,
     honeyShots: [],
     apiaryShots: 0,
     apiaryPuffs: 0,
@@ -893,6 +906,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     pressureCool: 0,
     jetCool: 0,
     jetTimer: 0,
+    steam: 90,
+    jetReady: true,
     nautilusDir: -1,
     calderaJets: 0,
     calderaValves: 0,
@@ -903,6 +918,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     prismCool: 0,
     gargoyleDir: -1,
     gargoyleColor: 1,
+    gargoyleLayers: 1,
+    gargoyleFlicker: false,
     prismRays: [],
     lensShifts: 0,
     prismShots: 0,
@@ -912,6 +929,7 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     fizzUsed: false,
     fizzTimer: 0,
     alembicDir: -1,
+    alembicRoom: 0,
     flasks: [],
     flasksThrown: 0,
     acidCured: 0,
@@ -1018,6 +1036,7 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.secretsFound = d.secretsFound;
   w.chestsOpened = d.chestsOpened;
   w.portal.open = d.portalOpen;
+  w.portal.near = d.portalNear ?? false;
   w.respawnShrine = d.respawnShrine;
   w.cleared = d.cleared;
   w.clearTimer = d.clearTimer;
@@ -1343,6 +1362,8 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.smokeTimer = d.smokeTimer ?? 0;
   w.honeyCling = d.honeyCling ?? false;
   w.hornetDir = d.hornetDir ?? -1;
+  w.hornetGum = d.hornetGum ?? 0;
+  w.hornetBees = (d.hornetBees ?? 0) === 1;
   w.honeyShots = d.honeyShots ?? [];
   w.apiaryShots = d.apiaryShots ?? 0;
   w.apiaryPuffs = d.apiaryPuffs ?? 0;
@@ -1352,6 +1373,8 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.pressureCool = d.pressureCool ?? 0;
   w.jetCool = d.jetCool ?? 0;
   w.jetTimer = d.jetTimer ?? 0;
+  w.steam = d.steam ?? 90;
+  w.jetReady = d.jetReady ?? true;
   w.nautilusDir = d.nautilusDir ?? -1;
   w.calderaJets = d.calderaJets ?? 0;
   w.calderaValves = d.calderaValves ?? 0;
@@ -1362,6 +1385,8 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.prismCool = d.prismCool ?? 0;
   w.gargoyleDir = d.gargoyleDir ?? -1;
   w.gargoyleColor = d.gargoyleColor ?? 1;
+  w.gargoyleLayers = d.gargoyleLayers ?? 1;
+  w.gargoyleFlicker = d.gargoyleFlicker ?? false;
   w.prismRays = d.prismRays ?? [];
   w.lensShifts = d.lensShifts ?? 0;
   w.prismShots = d.prismShots ?? 0;
@@ -1371,6 +1396,7 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.fizzUsed = d.fizzUsed ?? false;
   w.fizzTimer = d.fizzTimer ?? 0;
   w.alembicDir = d.alembicDir ?? -1;
+  w.alembicRoom = d.alembicRoom ?? 0;
   w.flasks = d.flasks ?? [];
   w.flasksThrown = d.flasksThrown ?? 0;
   w.acidCured = d.acidCured ?? 0;
@@ -1411,6 +1437,8 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   }
   if (w.introTimer > 0) w.introTimer--;
   Object.assign(w.player, d.player);
+  w.player.assist = d.player.assist ?? false;
+  w.player.halfHeart = d.player.halfHeart ?? false;
   w.upgrades = d.upgrades;
   w.guardian = d.guardian;
 
@@ -1510,9 +1538,10 @@ export function createRealmSession(levelIndex: number, engine: EngineBackend, sa
   return { world, handle, engine, alive: true, loaded };
 }
 
-/** Texto de guardado de la partida actual (null si el motor no lo soporta). */
+/** Saved game text of the current run (null if the engine can't). 3.49: also
+ *  on the clear screen: it loads back at the open portal, not cleared. */
 export function saveRealmSession(session: RealmSession): string | null {
-  if (!session.alive || session.world.cleared) return null;
+  if (!session.alive) return null;
   try {
     return session.engine.save(session.handle);
   } catch {
@@ -1535,9 +1564,9 @@ export function teleportRealmSession(session: RealmSession, shrineIndex: number)
   return session.engine.teleport(session.handle, shrineIndex);
 }
 
-export function stepRealmSession(session: RealmSession, input: InputState, viewW: number, viewH: number): GameEvent[] {
+export function stepRealmSession(session: RealmSession, input: InputState, viewW: number, viewH: number, assist = false): GameEvent[] {
   if (!session.alive) return [];
-  const raw = session.engine.step(session.handle, packInputBits(input), viewW, viewH);
+  const raw = session.engine.step(session.handle, packInputBits(input, assist), viewW, viewH);
   const d = JSON.parse(raw) as StepDelta;
   if (typeof d.frame !== 'number') return [];
   applyDelta(session.world, d);

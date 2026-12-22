@@ -488,9 +488,225 @@ fn guardian_wakes_and_portal_clears_realm() {
 
     let (portal_x, portal_y) = (w.portal_x, w.portal_y);
     place_on(&mut w, portal_x, portal_y);
-    let evs = run(&mut w, 0, 2);
+    run(&mut w, 0, 10);
+    assert!(!w.cleared, "3.49: standing at the portal doesn't end the realm");
+    let evs = run(&mut w, UP, 1);
     assert!(w.cleared);
     assert!(evs.iter().any(|e| matches!(e, RealmEvent::Cleared { .. })));
+}
+
+/// 3.49: a realm with its guardian beaten and the portal's shrine active
+fn realm_with_open_portal(level: usize) -> (RealmWorld, usize) {
+    let mut w = build_realm_world(level);
+    run(&mut w, 0, 20);
+    let g = w.guardian.as_mut().unwrap();
+    g.defeated = true;
+    g.active = false;
+    g.hp = 0;
+    w.portal_open = true;
+    let shrine = w
+        .shrines
+        .iter()
+        .position(|s| s.x == w.portal_x && s.y == w.portal_y)
+        .expect("the portal stands on a shrine");
+    w.shrines[shrine].active = true;
+    (w, shrine)
+}
+
+fn exits(evs: &[RealmEvent]) -> Vec<(i32, i32, u64)> {
+    evs.iter()
+        .filter_map(|e| match e {
+            RealmEvent::Cleared { score, new_orbs, time_frames, .. } => Some((*score, *new_orbs, *time_frames)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn fast_travel_to_the_portal_shrine_never_clears_but_up_does_in_every_realm() {
+    for level in 0..REALM_COUNT {
+        let code = level + 1;
+        let (mut w, shrine) = realm_with_open_portal(level);
+        // Holding ▲ from before the trip is not a press at the portal
+        run(&mut w, UP, 5);
+        assert!(w.teleport_to_shrine(shrine));
+        run(&mut w, UP, 30);
+        assert!(!w.cleared, "R-{code}: a ▲ held from before doesn't go in");
+        let evs = run(&mut w, 0, 90);
+        assert!(!w.cleared && exits(&evs).is_empty(), "R-{code}: fast travel doesn't clear");
+        assert!(w.at_portal(), "R-{code}: you land where ▲ goes in");
+        let evs = run(&mut w, UP, 1);
+        assert!(w.cleared, "R-{code}: ▲ goes in");
+        assert_eq!(exits(&evs).len(), 1);
+    }
+}
+
+#[test]
+fn respawning_at_the_portal_shrine_never_clears() {
+    for level in 0..REALM_COUNT {
+        let (mut w, shrine) = realm_with_open_portal(level);
+        assert!(w.teleport_to_shrine(shrine));
+        run(&mut w, 0, 5);
+        w.player.invuln = 0;
+        w.player.hp = 1;
+        w.hurt_player(&mut Vec::new(), 0.0);
+        assert!(w.player.death_timer > 0);
+        run(&mut w, UP, 200);
+        assert_eq!(w.player.death_timer, 0);
+        assert_eq!(w.respawn_shrine, shrine);
+        assert!(!w.cleared, "R-{}: waking up at the portal doesn't clear", level + 1);
+    }
+}
+
+#[test]
+fn a_closed_portal_ignores_up() {
+    let (mut w, shrine) = realm_with_open_portal(0);
+    w.guardian.as_mut().unwrap().defeated = false;
+    w.portal_open = false;
+    assert!(w.teleport_to_shrine(shrine));
+    run(&mut w, 0, 10);
+    let evs = run(&mut w, UP, 1);
+    assert!(!w.at_portal() && !w.cleared && exits(&evs).is_empty());
+}
+
+#[test]
+fn up_at_the_portal_keeps_its_other_meanings() {
+    let (mut w, shrine) = realm_with_open_portal(0);
+    assert!(w.teleport_to_shrine(shrine));
+    run(&mut w, 0, 10);
+    // Aiming the drill, the vine or a block up, and the Super Drill (B + ▲)
+    for bits in [UP | X, UP | Y, UP | B] {
+        w.player.dash_cooldown = 0;
+        w.player.invuln = 90;
+        run(&mut w, bits, 1);
+        assert!(!w.cleared, "▲ with another button ({bits}) doesn't go in");
+        run(&mut w, 0, 90);
+        let (x, y) = (w.portal_x, w.portal_y);
+        place_on(&mut w, x, y);
+        run(&mut w, 0, 5);
+    }
+    // In the air ▲ is no portal press
+    run(&mut w, A, 6);
+    assert!(!w.player.on_ground);
+    run(&mut w, UP, 1);
+    assert!(!w.cleared);
+    // On a vine grown at the portal ▲ climbs
+    let (x, y) = (w.portal_x, w.portal_y);
+    place_on(&mut w, x, y);
+    let (c, r) = ((x / TS) as i32, (y / TS) as i32);
+    for k in 1..=4 {
+        w.set_tile(c, r - k, tile::VINE);
+    }
+    run(&mut w, 0, 10);
+    run(&mut w, UP, 2);
+    assert!(w.player.climbing && !w.cleared, "▲ on a vine climbs");
+}
+
+#[test]
+fn nothing_else_listens_to_up_at_the_portal() {
+    // The portal reaches 36 px to each side: villagers, doors, totems and
+    // gongs answer ▲ only outside of it, so one press does one thing
+    for level in 0..REALM_COUNT {
+        let w = build_realm_world(level);
+        let far = |x: f32, y: f32, reach: f32| {
+            assert!(
+                (x - w.portal_x).abs() >= 36.0 + reach || (y - w.portal_y).abs() >= 96.0,
+                "R-{}: something else answers ▲ at the portal ({x}, {y})",
+                level + 1
+            );
+        };
+        w.npcs.iter().for_each(|n| far(n.x, n.y, 52.0));
+        w.home.doors.iter().filter(|d| d.0 > 0.0).for_each(|d| far(d.0, d.1, 20.0));
+        w.brawls.iter().for_each(|b| far(b.x, b.y, 34.0));
+        far(w.gong_x, w.gong_y, 34.0);
+    }
+}
+
+#[test]
+fn a_run_goes_on_after_the_portal_and_pays_only_once() {
+    let (mut w, shrine) = realm_with_open_portal(0);
+    let chest = 0;
+    w.chests[chest].opened = true;
+    w.chests_opened = 1;
+    w.relics_collected = 2;
+    w.secrets[0].found = true;
+    w.secrets_found = 1;
+    w.orbs = 80;
+    w.quest.as_mut().unwrap().state = 1;
+    assert!(w.teleport_to_shrine(shrine));
+    run(&mut w, 0, 10);
+    let score = w.score;
+    let frame = w.frame + 1;
+    let evs = run(&mut w, UP, 1);
+    assert_eq!(exits(&evs), vec![(score + 5000 + 2000 + 500, 80, frame)]);
+
+    // The save made on the clear screen comes back at the portal, not cleared
+    run(&mut w, 0, 100);
+    let mut w2 = build_realm_world(0);
+    assert!(w2.apply_save(&w.to_save_string()));
+    run(&mut w2, 0, 30);
+    assert!(!w2.cleared && !w2.request_next && w2.portal_open && w2.gong_ready());
+    assert!(w2.guardian.as_ref().unwrap().defeated);
+    assert!(w2.chests[chest].opened && w2.secrets[0].found);
+    assert_eq!((w2.chests_opened, w2.relics_collected, w2.secrets_found, w2.orbs), (1, 2, 1, 80));
+    assert_eq!(w2.quest.as_ref().unwrap().state, 1);
+    assert!(w2.at_portal());
+
+    // Leaving again pays nothing, and the time is still the first exit's
+    let before = w2.score;
+    let evs = run(&mut w2, UP, 1);
+    assert_eq!(exits(&evs), vec![(before, 0, frame)]);
+
+    // Only what is new since then counts (and spent orbs don't count twice)
+    let mut w3 = build_realm_world(0);
+    assert!(w3.apply_save(&w2.to_save_string()));
+    run(&mut w3, 0, 30);
+    w3.orbs = 95;
+    w3.relics_collected = 3;
+    let evs = run(&mut w3, UP, 1);
+    assert_eq!(exits(&evs), vec![(before + 1000, 15, frame)]);
+
+    // A save from before 3.49 has no `exit` line: its first exit pays in full
+    let old: String = w.to_save_string().lines().filter(|l| !l.starts_with("exit=")).map(|l| format!("{l}\n")).collect();
+    let mut w4 = build_realm_world(0);
+    assert!(w4.apply_save(&old));
+    assert_eq!((w4.exit_paid, w4.exit_orbs, w4.exit_time), (0, 0, 0));
+    run(&mut w4, 0, 30);
+    assert_eq!(exits(&run(&mut w4, UP, 1))[0].1, 80);
+}
+
+#[test]
+fn the_clear_screen_goes_on_with_a_and_stays_with_b() {
+    let clear = || {
+        let (mut w, shrine) = realm_with_open_portal(0);
+        assert!(w.teleport_to_shrine(shrine));
+        run(&mut w, 0, 10);
+        run(&mut w, UP, 1);
+        assert!(w.cleared);
+        w
+    };
+    let mut w = clear();
+    run(&mut w, A, 5);
+    assert!(!w.request_next, "the button you were pressing doesn't skip the screen");
+    run(&mut w, 0, 60);
+    run(&mut w, A, 1);
+    assert!(w.request_next);
+    run(&mut w, A, 1);
+    assert!(!w.request_next, "it asks for the next realm once");
+
+    let mut w = clear();
+    run(&mut w, 0, 60);
+    run(&mut w, B, 1);
+    assert!(!w.cleared && !w.request_next, "B keeps playing here");
+    run(&mut w, 0, 700);
+    assert!(!w.cleared && !w.request_next && w.at_portal());
+
+    let mut w = clear();
+    let asked = (0..700).filter(|_| {
+        run(&mut w, 0, 1);
+        w.request_next
+    });
+    assert_eq!(asked.count(), 1, "nobody touches anything: it goes on by itself");
 }
 
 #[test]
@@ -790,6 +1006,122 @@ fn save_and_load_round_trip() {
 // ---------------------------------------------------------------------------
 // Ronda 5: Cumbres del Trueno, pesca, enemigos nuevos y estrellas fugaces
 // ---------------------------------------------------------------------------
+
+/// 3.49: the maps of R-34 to R-38 were redrawn. Real saves made on the old
+/// maps (engine 3.48) load on the new ones with everything the player earned
+/// and nothing of the old terrain.
+#[test]
+fn saves_of_the_old_maps_of_r34_to_r38_keep_everything_earned() {
+    let fx: serde_json::Value = serde_json::from_str(include_str!("../../../scripts/fixtures/saves-3.48.json")).unwrap();
+    let realms = fx["realms"].as_array().unwrap();
+    assert_eq!(realms.len(), 10);
+    for r in realms {
+        let lvl = r["realm"].as_u64().unwrap() as usize;
+        let save = r["save"].as_str().unwrap();
+        let name = format!("R-{} {}", lvl + 1, r["name"].as_str().unwrap());
+        let old: std::collections::HashMap<&str, &str> = save.lines().filter_map(|l| l.split_once('=')).collect();
+        assert!(!old.contains_key("layout") && old["tiles"].len() > 50, "{name}: made on the old map");
+        let fresh = build_realm_world(lvl);
+        let mut w = build_realm_world(lvl);
+        assert!(w.apply_save(save), "{name}: loads");
+        // Nothing of the old terrain
+        assert!(w.tiles == fresh.tiles && w.paint == fresh.paint, "{name}: the new map is whole");
+        assert!(w.explored.iter().all(|&e| e == 0), "{name}: unexplored");
+        assert_eq!((w.player.x, w.player.y, w.respawn_shrine), (fresh.player.x, fresh.player.y, 0), "{name}: at the first shrine");
+        run(&mut w, 0, 5);
+        assert!(w.player.on_ground, "{name}: standing");
+        let mut w = build_realm_world(lvl);
+        assert!(w.apply_save(save));
+        // Everything earned
+        let n = |k: &str| old[k].parse::<i64>().unwrap();
+        let fl = |v: Vec<bool>| v.iter().map(|&b| if b { '1' } else { '0' }).collect::<String>();
+        assert_eq!(w.orbs as i64, n("orbs"), "{name}");
+        assert_eq!(w.score as i64, n("score"), "{name}");
+        assert_eq!(w.relics_collected as i64, n("relics"), "{name}");
+        assert_eq!(w.secrets_found as i64, n("secrets"), "{name}");
+        assert_eq!(w.chests_opened as i64, n("chests"), "{name}");
+        assert_eq!(w.frame as i64, n("frame"), "{name}");
+        assert_eq!(fl(w.shrines.iter().map(|s| s.active).collect()), old["shr"], "{name}: shrines");
+        assert_eq!(fl(w.chests.iter().map(|c| c.opened).collect()), old["chs"], "{name}: chests");
+        assert_eq!(fl(w.secrets.iter().map(|s| s.found).collect()), old["sec"], "{name}: secrets");
+        assert_eq!(fl(w.fragments.iter().map(|f| f.taken).collect()), old["frag"], "{name}: goals");
+        assert_eq!(fl(w.trials.iter().map(|t| t.state == TrialState::Done).collect()), old["trd"], "{name}: trials");
+        assert_eq!(fl(w.brawls.iter().map(|b| b.wins > 0).collect()), old["brw"], "{name}: brawl");
+        // Relics: as many gone from the map as the save had taken from it
+        let taken = |k: PickupKind| w.pickups.iter().filter(|p| p.kind == k && p.taken).count();
+        assert_eq!(taken(PickupKind::Relic), old["pk"][1..6].matches('1').count(), "{name}: relics");
+        assert_eq!(taken(PickupKind::QuestItem) == 1, old["pk"].starts_with('1'), "{name}: quest item");
+        assert_eq!(taken(PickupKind::UpTurboDrill) == 1, w.upgrades.turbo_drill, "{name}: Turbo Drill");
+        assert_eq!(w.pickups.iter().filter(|p| p.kind == PickupKind::Orb && p.taken).count(), 0, "{name}: new orbs");
+        let beaten = old["guardian"].starts_with('1');
+        assert_eq!(w.guardian.as_ref().unwrap().defeated, beaten, "{name}: guardian");
+        assert_eq!(w.portal_open, beaten, "{name}: portal");
+        // Saved again it belongs to the new map: every other key is the same
+        // and now the position and the terrain are kept
+        let again = w.to_save_string();
+        let new: std::collections::HashMap<&str, &str> = again.lines().filter_map(|l| l.split_once('=')).collect();
+        assert_eq!(new["layout"], "2", "{name}");
+        for (k, v) in &old {
+            if !["tiles", "paint", "explored", "pk", "player", "respawn"].contains(k) {
+                assert_eq!(new[k], *v, "{name}: key {k}");
+            }
+        }
+        let tail = |v: &str| v.splitn(3, ',').nth(2).unwrap().to_string();
+        assert_eq!(tail(new["player"]), tail(old["player"]), "{name}: health, blocks...");
+        let (c, rr) = ((w.pcx() / TS) as i32 + 3, 20);
+        w.set_tile(c, rr, tile::BUILT);
+        w.explored[7] = 1;
+        w.player.x += 40.0;
+        w.respawn_shrine = 2;
+        let mut w2 = build_realm_world(lvl);
+        assert!(w2.apply_save(&w.to_save_string()));
+        assert_eq!(w2.tile_at(c, rr), tile::BUILT, "{name}: today's saves keep the terrain");
+        assert!((w2.player.x - w.player.x).abs() < 1.0 && w2.respawn_shrine == 2 && w2.explored[7] == 1, "{name}");
+    }
+}
+
+/// 3.49: the odd cases of a save from an old map: the guardian awake and not
+/// beaten yet, a rematch record, and the geysers left on
+#[test]
+fn an_old_map_save_keeps_the_guardian_awake_and_the_fury_record() {
+    for lvl in 33..38 {
+        let mut w = build_realm_world(lvl);
+        for f in &mut w.fragments {
+            f.taken = true;
+        }
+        w.on_fragment_collected(&mut Vec::new());
+        w.pressure = true;
+        w.fury_wins = 2;
+        w.fury_best = 1500;
+        let old: String = w.to_save_string().lines().filter(|l| !l.starts_with("layout=")).map(|l| format!("{l}\n")).collect();
+        let mut w2 = build_realm_world(lvl);
+        assert!(w2.apply_save(&old));
+        let g = w2.guardian.as_ref().unwrap();
+        assert!(g.active && !g.defeated && !w2.portal_open, "{:?}: the guardian still waits", w2.realm);
+        assert!(w2.shrines[1].active, "{:?}: and you can travel next to it", w2.realm);
+        assert_eq!((w2.fury_wins, w2.fury_best), (2, 1500));
+        assert!(!w2.pressure && !w2.tiles.contains(&tile::GEYSER_PLUME), "{:?}: calm geysers", w2.realm);
+    }
+    // The realms whose map didn't change don't need the key
+    assert!(!build_realm_world(0).to_save_string().contains("layout="));
+}
+
+/// 3.49: a save of today's map keeps every pickup you already took, in every
+/// realm (only the saves of an older map go through `pickups_from_old_map`)
+#[test]
+fn every_realm_keeps_the_pickups_already_taken() {
+    for lvl in 0..REALM_COUNT {
+        let mut w = build_realm_world(lvl);
+        for (i, p) in w.pickups.iter_mut().enumerate() {
+            p.taken = p.respawn == 0 && i % 3 != 1;
+        }
+        let taken: Vec<bool> = w.pickups.iter().map(|p| p.taken).collect();
+        assert!(taken.iter().filter(|&&t| t).count() > 5);
+        let mut w2 = build_realm_world(lvl);
+        assert!(w2.apply_save(&w.to_save_string()));
+        assert_eq!(w2.pickups.iter().map(|p| p.taken).collect::<Vec<_>>(), taken, "{:?}", w.realm);
+    }
+}
 
 #[test]
 fn storm_hook_swings_and_releases_with_boost() {
@@ -1685,6 +2017,197 @@ fn ice_flame_melts_walls_and_lights_braziers() {
     assert_eq!(w2.bells_rung().0, 1);
     assert_eq!(tile_of(&w2, 55, 79), tile::AIR);
     assert_eq!(w2.flames_used, w.flames_used);
+}
+
+// ---------------------------------------------------------------------------
+// Assist mode (input bit 512)
+// ---------------------------------------------------------------------------
+
+const ASSIST: u32 = 512;
+
+/// A hit from the right once the mercy frames are over
+fn hit(w: &mut RealmWorld) -> Vec<RealmEvent> {
+    w.player.invuln = 0;
+    let (mut ev, x) = (Vec::new(), w.pcx() + 40.0);
+    w.hurt_player(&mut ev, x);
+    ev
+}
+
+#[test]
+fn without_assist_mode_hits_and_respawns_cost_the_same_as_always() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 5);
+    assert!(!w.assist);
+    let hp = w.player.hp;
+    for n in 1..=3 {
+        hit(&mut w);
+        assert_eq!(w.player.hp, hp - n, "every hit costs a heart");
+        assert_eq!(w.player.invuln, 75);
+        assert!(!w.assist_half_lost());
+    }
+    w.orbs = 87;
+    w.player.hp = 1;
+    hit(&mut w);
+    assert!(w.player.death_timer > 0);
+    run(&mut w, 0, 81);
+    assert_eq!(w.player.hp, w.player.max_hp);
+    assert_eq!(w.orbs, 79, "a tenth of the orbs is lost");
+    assert!(w.hint.contains("you lost 8 orbs"));
+}
+
+#[test]
+fn assist_mode_halves_the_damage_and_keeps_the_orbs() {
+    let mut w = build_realm_world(0);
+    run(&mut w, ASSIST, 5);
+    assert!(w.assist);
+    let hp = w.player.hp;
+    let ev = hit(&mut w);
+    assert_eq!(w.player.hp, hp, "the first hit costs nothing");
+    assert!(w.assist_half_lost() && has_sfx(&ev, "power_down") && w.player.vy < 0.0, "but you feel it");
+    assert_eq!(w.player.invuln, 150, "and you get a longer break");
+    let mut ev = Vec::new();
+    w.hurt_player(&mut ev, 0.0);
+    assert!(ev.is_empty(), "nothing hurts during it");
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1, "the second one costs a heart");
+    assert!(!w.assist_half_lost());
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1);
+
+    // Healing clears the half heart
+    w.player.hp += 1;
+    assert!(!w.assist_half_lost());
+    hit(&mut w);
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1);
+
+    // You can still fall, but the orbs stay with you
+    w.orbs = 87;
+    w.player.hp = 1;
+    hit(&mut w);
+    assert!(w.player.death_timer == 0 && w.player.hp == 1);
+    hit(&mut w);
+    assert!(w.player.death_timer > 0);
+    assert_eq!(w.deaths, 1);
+    run(&mut w, ASSIST, 81);
+    assert_eq!((w.player.hp, w.orbs), (w.player.max_hp, 87));
+    assert!(!w.assist_half_lost());
+    assert!(w.hint.contains("your orbs are safe"));
+}
+
+#[test]
+fn assist_mode_switches_at_once_in_the_middle_of_a_game() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 5);
+    let hp = w.player.hp;
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1);
+    run(&mut w, ASSIST, 1);
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 1, "on: from the very next step");
+    // Off: every hit costs again, and turning it back on starts over
+    run(&mut w, 0, 1);
+    hit(&mut w);
+    assert_eq!((w.player.hp, w.player.invuln), (hp - 2, 75));
+    run(&mut w, ASSIST, 1);
+    hit(&mut w);
+    assert_eq!(w.player.hp, hp - 2);
+    // On when you fall and off when you wake up: the orbs follow the setting at that moment
+    w.orbs = 50;
+    w.player.hp = 1;
+    hit(&mut w);
+    hit(&mut w);
+    assert!(w.player.death_timer > 0);
+    run(&mut w, 0, 81);
+    assert_eq!(w.orbs, 45);
+}
+
+#[test]
+fn assist_mode_covers_the_dangers_that_ignore_the_mercy_frames() {
+    // Lava, twice in a row: back to safe ground both times, no heart lost
+    for (bits, lost) in [(0, 2), (ASSIST, 0)] {
+        let mut w = build_realm_world(7);
+        run(&mut w, bits, 60);
+        let hp = w.player.hp;
+        let (sx, sy) = (w.player.last_safe_x, w.player.last_safe_y);
+        for _ in 0..2 {
+            assert_eq!(w.tile_at(76, 83), tile::LAVA);
+            place_on(&mut w, 77.0 * TS, 84.0 * TS);
+            w.player.on_ground = false;
+            run(&mut w, bits, 1);
+            assert!((w.player.x - sx).abs() < 1.0 && (w.player.y - sy).abs() < 1.0);
+        }
+        assert_eq!(w.player.hp, hp - lost, "bits {bits}");
+    }
+    // Lightning during the mercy frames
+    for (bits, lost) in [(0, 1), (ASSIST, 0)] {
+        let mut w = build_realm_world(3);
+        run(&mut w, bits, 20);
+        let hp = w.player.hp;
+        w.assist_half = hp;
+        w.player.invuln = 140;
+        let (px, top) = (w.pcx(), w.player.y - 6.0 * TS);
+        w.spawn_strike(px, top, false);
+        run(&mut w, bits, 72);
+        assert_eq!(w.player.hp, hp - lost, "bits {bits}");
+    }
+    // Out of air: it still counts through the mercy frames, at half the pace
+    for (bits, lost) in [(0, 4), (ASSIST, 2)] {
+        let mut w = build_realm_world(2);
+        run(&mut w, bits, 5);
+        let hp = w.player.hp;
+        let (c, r) = (0..w.rows as i32 - 3)
+            .flat_map(|r| (2..w.cols as i32 - 2).map(move |c| (c, r)))
+            .find(|&(c, r)| (r - 2..=r + 2).all(|rr| (c - 1..=c + 1).all(|cc| w.tile_at(cc, rr) == tile::WATER)))
+            .expect("open water");
+        w.enemies.clear();
+        for _ in 0..320 {
+            w.zones.clear();
+            place_on(&mut w, c as f32 * TS + 16.0, r as f32 * TS + 20.0);
+            w.player.oxygen = 0;
+            run(&mut w, bits, 1);
+        }
+        assert_eq!(w.player.hp, hp - lost, "bits {bits}");
+    }
+}
+
+#[test]
+fn assist_mode_is_not_a_button_and_reaches_every_realm() {
+    // While nothing hurts you, a realm plays the same with and without it
+    for lvl in 0..REALM_COUNT {
+        let (mut a, mut b) = (build_realm_world(lvl), build_realm_world(lvl));
+        for f in 0..240 {
+            let bits = [R, R | A, 0, L, X, DOWN, Y, UP][(f / 13) % 8];
+            a.player.invuln = 600;
+            b.player.invuln = 600;
+            a.step(input(bits), 640.0, 360.0);
+            b.step(input(bits | ASSIST), 640.0, 360.0);
+            assert!(b.assist && !a.assist);
+        }
+        assert_eq!(
+            (a.player.x, a.player.y, a.player.vx, a.player.vy, a.orbs, a.score, a.rng),
+            (b.player.x, b.player.y, b.player.vx, b.player.vy, b.orbs, b.score, b.rng),
+            "realm {lvl}"
+        );
+        assert_eq!(a.to_save_string(), b.to_save_string(), "the setting is not in the saved game");
+    }
+}
+
+#[test]
+fn assist_mode_is_in_the_frame_only_while_it_is_on() {
+    let h = reinos_realm_create(0);
+    let frame = |bits: u32| -> serde_json::Value {
+        let p = reinos_realm_step(h, bits, 640.0, 360.0);
+        let s = unsafe { CStr::from_ptr(p).to_str().unwrap().to_string() };
+        reinos_string_free(p);
+        serde_json::from_str(&s).unwrap()
+    };
+    assert!(frame(0)["player"].get("assist").is_none());
+    let on = frame(ASSIST);
+    assert_eq!(on["player"]["assist"], true);
+    assert_eq!(on["player"]["halfHeart"], false);
+    assert!(frame(0)["player"].get("assist").is_none());
+    reinos_realm_destroy(h);
 }
 
 #[test]
@@ -3760,16 +4283,19 @@ fn realms_35_to_38_core_mechanics_and_saves() {
     {
         let mut w = build_realm_world(34);
         assert_eq!(w.realm, RealmId::Apiary);
-        place_on(&mut w, 109.0 * TS + 16.0, 74.0 * TS);
-        assert_eq!(w.tile_at(110, 72), tile::SWARM);
+        // The bee curtain of the brood cell
+        place_on(&mut w, 151.0 * TS + 16.0, 88.0 * TS);
+        assert_eq!(w.tile_at(153, 86), tile::SWARM);
         w.debug_apiary(0);
-        assert_eq!(w.tile_at(110, 72), tile::SWARM_CALM);
+        assert_eq!(w.tile_at(153, 86), tile::SWARM_CALM);
         assert!(w.apiary_puffs >= 1);
-        place_on(&mut w, 62.0 * TS + 16.0, 74.0 * TS);
+        // The wax stump
+        place_on(&mut w, 98.0 * TS + 16.0, 110.0 * TS);
         w.player.facing = 1.0;
         w.debug_apiary(1);
         run(&mut w, 0, 20);
         assert!(w.apiary_shots >= 1);
+        assert_eq!(w.tile_at(101, 109), tile::HONEY_WALL);
         let save = w.to_save_string();
         assert!(save.contains("colmena="));
         let mut w2 = build_realm_world(34);
@@ -3782,16 +4308,17 @@ fn realms_35_to_38_core_mechanics_and_saves() {
         let mut w = build_realm_world(35);
         assert_eq!(w.realm, RealmId::Caldera);
         assert!(!w.pressure);
-        assert_eq!(w.tile_at(46, 73), tile::AIR);
+        // The village geyser
+        assert_eq!(w.tile_at(36, 39), tile::AIR);
         w.debug_caldera(1);
         assert!(w.pressure);
-        assert_eq!(w.tile_at(46, 73), tile::GEYSER_PLUME);
+        assert_eq!(w.tile_at(36, 39), tile::GEYSER_PLUME);
         let save = w.to_save_string();
         assert!(save.contains("caldera="));
         let mut w2 = build_realm_world(35);
         assert!(w2.apply_save(&save));
         assert!(w2.pressure);
-        assert_eq!(w2.tile_at(46, 73), tile::GEYSER_PLUME);
+        assert_eq!(w2.tile_at(36, 39), tile::GEYSER_PLUME);
     }
     // R-37 Prism Citadel
     {
@@ -3799,28 +4326,28 @@ fn realms_35_to_38_core_mechanics_and_saves() {
         assert_eq!(w.realm, RealmId::Citadel);
         assert_eq!(w.lens, 1);
         assert_eq!(w.tile_at(65, 71), tile::RUBY_ON);
-        assert_eq!(w.tile_at(70, 68), tile::EMERALD_OFF);
+        assert_eq!(w.tile_at(60, 68), tile::EMERALD_OFF);
         w.debug_citadel(2);
         assert_eq!(w.lens, 2);
         assert_eq!(w.tile_at(65, 71), tile::RUBY_OFF);
-        assert_eq!(w.tile_at(70, 68), tile::EMERALD_ON);
+        assert_eq!(w.tile_at(60, 68), tile::EMERALD_ON);
         let save = w.to_save_string();
         assert!(save.contains("ciudadela="));
         let mut w2 = build_realm_world(36);
         assert!(w2.apply_save(&save));
         assert_eq!(w2.lens, 2);
-        assert_eq!(w2.tile_at(70, 68), tile::EMERALD_ON);
+        assert_eq!(w2.tile_at(60, 68), tile::EMERALD_ON);
     }
     // R-38 Alchemist's Cellar
     {
         let mut w = build_realm_world(37);
         assert_eq!(w.realm, RealmId::Alchemy);
-        assert_eq!(w.tile_at(68, 74), tile::ACID_POOL);
-        place_on(&mut w, 65.0 * TS + 16.0, 74.0 * TS);
+        assert_eq!(w.tile_at(104, 32), tile::ACID_POOL);
+        place_on(&mut w, 99.0 * TS + 16.0, 32.0 * TS);
         w.player.facing = 1.0;
         w.debug_alchemy(0);
         run(&mut w, 0, 55);
-        assert_eq!(w.tile_at(68, 74), tile::SALT_CRUST);
+        assert_eq!(w.tile_at(104, 32), tile::SALT_CRUST);
         assert!(w.acid_cured >= 1);
         w.debug_alchemy(1);
         assert!(w.fizz_used);
@@ -3829,7 +4356,7 @@ fn realms_35_to_38_core_mechanics_and_saves() {
         let mut w2 = build_realm_world(37);
         assert!(w2.apply_save(&save));
         assert_eq!(w2.acid_cured, w.acid_cured);
-        assert_eq!(w2.tile_at(68, 74), tile::SALT_CRUST);
+        assert_eq!(w2.tile_at(104, 32), tile::SALT_CRUST);
     }
 }
 

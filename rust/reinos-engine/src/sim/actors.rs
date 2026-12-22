@@ -1720,7 +1720,10 @@ impl RealmWorld {
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // 3.49: one hit and it throws you off, back on its feet
+            g.stun = 0;
+            g.state = super::savanna::RHINO_SHAKE;
+            g.state_timer = 0;
         } else if g.kind == GuardianKind::BrassColossus {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "SWING A GEAR ARM ONTO IT!", fxc::ORANGE);
@@ -1741,28 +1744,36 @@ impl RealmWorld {
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // 3.49: one hit and it takes off, out of reach for a while
+            g.stun = 0;
+            g.state = super::apiary::HORNET_AWAY;
+            g.state_timer = 0;
         } else if g.kind == GuardianKind::SteamNautilus {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "FLIP IT WITH A GEYSER (Y)!", fxc::CYAN);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // 3.49: one hit and it drifts off, out of reach for a while
+            g.stun = 0;
+            g.state = super::caldera::NAUT_AWAY;
+            g.state_timer = 0;
         } else if g.kind == GuardianKind::PrismGargoyle {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "MATCH ITS COLOR (X) + RAY (Y)!", fxc::MAGENTA);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // One stomp per daze: the blow wakes it up
+            g.stun = if amount >= 2 { g.stun.min(26) } else { (g.stun - 60).max(1) };
         } else if g.kind == GuardianKind::GrandAlembic {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "TOSS A FLASK (X) INTO IT!", fxc::MINT);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // One stomp per daze: the blow gets it back on its feet
+            g.stun = if amount >= 2 { g.stun.min(26) } else { (g.stun - 60).max(1) };
         } else if g.kind == GuardianKind::JackpotWarden {
             // R-30: only a jackpot (all three chest targets dimmed by steel
             // balls, which sets `stun` for that one hit) hurts it
@@ -1811,7 +1822,7 @@ impl RealmWorld {
             if self.fury {
                 self.win_fury(events, gx, gy);
             } else {
-                self.show_hint("GUARDIAN DEFEATED! Enter the shrine's portal", 400);
+                self.show_hint("GUARDIAN DEFEATED! Press ▲ at the shrine's portal when you're ready to leave", 400);
             }
             events.extend([
                 RealmEvent::Sfx("boss_defeat"),
@@ -2617,7 +2628,7 @@ impl RealmWorld {
             self.fx(fxk::RING, gx, gy, fxc::ORANGE, 16);
             events.extend([RealmEvent::Sfx("slam"), RealmEvent::Haptic("heavy")]);
             if player_grounded && (px - gx).abs() < 170.0 && (py - gy).abs() < 80.0 {
-                self.player.invuln = 0;
+                self.pierce_mercy();
                 self.hurt_player(events, gx);
             }
         }
@@ -2716,11 +2727,11 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::TempestKite && g.stun > 0)
                 || (g.kind == GuardianKind::GrandMarionette && g.stun > 0)
                 || (g.kind == GuardianKind::BrassColossus && g.stun > 0)
-                || (g.kind == GuardianKind::ThunderRhino && g.stun > 0)
-                || (g.kind == GuardianKind::RoyalHornet && g.stun > 0)
-                || (g.kind == GuardianKind::SteamNautilus && g.stun > 0)
-                || (g.kind == GuardianKind::PrismGargoyle && g.stun > 0)
-                || (g.kind == GuardianKind::GrandAlembic && g.stun > 0)
+                || (g.kind == GuardianKind::ThunderRhino && (g.stun > 0 || g.state == super::savanna::RHINO_SHAKE))
+                || (g.kind == GuardianKind::RoyalHornet && (g.stun > 0 || g.state == super::apiary::HORNET_AWAY))
+                || (g.kind == GuardianKind::SteamNautilus && (g.stun > 0 || g.state == super::caldera::NAUT_AWAY))
+                || (g.kind == GuardianKind::PrismGargoyle && (g.stun > 0 || g.state == super::citadel::REFORM))
+                || (g.kind == GuardianKind::GrandAlembic && (g.stun > 0 || g.state == super::alchemy::RECOVER))
                 || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE))
                 || (g.kind == GuardianKind::MarbleBust
                     && (g.state == super::plaza::BUST_FALL || g.state == super::plaza::BUST_SURFACE));
