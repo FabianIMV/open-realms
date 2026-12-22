@@ -3794,6 +3794,8 @@ pub struct RealmWorld {
     pub logs: Vec<FallingLog>,
     pub rope_regrow: Vec<(i32, i32, i32, i32)>,
     pub rhino_dir: f32,
+    /// R-34 (3.49): charges the Thunder Rhino made since it last rested
+    pub rhino_charges: i32,
     /// R-34: throws, totems lit, ropes cut, logs dropped on the Rhino and
     /// orbs the boomerang fetched
     pub boomerang_throws: i32,

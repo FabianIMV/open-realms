@@ -1,0 +1,449 @@
+// ============================================================================
+// Reachability with real movement (tests only). `tests::reachable` floods the
+// free cells, so a ledge too high to jump to still counts as reachable. This
+// explorer plays instead: from every place where Rumbo can stand (or cling to
+// honey, or float in a geyser) it tries short runs of real buttons with the
+// real engine step, and keeps every new place it gets to. No upgrades, no
+// blocks, no drill and no damage allowed: whatever it reaches, any player can.
+//  - Critters, the guardian and the villagers are taken away; what's left is
+//    the map and the tools of the realm.
+//  - What the tools open stays open (gates, bridges, honey, broken coral), so
+//    it goes over the known places again until nothing new opens.
+// Made for R-34 to R-36, but any realm can add its tools in `moves`.
+// ============================================================================
+
+use crate::gen::build_realm_world;
+use crate::types::*;
+use std::collections::{HashMap, HashSet};
+
+const L: u32 = 1;
+const R: u32 = 2;
+const UP: u32 = 4;
+const A: u32 = 16;
+const B: u32 = 32;
+const X: u32 = 64;
+const Y: u32 = 128;
+
+/// A run of buttons: (buttons, frames) one after the other
+type Script = Vec<(u32, u16)>;
+
+/// Where Rumbo can start a new run from: cell of the feet, how he holds on
+/// (0 standing, 1 honey, 2 geyser, 3 swimming) and whether the geysers are on
+type Key = (i16, i16, u8, bool);
+
+struct Node {
+    key: Key,
+    player: Player,
+}
+
+pub struct Report {
+    /// Things nobody can get to: "chest at 10,74"...
+    pub missing: Vec<String>,
+    /// Places you can get into but not walk out of to any shrine
+    pub traps: Vec<(i16, i16)>,
+    pub places: usize,
+    /// The map as it is once everything the tools open is open
+    pub world: RealmWorld,
+    pub stand: HashSet<(i16, i16)>,
+}
+
+struct Goal {
+    what: String,
+    x: f32,
+    y: f32,
+    rx: f32,
+    ry: f32,
+    /// `y` is the height of the feet instead of the center
+    feet: bool,
+    done: bool,
+}
+
+fn goals(w: &RealmWorld) -> Vec<Goal> {
+    let mut out = Vec::new();
+    let mut add = |what: String, x: f32, y: f32, rx: f32, ry: f32, feet: bool| {
+        let what = format!("{what} at {},{}", (x / TS) as i32, (y / TS) as i32);
+        out.push(Goal { what, x, y, rx, ry, feet, done: false });
+    };
+    for s in &w.shrines {
+        add(format!("shrine {}", s.name), s.x, s.y, 28.0, 8.0, true);
+    }
+    for c in &w.chests {
+        add("chest".into(), c.x, c.y, 22.0, 8.0, true);
+    }
+    for f in &w.fragments {
+        add(format!("goal '{}'", f.hint), f.x, f.y, 20.0, 24.0, false);
+    }
+    for p in &w.pickups {
+        if p.kind == PickupKind::UpTurboDrill {
+            // In the Vein Cave: veins.rs checks that you can dig your way in
+            continue;
+        }
+        add(p.kind.as_str().to_string(), p.x, p.y, 20.0, 24.0, false);
+    }
+    for t in &w.trials {
+        add(format!("trial {}", t.name), t.x, t.y, 20.0, 8.0, true);
+        for (k, &(x, y)) in t.rings.iter().enumerate() {
+            add(format!("ring {k} of {}", t.name), x, y, 26.0, 30.0, false);
+        }
+    }
+    for b in &w.brawls {
+        add(format!("brawl {}", b.name), b.x, b.y, 24.0, 8.0, true);
+    }
+    for n in &w.npcs {
+        add(format!("villager {}", n.name), n.x, n.y, 24.0, 8.0, true);
+    }
+    for f in &w.fishing_spots {
+        add("fishing spot".into(), f.x, f.y, 16.0, 8.0, true);
+    }
+    for (i, &(x, y)) in w.home.doors.iter().enumerate() {
+        add(format!("house door {i}"), x, y, 16.0, 8.0, true);
+    }
+    if w.gong_x > 0.0 {
+        add("gong".into(), w.gong_x, w.gong_y, 24.0, 8.0, true);
+    }
+    // The cave of the veins is dug into: its chest and secret are the last ones
+    let cave = w.chests.last().map(|c| format!("chest at {},{}", (c.x / TS) as i32, (c.y / TS) as i32));
+    out.retain(|g| Some(&g.what) != cave.as_ref());
+    for s in w.secrets.iter().take(w.secrets.len() - 1) {
+        out.push(Goal {
+            what: format!("secret at {},{}", (s.x / TS) as i32, (s.y / TS) as i32),
+            x: s.x + s.w * 0.5,
+            y: s.y + s.h * 0.5,
+            rx: s.w * 0.5,
+            ry: s.h * 0.5,
+            feet: false,
+            done: false,
+        });
+    }
+    out
+}
+
+/// The runs to try: moves (they end in a new place) and tools (only what they
+/// open counts)
+fn moves(realm: RealmId, mode: u8) -> (Vec<Script>, Vec<Script>) {
+    let mut m: Vec<Script> = Vec::new();
+    let mut tools: Vec<Script> = Vec::new();
+    for d in [L, R] {
+        m.push(vec![(d, 14)]);
+        // Walking jumps, long and short
+        m.push(vec![(d | A, 50)]);
+        m.push(vec![(d | A, 6), (d, 40)]);
+        // Straight up, then to the side (ledges overhead)
+        m.push(vec![(A, 12), (A | d, 45)]);
+        m.push(vec![(A, 20), (d, 45)]);
+        // Forward, then back (round the edge of a ledge)
+        m.push(vec![(d | A, 14), (A | (L + R - d), 45)]);
+        // B: a dash, and a running jump out of it
+        m.push(vec![(d | B, 14), (d | B | A, 60)]);
+        // Straight down off an edge
+        m.push(vec![(d, 10), (0, 50)]);
+    }
+    m.push(vec![(A, 55)]);
+    if mode == 3 {
+        // Swimming: up, down and out of the water
+        m.push(vec![(UP, 30)]);
+        m.push(vec![(8, 30)]);
+        for d in [L, R] {
+            m.push(vec![(UP | d, 20), (UP | d | A, 45)]);
+            m.push(vec![(d | A, 40)]);
+        }
+    }
+    match realm {
+        RealmId::Savanna => {
+            for d in [L, R] {
+                tools.push(vec![(d, 1), (X, 1), (0, 75)]);
+                tools.push(vec![(d, 1), (A, 12), (A | X, 1), (0, 80)]);
+                // Throw one way and jump down the other: it flies home to you
+                tools.push(vec![(d, 1), (X, 1), (L + R - d, 90)]);
+            }
+            tools.push(vec![(Y, 1), (0, 80)]);
+            tools.push(vec![(A, 14), (A | Y, 1), (0, 80)]);
+        }
+        RealmId::Apiary => {
+            for d in [L, R] {
+                tools.push(vec![(d, 1), (X, 1), (0, 66)]);
+                tools.push(vec![(d, 1), (UP | X, 1), (0, 66)]);
+                tools.push(vec![(d, 1), (A, 12), (A | X, 1), (0, 66)]);
+                tools.push(vec![(d, 1), (A, 12), (A | UP | X, 1), (0, 66)]);
+                // Smoke, then through the bees
+                m.push(vec![(Y, 1), (d, 100)]);
+                m.push(vec![(Y, 1), (d | A, 50), (d, 30)]);
+                if mode == 1 {
+                    m.push(vec![(d | UP, 80)]);
+                    m.push(vec![(UP, 8), (d | UP | X, 1), (d | UP, 40)]);
+                    m.push(vec![(A | d, 40)]);
+                }
+            }
+        }
+        RealmId::Caldera => {
+            m.push(vec![(Y, 1), (0, 30)]);
+            for d in [L, R] {
+                m.push(vec![(d, 1), (X, 1), (d, 40)]);
+                m.push(vec![(d, 1), (A, 12), (X | A, 1), (d, 40)]);
+                // Jump and jet up at the top of the jump
+                m.push(vec![(d | A, 18), (d | UP | X, 1), (d, 50)]);
+                m.push(vec![(A, 18), (UP | X, 1), (0, 8), (d, 50)]);
+                if mode == 2 {
+                    m.push(vec![(d, 50)]);
+                    m.push(vec![(d, 1), (X, 1), (d, 50)]);
+                    m.push(vec![(d, 1), (UP | X, 1), (0, 10), (d, 50)]);
+                    m.push(vec![(d, 30), (Y, 1), (d, 50)]);
+                }
+            }
+            if mode == 2 {
+                m.push(vec![(0, 40)]);
+            }
+        }
+        _ => {}
+    }
+    (m, tools)
+}
+
+fn place(w: &RealmWorld) -> Option<Key> {
+    let p = &w.player;
+    let c = (w.pcx() / TS).floor() as i16;
+    let r = ((p.y + p.h - 2.0) / TS).floor() as i16 + 1;
+    if w.tile_at(c as i32, r as i32 - 1) == tile::SPIKES {
+        // (the dash goes through thorns without a scratch)
+        return None;
+    }
+    if p.on_ground {
+        // The cell that holds him up (at an edge the center may be over air)
+        return Some((c, r, 0, w.pressure));
+    }
+    if p.swimming {
+        return Some((c, r, 3, w.pressure));
+    }
+    if w.honey_cling {
+        return Some((c, r, 1, w.pressure));
+    }
+    let (pc, pr) = ((w.pcx() / TS) as i32, (w.pcy() / TS) as i32);
+    if w.tile_at(pc, pr) == tile::GEYSER_PLUME {
+        return Some((c, r, 2, w.pressure));
+    }
+    None
+}
+
+pub fn explore(level: usize) -> Report {
+    let mut w = build_realm_world(level);
+    let mut goals = goals(&w);
+    w.enemies.clear();
+    w.brawls.clear();
+    w.guardian = None;
+    w.npcs.clear();
+    w.pickups.clear();
+    w.chests.clear();
+    w.fragments.clear();
+    w.trials.clear();
+    w.secrets.clear();
+    w.fishing_spots.clear();
+    w.decor.clear();
+    w.quest = None;
+    w.home.enabled = false;
+    w.gong_x = -9999.0;
+    w.wonder_wait = i32::MAX;
+    w.vein_hinted = true;
+    w.player.blocks = 0;
+    for _ in 0..3 {
+        w.step(RealmInput::default(), 640.0, 360.0);
+    }
+    let start = place(&w).expect("standing at the start");
+    let shrine_cells: Vec<(i16, i16)> =
+        w.shrines.iter().map(|s| ((s.x / TS) as i16, (s.y / TS) as i16)).collect();
+
+    let mut nodes: Vec<Node> = vec![Node { key: start, player: w.player.clone() }];
+    let mut index: HashMap<Key, usize> = HashMap::from([(start, 0)]);
+    let mut edges: Vec<HashSet<usize>> = vec![HashSet::new()];
+    let mut done_at: Vec<u32> = vec![u32::MAX];
+    // Which way the tools have opened the map so far: grows with every change
+    let mut opened = 0u32;
+    let mut tiles = w.tiles.clone();
+    let mut changed: Vec<(usize, u32)> = Vec::new();
+
+    loop {
+        // Places never tried, and then the ones near something that opened later
+        let mut next = None;
+        for i in 0..nodes.len() {
+            if done_at[i] == u32::MAX {
+                next = Some(i);
+                break;
+            }
+        }
+        if next.is_none() {
+            next = (0..nodes.len()).find(|&i| {
+                let (c, r) = (nodes[i].key.0 as i32, nodes[i].key.1 as i32);
+                changed.iter().any(|&(k, n)| {
+                    let (cc, rr) = ((k % w.cols) as i32, (k / w.cols) as i32);
+                    n > done_at[i] && (cc - c).abs() <= 9 && (rr - r).abs() <= 13
+                })
+            });
+        }
+        let Some(i) = next else { break };
+        done_at[i] = opened;
+        let key = nodes[i].key;
+        let (mv, tools) = moves(w.realm, key.2);
+        let n_moves = mv.len();
+        for (si, script) in mv.into_iter().chain(tools).enumerate() {
+            // Back to the place, with the map as opened so far
+            w.rope_regrow.clear();
+            w.logs.clear();
+            w.player = nodes[i].player.clone();
+            w.pressure = key.3;
+            w.pressure_cool = 0;
+            w.jet_cool = 0;
+            w.jet_timer = 0;
+            w.honey_cool = 0;
+            w.smoke_cool = 0;
+            w.honey_shots.clear();
+            w.swarm_calm.clear();
+            w.boomerang = None;
+            w.boom_cool = 0;
+            w.honey_cling = key.2 == 1;
+            w.player.invuln = 0;
+            w.return_hold = 0;
+            w.projectiles.clear();
+            w.prev_jump = false;
+            w.prev_fire = false;
+            w.prev_spin = false;
+            w.prev_run = false;
+            w.prev_up = false;
+            w.tiles.copy_from_slice(&tiles);
+            if key.3 {
+                w.set_geysers_now();
+            }
+            w.camera_x = w.pcx() - 320.0;
+            w.camera_y = w.pcy() - 180.0;
+            let hp = w.player.hp;
+            let mut hurt = false;
+            'run: for &(bits, frames) in &script {
+                for _ in 0..frames {
+                    w.step(RealmInput::from_bits(bits), 640.0, 360.0);
+                    if w.player.hp < hp || w.player.death_timer > 0 {
+                        hurt = true;
+                        break 'run;
+                    }
+                    let (px, py, feet) = (w.pcx(), w.pcy(), w.player.y + w.player.h);
+                    for g in goals.iter_mut().filter(|g| !g.done) {
+                        let y = if g.feet { feet } else { py };
+                        if (px - g.x).abs() <= g.rx && (y - g.y).abs() <= g.ry {
+                            g.done = true;
+                        }
+                    }
+                    if si >= n_moves {
+                        continue;
+                    }
+                    if let Some(k) = place(&w) {
+                        // In a geyser every second row is enough
+                        if k.2 == 2 && k.1 % 2 != 0 {
+                            continue;
+                        }
+                        let j = *index.entry(k).or_insert_with(|| {
+                            let mut player = w.player.clone();
+                            player.hp = hp;
+                            nodes.push(Node { key: k, player });
+                            edges.push(HashSet::new());
+                            done_at.push(u32::MAX);
+                            nodes.len() - 1
+                        });
+                        if j != i {
+                            edges[i].insert(j);
+                        }
+                    }
+                }
+            }
+            if hurt && si < n_moves {
+                continue;
+            }
+            // What the tools opened for good
+            if tiles == w.tiles {
+                continue;
+            }
+            for k in 0..tiles.len() {
+                let (old, new) = (tiles[k], w.tiles[k]);
+                if old == new
+                    || matches!(new, tile::GEYSER_PLUME | tile::SWARM_CALM | tile::SWARM)
+                    || matches!(old, tile::GEYSER_PLUME)
+                    || w.rope_regrow.iter().any(|&(c, r0, r1, _)| {
+                        k % w.cols == c as usize && (r0..=r1).contains(&((k / w.cols) as i32))
+                    })
+                {
+                    continue;
+                }
+                tiles[k] = new;
+                opened += 1;
+                changed.push((k, opened));
+            }
+        }
+    }
+
+    // Traps: places from which no shrine can be walked back to
+    let mut back: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
+    for (i, e) in edges.iter().enumerate() {
+        for &j in e {
+            back[j].push(i);
+        }
+    }
+    let mut safe = vec![false; nodes.len()];
+    let mut stack: Vec<usize> = (0..nodes.len())
+        .filter(|&i| {
+            shrine_cells.iter().any(|&(c, r)| (nodes[i].key.0 - c).abs() <= 1 && nodes[i].key.1 == r)
+        })
+        .collect();
+    while let Some(i) = stack.pop() {
+        if !std::mem::replace(&mut safe[i], true) {
+            stack.extend(back[i].iter().copied());
+        }
+    }
+    let mut traps: Vec<(i16, i16)> =
+        (0..nodes.len()).filter(|&i| !safe[i] && nodes[i].key.2 == 0).map(|i| (nodes[i].key.0, nodes[i].key.1)).collect();
+    traps.sort();
+    traps.dedup();
+    w.tiles.copy_from_slice(&tiles);
+    Report {
+        missing: goals.iter().filter(|g| !g.done).map(|g| g.what.clone()).collect(),
+        traps,
+        places: nodes.len(),
+        stand: nodes.iter().filter(|n| n.key.2 == 0).map(|n| (n.key.0, n.key.1)).collect(),
+        world: w,
+    }
+}
+
+/// The map around some cells, with the places reached marked: `·` for reached
+pub fn show(rep: &Report, c0: i32, r0: i32, c1: i32, r1: i32) -> String {
+    let mut s = String::new();
+    for r in r0..=r1 {
+        s.push_str(&format!("{r:3} "));
+        for c in c0..=c1 {
+            let t = rep.world.tile_at(c, r);
+            s.push(if rep.stand.contains(&(c as i16, r as i16 + 1)) {
+                '.'
+            } else if is_solid(t) {
+                '#'
+            } else if t == tile::AIR {
+                ' '
+            } else {
+                '~'
+            });
+        }
+        s.push('\n');
+    }
+    s
+}
+
+#[test]
+fn savanna_reach() {
+    check(33);
+}
+
+/// Every chest, relic, goal, shrine, secret, ring, villager and quest item of
+/// a realm can be got to by playing, and there is a way out of every place
+fn check(level: usize) {
+    let rep = explore(level);
+    println!("R-{}: {} places", level + 1, rep.places);
+    if let Ok(v) = std::env::var("REACH_SHOW") {
+        let n: Vec<i32> = v.split(',').map(|x| x.parse().unwrap()).collect();
+        println!("{}", show(&rep, n[0], n[1], n[2], n[3]));
+    }
+    assert!(rep.missing.is_empty(), "R-{}: nobody can get to {:#?}", level + 1, rep.missing);
+    assert!(rep.traps.is_empty(), "R-{}: no way out of {:?}", level + 1, rep.traps);
+}

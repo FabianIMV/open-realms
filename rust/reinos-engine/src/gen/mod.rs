@@ -552,6 +552,7 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         logs: Vec::new(),
         rope_regrow: Vec::new(),
         rhino_dir: -1.0,
+        rhino_charges: 0,
         boomerang_throws: 0,
         totems_lit: 0,
         ropes_cut: 0,

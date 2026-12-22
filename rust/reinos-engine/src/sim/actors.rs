@@ -1720,7 +1720,10 @@ impl RealmWorld {
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // 3.49: one hit and it throws you off, back on its feet
+            g.stun = 0;
+            g.state = super::savanna::RHINO_SHAKE;
+            g.state_timer = 0;
         } else if g.kind == GuardianKind::BrassColossus {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "SWING A GEAR ARM ONTO IT!", fxc::ORANGE);
@@ -2716,7 +2719,7 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::TempestKite && g.stun > 0)
                 || (g.kind == GuardianKind::GrandMarionette && g.stun > 0)
                 || (g.kind == GuardianKind::BrassColossus && g.stun > 0)
-                || (g.kind == GuardianKind::ThunderRhino && g.stun > 0)
+                || (g.kind == GuardianKind::ThunderRhino && (g.stun > 0 || g.state == super::savanna::RHINO_SHAKE))
                 || (g.kind == GuardianKind::RoyalHornet && g.stun > 0)
                 || (g.kind == GuardianKind::SteamNautilus && g.stun > 0)
                 || (g.kind == GuardianKind::PrismGargoyle && g.stun > 0)

@@ -310,13 +310,8 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "foundry"
             }
         }
-        RealmId::Savanna => {
-            if pr > 80 {
-                "caves"
-            } else {
-                "savanna"
-            }
-        }
+        // (3.49: the riverbed is under the open sky too)
+        RealmId::Savanna => "savanna",
         RealmId::Apiary => {
             if pr > 80 {
                 "caves"

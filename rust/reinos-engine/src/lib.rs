@@ -12,6 +12,8 @@ pub mod sim;
 pub mod types;
 
 #[cfg(test)]
+mod reach;
+#[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;

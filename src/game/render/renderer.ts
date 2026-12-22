@@ -4952,11 +4952,19 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
           const ang = t * 0.16 + i * 2.1;
           diamond(c, gx + Math.cos(ang) * 22, g.y + 2 + Math.sin(ang) * 5, 3, '#fde047');
         }
-        arc(c, gx, g.y - 10, 12, '#facc15', 3, Math.min(1, g.stun / 220) * 360);
+        arc(c, gx, g.y - 10, 12, '#facc15', 3, Math.min(1, g.stun / 200) * 360);
       } else if (g.state === 1) {
         // Pawing: dust kicks up, then the charge
         for (let i = 0; i < 3; i++) circle(c, gx - w.rhinoDir * 30 - i * 6, g.y + g.h - 4 - ((t + i * 5) % 12), 3, '#d6a35c');
         if (t % 10 < 6) text(c, font, '!', gx - 3, g.y - 12, '#f87171', 0.9);
+      } else if (g.state === 4) {
+        // Rearing up: sparks climb round its horn before the thunder
+        const hx = gx + w.rhinoDir * 32;
+        for (let i = 0; i < 4; i++) diamond(c, hx + Math.sin(t * 0.4 + i * 1.7) * 9, g.y + 14 - ((t * 1.5 + i * 8) % 30), 3, i % 2 ? '#fde047' : '#93c5fd');
+        if (t % 10 < 6) text(c, font, '!', gx - 3, g.y - 12, '#fde047', 0.9);
+      } else if (g.state === 5) {
+        // Galloping off after a stomp: only dust, no danger
+        for (let i = 0; i < 3; i++) circle(c, gx - w.rhinoDir * 32 - i * 8, g.y + g.h - 3 - ((t + i * 4) % 9), 3, '#d6a35c');
       }
     }
     if (g.kind === 'brass_colossus' && g.state === 3) {
@@ -5338,7 +5346,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     : g.kind === 'grand_alembic'
                                     ? `b_grand_alembic${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 12) % 2}${w.alembicDir < 0 ? '_l' : ''}`
                                     : g.kind === 'thunder_rhino'
-                                    ? `b_thunder_rhino${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / (g.state === 2 ? 4 : 12)) % 2}${w.rhinoDir < 0 ? '_l' : ''}`
+                                    ? `b_thunder_rhino${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 4 ? 2 : Math.floor(t / (g.state === 2 || g.state === 5 ? 4 : 12)) % 2}${w.rhinoDir < 0 ? '_l' : ''}`
                                     : g.kind === 'brass_colossus'
                                     ? `b_brass_colossus${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 16) % 2}${w.colossusDir < 0 ? '_l' : ''}`
                                     : g.kind === 'grand_marionette'

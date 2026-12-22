@@ -55,6 +55,27 @@ function input(p: Partial<InputState> = {}): InputState {
   return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false, ...p };
 }
 
+/**
+ * Plays a guardian's fight with the buttons a player has. `bot` gets the frames
+ * since the last jump and says what to press. The same buttons every time, so
+ * the result never changes.
+ */
+function fightGuardian(s: ReturnType<typeof createRealmSession>, bot: (air: number) => Partial<InputState>, maxSecs = 240): { won: boolean; secs: number; hits: number; deaths: number; text: string } {
+  const w = s.world;
+  let [air, hits, deaths, hp] = [0, 0, 0, w.player.hp];
+  let f = 0;
+  for (; f < maxSecs * 60 && w.guardian && !w.guardian.defeated; f++) {
+    const p = input(bot(air));
+    air = w.player.onGround && !p.jump ? 0 : air + 1;
+    stepRealmSession(s, p, 760, 360);
+    if (w.player.hp < hp) hits++;
+    if (w.player.hp <= 0 && hp > 0) deaths++;
+    hp = w.player.hp;
+  }
+  const won = w.guardian?.defeated === true;
+  return { won, secs: f / 60, hits, deaths, text: `${won ? 'won' : 'lost'} in ${(f / 60).toFixed(1)} s, ${hits} hits taken, ${deaths} deaths` };
+}
+
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
@@ -3341,49 +3362,69 @@ for (let i = 0; i < REALM_COUNT; i++) {
     return evs;
   };
   const sfx = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
-  // Y throws it straight up at the high totem: the reed gate opens
-  put(64, 74);
+  // X throws it forward at the totem in the tunnel: the reed gate opens
+  put(109, 74);
+  stepRealmSession(s, input({ left: true }), 700, 360);
   idle(20);
-  let evs = stepRealmSession(s, input({ spin: true }), 700, 360);
-  check(sfx(evs, 'boomerang_throw') && w.boomerang !== null, 'R-34: Y throws the boomerang up');
+  let evs = stepRealmSession(s, input({ fire: true }), 700, 360);
+  check(sfx(evs, 'boomerang_throw') && w.boomerang !== null, 'R-34: X throws the boomerang');
   evs.push(...idle(60));
-  check(sfx(evs, 'totem_lit') && tileAt(64, 67) === T.TOTEM_LIT && tileAt(68, 70) === T.AIR, 'R-34: the totem lights and its reed gate opens');
+  check(sfx(evs, 'totem_lit') && tileAt(104, 73) === T.TOTEM_LIT && tileAt(100, 72) === T.AIR, 'R-34: the totem lights and its reed gate opens');
   check(sfx(evs, 'boomerang_catch') && w.boomerang === null, 'R-34: the boomerang comes back to your hand');
-  // X throws it forward at a rope: the drawbridge comes down
-  put(106, 74);
+  // Y throws it straight up at the one that hangs in the well
+  put(83, 74);
   idle(20);
-  evs = stepRealmSession(s, input({ right: true }), 700, 360);
-  put(106, 74);
-  idle(2);
+  evs = stepRealmSession(s, input({ spin: true }), 700, 360);
+  evs.push(...idle(60));
+  check(sfx(evs, 'totem_lit') && tileAt(83, 67) === T.TOTEM_LIT && tileAt(72, 72) === T.AIR, 'R-34: Y throws it up at the hanging totem');
+  // X at a rope: the drawbridge comes down
+  put(157, 74);
+  stepRealmSession(s, input({ right: true }), 700, 360);
+  idle(20);
   evs = stepRealmSession(s, input({ fire: true }), 700, 360);
   evs.push(...idle(60));
-  check(sfx(evs, 'rope_cut') && sfx(evs, 'bridge_drop') && tileAt(115, 74) === T.DECK, 'R-34: cutting the rope lets the drawbridge down');
+  check(sfx(evs, 'rope_cut') && sfx(evs, 'bridge_drop') && tileAt(161, 74) === T.DECK, 'R-34: cutting the rope lets the drawbridge down');
   // Debug 30 throws at once
   check(Engine.pe_debug(s.handle, 30, 0) === 1 && w.boomerang === null, 'R-34: debug 30 throws');
   idle(1);
   check(w.boomerang !== null, 'R-34: the boomerang flies');
   idle(80);
-  // The Rhino: a log on its head, then a stomp
+  // The Rhino, beaten with the buttons only: wait under a rope, throw up when
+  // it charges, jump over it and stomp it while it is dizzy
   Engine.pe_debug(s.handle, 3, 0);
-  put(250, 74);
-  idle(10);
-  let dazed = false;
-  for (let f = 0; f < 3000 && !dazed; f++) {
-    put(262, 74);
+  put(22, 74);
+  const ROPES = [29.5 * REALM_TILE, 52.5 * REALM_TILE];
+  const fight = fightGuardian(s, (air) => {
     const g = w.guardian!;
+    const px = w.player.x + w.player.w / 2;
     const gx = g.x + g.w / 2;
-    if (g.state === 2 && Math.abs(gx - 262.5 * REALM_TILE) < 230 && Math.abs(gx - 262.5 * REALM_TILE) > 170 && w.boomerang === null && w.ropeLogs.includes(262)) {
-      Engine.pe_debug(s.handle, 30, 1);
+    const p: Partial<InputState> = {};
+    const go = (x: number) => {
+      p.right = x > px + 5;
+      p.left = x < px - 5;
+    };
+    if (g.state === 3) {
+      go(gx);
+      p.jump = (w.player.onGround && Math.abs(px - gx) < 110) || (air > 0 && air < 14);
+      return p;
     }
-    idle(1);
-    dazed = w.guardian!.state === 3;
-  }
-  check(dazed && w.rhinoDrops >= 1, `R-34: a log knocks the Rhino dizzy (${w.rhinoDrops})`);
-  const hp0 = w.guardian!.hp;
-  const g = w.guardian!;
-  put(Math.floor((g.x + g.w / 2) / REALM_TILE), Math.floor(g.y / REALM_TILE) - 2);
-  idle(30);
-  check(w.guardian!.hp < hp0, `R-34: you stomp the dizzy Rhino (${w.guardian!.hp}/${hp0})`);
+    const cost = (x: number) => Math.abs(x - px) - Math.min(300, Math.abs(x - gx));
+    const rope = ROPES.filter((x) => w.ropeLogs.includes(Math.floor(x / REALM_TILE))).sort((a, b) => cost(a) - cost(b))[0];
+    const speed = g.phase === 2 ? 6.4 : 5.6;
+    const coming = (px - gx) * w.rhinoDir > 0;
+    const bolt = w.strikes.find((b) => Math.abs(b.x - px) < 40);
+    if (bolt) go(bolt.x > px ? px - 60 : px + 60);
+    else if (rope !== undefined) {
+      go(rope);
+      const d = Math.abs(gx - rope);
+      p.spin = g.state === 2 && coming && Math.abs(px - rope) < 20 && !w.boomerang && d < 44 * speed && d > 34 * speed;
+    } else go((gx > 40 * REALM_TILE ? 24 : 58) * REALM_TILE);
+    const near = Math.abs(px - gx) - 38;
+    p.jump = (w.player.onGround && ((g.state === 2 && coming && near < 95) || (g.state !== 2 && near < 30))) || (air > 0 && air < 14);
+    return p;
+  });
+  check(fight.won && w.guardian!.defeated && w.portal?.open === true, `R-34: the Thunder Rhino falls to the real buttons (${fight.text})`);
+  check(fight.secs >= 40 && fight.secs <= 100 && fight.hits <= 6, `R-34: and the fight has the right length (${fight.text})`);
   destroyRealmSession(s);
 }
 
@@ -3822,6 +3863,9 @@ for (let i = 0; i < REALM_COUNT; i++) {
   check(missing.length === 0, `todas las especies tienen ficha en el Bestiario (${found.size} especies) ${missing.join(',')}`);
   const badHome = BEASTS.filter((b) => !found.get(b.kind)?.has(b.realms[0]) || b.realms.some((r) => !found.get(b.kind)?.has(r)));
   check(badHome.length === 0, `cada ficha dice bien en qué reinos vive ${badHome.map((b) => b.kind).join(',')}`);
+  // (3.49: R-31 to R-34 had none, and their veins looked like holes)
+  const noVein = REALM_METAS.filter((m) => !['vein', 'gem'].every((k) => atlas.frames.has(`t_${k}_${m.id}_0`) && atlas.frames.has(`t_${k}_${m.id}_1`)));
+  check(noVein.length === 0, `Every realm has its vein sprites (${noVein.map((m) => m.code).join(', ') || 'none missing'})`);
   const noSprite = BEASTS.filter((b) => !atlas.frames.has(beastSprite(b.kind)));
   check(noSprite.length === 0, `cada especie tiene sprite ${noSprite.map((b) => b.kind).join(',')}`);
   check(new Set(BEASTS.map((b) => b.kind)).size === BEASTS.length && GUARDIANS.length === REALM_COUNT, `${BEASTS.length} especies y ${GUARDIANS.length} guardianes sin repetir`);
@@ -4598,7 +4642,7 @@ for (let i = 0; i < REALM_COUNT; i++) {
     return /^[A-Z][A-Z0-9'!?.-]{1,}$/.test(t);
   };
   for (const file of filesIn('rust/reinos-engine/src', /\.rs$/)) {
-    if (/(tests|json)\.rs$/.test(file)) continue;
+    if (/(tests|reach|json)\.rs$/.test(file)) continue;
     let src = readFileSync(file, 'utf8');
     const cut = src.indexOf('#[cfg(test)]');
     if (cut >= 0) src = src.slice(0, cut);
