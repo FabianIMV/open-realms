@@ -2,6 +2,11 @@
 // R-1 RAÍCES HONDAS (384 x 112): aldea, bosque de hongos, árbol gigante,
 // ruinas con sala secreta, acantilado, cuevas, caverna de cristal, lago
 // subterráneo, laberinto de raíces y bóveda de piedra profunda.
+//
+// 3.50: the giant tree is hollow (a door at its foot, leaf lifts and vines
+// inside, branches outside through its knotholes), there is a burrow in plain
+// sight under the way out of the village (the first thing to dig for), and
+// the long tunnels have steps, high vaults, mushrooms and hanging roots.
 // ============================================================================
 
 use super::Gen;
@@ -19,6 +24,37 @@ fn flatten(surf: &mut [i32], c0: usize, c1: usize, h: i32, margin: usize) {
             let t = d / (margin as f32 + 1.0);
             surf[c] = (h as f32 * (1.0 - t) + surf[c] as f32 * t).round() as i32;
         }
+    }
+}
+
+/// 3.50: a long flat tunnel becomes a walk: vaults to jump in, steps on the
+/// floor, mushrooms, and hanging roots you jump over (or drill through)
+fn liven_tunnel(g: &mut Gen, c0: i32, c1: i32, floor: i32) {
+    let mut c = c0 + 2;
+    let mut k = 0;
+    while c + 7 <= c1 - 1 {
+        match k % 3 {
+            0 => {
+                // A vault with a ledge on each side of it
+                g.rect(c, floor - 6, 7, 3, tile::AIR);
+                g.rect(c + 1, floor - 7, 5, 1, tile::AIR);
+                g.rect(c + 2, floor - 3, 3, 1, tile::ROOT);
+            }
+            1 => {
+                // A mound, and roots hanging over it
+                g.rect(c, floor - 5, 7, 2, tile::AIR);
+                g.rect(c + 1, floor - 1, 5, 1, tile::DIRT);
+                g.set(c + 2, floor - 5, tile::ROOT);
+                g.set(c + 4, floor - 5, tile::ROOT);
+            }
+            _ => {
+                // A mushroom under a chimney
+                g.rect(c + 1, floor - 8, 4, 5, tile::AIR);
+                g.rect(c + 2, floor, 2, 1, tile::MUSHROOM);
+            }
+        }
+        c += 8;
+        k += 1;
     }
 }
 
@@ -167,7 +203,14 @@ pub fn build() -> RealmWorld {
     }
 
     // Árbol gigante con copa de hojas en tres pisos
-    g.rect(127, 12, 5, surf[129] - 12, tile::ROOT);
+    let foot = surf[129];
+    g.rect(125, 15, 9, foot - 15, tile::ROOT);
+    g.rect(126, 15, 7, foot - 15, tile::AIR);
+    for c in [125, 133] {
+        // Doors at its foot
+        g.rect(c, foot - 4, 1, 4, tile::AIR);
+        g.rect(c - 2, foot, 5, 1, tile::ROOT);
+    }
     g.rect_if_air(114, 14, 33, 1, tile::LEAVES);
     g.rect_if_air(118, 10, 25, 1, tile::LEAVES);
     g.rect_if_air(122, 6, 17, 1, tile::LEAVES);
@@ -184,6 +227,28 @@ pub fn build() -> RealmWorld {
     for r in 7..10 {
         g.set(124, r, tile::VINE);
         g.set(137, r, tile::VINE);
+    }
+
+    // Knotholes and branches: out to the west, the east and the west again
+    for (hole, r, c0, w) in [(125, 30, 116, 9), (133, 25, 134, 10), (125, 20, 117, 8)] {
+        g.rect(hole, r - 3, 1, 3, tile::AIR);
+        g.rect(hole, r, 1, 1, tile::ROOT);
+        g.rect(c0, r, w, 1, tile::ROOT);
+        let tip = if c0 < 125 { c0 } else { c0 + w - 2 };
+        g.rect(tip, r, 2, 1, tile::MUSHROOM);
+        g.rect_if_air(if c0 < 125 { c0 - 3 } else { c0 + w }, r - 4, 3, 1, tile::LEAVES);
+    }
+    // Inside: knots to stand on, and two leaves on the warm air
+    for (c, r) in [(127, 30), (130, 25), (127, 20)] {
+        g.rect(c, r, 2, 1, tile::PLANK);
+    }
+    g.ferry_line(2, (128, foot - 2), (128, 16), 760.0, 0.0);
+    g.ferry_line(2, (130, 17), (130, foot - 2), 620.0, 0.4);
+
+    // The burrow: you see it under your feet on the way out of the village
+    g.rect(79, 41, 6, 3, tile::AIR);
+    for r in 41..44 {
+        g.set(81, r, tile::VINE);
     }
 
     // Altar central de piedra
@@ -275,6 +340,10 @@ pub fn build() -> RealmWorld {
     g.tunnel_h(112, 138, 56, tile::DIRT);
     g.tunnel_h(204, 236, 57, tile::DIRT);
     g.tunnel_h(298, 334, 57, tile::DIRT);
+    liven_tunnel(&mut g, 44, 60, 57);
+    liven_tunnel(&mut g, 114, 134, 56);
+    liven_tunnel(&mut g, 206, 233, 57);
+    liven_tunnel(&mut g, 303, 332, 57);
 
     // Pozos desde la superficie (con enredadera para volver a subir)
     for (c, cave_floor) in [(34, 56), (140, 58), (236, 58), (300, 56)] {
@@ -350,6 +419,10 @@ pub fn build() -> RealmWorld {
 
     for (c, s) in surf.iter().enumerate() {
         g.w.surface_row[c] = *s as i16;
+    }
+    // Inside the trunk you see wood, not sky
+    for c in 126..133 {
+        g.w.surface_row[c] = 15;
     }
 
     // ------------------------------------------------------------------
@@ -548,7 +621,9 @@ pub fn build() -> RealmWorld {
     g.orbs(282, 54, 8, 2, 0);
     g.orbs(120, 76, 12, 3, 0);
     g.orbs(216, 72, 10, 4, 0);
-    g.orbs(118, 13, 8, 4, 0);
+    // (none over the trunk: saves keep the orbs by index)
+    g.orbs(118, 13, 3, 4, 0);
+    g.orbs(134, 13, 4, 4, 0);
     g.orbs(124, 9, 6, 3, 0);
     g.orbs(28, 26, 6, 4, -1);
     g.pickup(PickupKind::BigOrb, 64, 14, 0);

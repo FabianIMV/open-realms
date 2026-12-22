@@ -4,6 +4,7 @@
 
 use super::mirror::LIGHT_SPEED;
 use super::paint_fx;
+use super::elders;
 use crate::types::*;
 
 /// Distancia (px) desde el centro de la Sala del Trono a la que se posa el Arlequín
@@ -1491,7 +1492,16 @@ impl RealmWorld {
             return;
         }
         let (gx, gy) = (g.x + g.w * 0.5, g.y);
-        if g.kind == GuardianKind::ChromaKraken {
+        if elders::mole_hidden(g) {
+            return;
+        }
+        if g.kind == GuardianKind::KingMole {
+            if g.stun <= 0 {
+                self.text(gx, gy - 14.0, "TOO TOUGH! WAIT UNTIL IT GETS STUCK", fxc::ORANGE);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+        } else if g.kind == GuardianKind::ChromaKraken {
             if let Some(ch) = color_hit {
                 if ch != g.needed_color {
                     let need = g.needed_color;
@@ -1511,7 +1521,7 @@ impl RealmWorld {
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 70).max(1);
+            g.stun = (g.stun - 90).max(1);
         } else if g.kind == GuardianKind::ClockMaster {
             if !frozen {
                 self.text(gx, gy - 14.0, "TIME PROTECTS IT! (X)", fxc::GOLD);
@@ -1791,8 +1801,10 @@ impl RealmWorld {
         let Some(ref mut g) = self.guardian else {
             return;
         };
+        let amount = elders::worth(g, amount);
         g.hp -= amount;
         g.hurt_timer = 26;
+        elders::after_hit(g, amount);
         let entered_phase2 = g.phase == 1 && g.hp <= g.max_hp / 2;
         if entered_phase2 {
             g.phase = 2;
@@ -1875,22 +1887,19 @@ impl RealmWorld {
         let frozen = self.time_freeze > 0;
         let mut shots: Vec<(ProjectileKind, f32, f32, f32, f32, u8)> = Vec::new();
         let mut bolts: Vec<(f32, f32)> = Vec::new();
-        let mut quake = false;
+        let mut acts = elders::Acts::default();
+        let target = elders::Target { x: px, y: py, frame: self.frame };
         // R-11: el Búho despierta y apaga los faroles cercanos
         let mut owl_gust: Option<(f32, f32)> = None;
         // R-12: el Escarabajo choca con el borde de su claro
         let mut beetle_crash: Option<(f32, f32)> = None;
 
-        // Física de suelo para el Topo Rey
-        let (gx_floor, gfoot) = {
-            let g = self.guardian.as_ref().unwrap();
-            (g.x + g.w * 0.5, g.y + g.h)
-        };
-        let floor_hit = {
-            let c = (gx_floor / TS).floor() as i32;
-            let r = ((gfoot + 1.0) / TS).floor() as i32;
+        // Ground under the guardians that jump
+        let floor_hit = self.guardian.as_ref().is_some_and(|g| {
+            let c = ((g.x + g.w * 0.5) / TS).floor() as i32;
+            let r = ((g.y + g.h + 1.0) / TS).floor() as i32;
             self.solid_at(c, r) || self.solid_at(c - 1, r) || self.solid_at(c + 1, r)
-        };
+        });
 
         if let Some(ref mut g) = self.guardian {
             if g.hurt_timer > 0 {
@@ -1900,144 +1909,13 @@ impl RealmWorld {
             let rage = if g.phase == 2 { 1.45 } else { 1.0 };
             let gx = g.x + g.w * 0.5;
             let gy = g.y + g.h * 0.5;
-            let d = (px - gx).hypot(py - gy).max(1.0);
             match g.kind {
-                GuardianKind::KingMole => {
-                    match g.state {
-                        0 => {
-                            // Camina hacia el jugador dentro de su arena
-                            let dir = if px > gx { 1.0 } else { -1.0 };
-                            g.vx = dir * 1.5 * rage;
-                            g.x += g.vx;
-                            g.x = g.x.clamp(g.home_x - 220.0, g.home_x + 220.0);
-                            if g.state_timer % (if g.phase == 2 { 80 } else { 110 }) == 0 {
-                                g.state = 1;
-                                g.vy = -11.5;
-                                g.vx = ((px - gx) / 40.0).clamp(-4.0, 4.0);
-                                g.on_ground = false;
-                            } else if g.phase == 2 && g.state_timer % 70 == 35 {
-                                shots.push((
-                                    ProjectileKind::Rock,
-                                    gx,
-                                    g.y + 10.0,
-                                    ((px - gx) / d) * 4.5,
-                                    -5.0,
-                                    paint::ORANGE,
-                                ));
-                            }
-                        }
-                        _ => {
-                            g.vy = (g.vy + 0.5).min(12.0);
-                            g.x = (g.x + g.vx).clamp(g.home_x - 240.0, g.home_x + 240.0);
-                            g.y += g.vy;
-                            if g.vy > 0.0 && (floor_hit || g.y >= g.home_y) {
-                                g.y = g.home_y.min(g.y);
-                                g.vy = 0.0;
-                                g.state = 0;
-                                g.on_ground = true;
-                                quake = true;
-                            }
-                        }
-                    }
-                }
-                GuardianKind::ChromaKraken => {
-                    let t = g.state_timer as f32 * 0.035 * rage;
-                    g.x = g.home_x + t.sin() * 190.0;
-                    g.y = g.home_y + (t * 2.0).cos() * 40.0;
-                    let period = if g.phase == 2 { 70 } else { 90 };
-                    if g.state_timer % period == 0 {
-                        let (ux, uy) = ((px - gx) / d, (py - gy) / d);
-                        shots.push((
-                            ProjectileKind::BossOrb,
-                            gx,
-                            gy,
-                            ux * 4.4,
-                            uy * 4.4,
-                            g.needed_color,
-                        ));
-                        if g.phase == 2 {
-                            for a in [-0.35f32, 0.35] {
-                                let (s, c) = a.sin_cos();
-                                shots.push((
-                                    ProjectileKind::BossOrb,
-                                    gx,
-                                    gy,
-                                    (ux * c - uy * s) * 4.0,
-                                    (ux * s + uy * c) * 4.0,
-                                    g.needed_color,
-                                ));
-                            }
-                        }
-                    }
-                }
-                GuardianKind::MagnetLeviathan => {
-                    let t = g.state_timer as f32 * 0.04 * rage;
-                    g.x = g.home_x + t.cos() * 200.0;
-                    g.y = g.home_y - 50.0 + (t * 1.5).sin() * 60.0;
-                    if g.state_timer % 180 == 0 {
-                        g.polarity = -g.polarity;
-                    }
-                    let col = if g.polarity == 1 {
-                        paint::ORANGE
-                    } else {
-                        paint::BLUE
-                    };
-                    if g.state_timer % 80 == 0 {
-                        shots.push((
-                            ProjectileKind::BossOrb,
-                            gx,
-                            gy,
-                            ((px - gx) / d) * 4.6,
-                            ((py - gy) / d) * 4.6,
-                            col,
-                        ));
-                    }
-                    if g.phase == 2 && g.state_timer % 150 == 75 {
-                        for k in 0..8 {
-                            let a = k as f32 * std::f32::consts::TAU / 8.0;
-                            shots.push((
-                                ProjectileKind::BossOrb,
-                                gx,
-                                gy,
-                                a.cos() * 3.2,
-                                a.sin() * 3.2,
-                                col,
-                            ));
-                        }
-                    }
-                }
-                GuardianKind::ClockMaster => {
-                    // Flota sobre el campanario lanzando abanicos de engranajes.
-                    // Con el tiempo congelado se le paran los engranajes y cae.
-                    let floor_y = g.home_y + 6.0 * TS;
-                    if frozen {
-                        g.state = 1;
-                        g.y = (g.y + 4.5).min(floor_y);
-                    } else {
-                        g.state = 0;
-                        let t = g.state_timer as f32 * 0.02 * rage;
-                        let tx = g.home_x + t.sin() * 260.0;
-                        let ty = g.home_y + (t * 3.0).sin() * 18.0;
-                        g.x += (tx - g.x) * 0.07;
-                        g.y += (ty - g.y) * 0.05;
-                        let period = if g.phase == 2 { 70 } else { 100 };
-                        if g.state_timer % period == 0 {
-                            let n = if g.phase == 2 { 5 } else { 3 };
-                            let base = (py - gy).atan2(px - gx);
-                            for k in 0..n {
-                                let a = base + (k as f32 - (n - 1) as f32 * 0.5) * 0.28;
-                                shots.push((
-                                    ProjectileKind::Gear,
-                                    gx,
-                                    gy,
-                                    a.cos() * 3.4,
-                                    a.sin() * 3.4,
-                                    paint::ORANGE,
-                                ));
-                            }
-                        }
-                    }
-                }
+                // 3.50: the first five guardians move in elders.rs
+                GuardianKind::KingMole => elders::step_mole(g, target, &mut acts),
+                GuardianKind::ChromaKraken => elders::step_kraken(g, target, &mut acts),
+                GuardianKind::MagnetLeviathan => elders::step_leviathan(g, target, &mut acts),
+                GuardianKind::ClockMaster => elders::step_clockmaker(g, target, frozen, &mut acts),
+                GuardianKind::StormTitan => elders::step_titan(g, target, &mut acts),
                 GuardianKind::Maestro => {
                     // Dirige la orquesta desde el aire y lanza notas al compás.
                     // Con las tres campanas sonando a la vez queda aturdido y baja.
@@ -2096,7 +1974,7 @@ impl RealmWorld {
                             g.vy = 0.0;
                             g.state = 0;
                             g.on_ground = true;
-                            quake = true;
+                            acts.quake = 170.0;
                         }
                     } else {
                         g.state = 0;
@@ -2149,7 +2027,7 @@ impl RealmWorld {
                             g.vy = 0.0;
                             g.state = 0;
                             g.on_ground = true;
-                            quake = true;
+                            acts.quake = 170.0;
                         }
                     } else {
                         g.state = 0;
@@ -2548,7 +2426,7 @@ impl RealmWorld {
                                     g.vy = 0.0;
                                     g.state = 0;
                                     g.state_timer = 1;
-                                    quake = true;
+                                    acts.quake = 170.0;
                                 }
                             }
                             _ => {
@@ -2577,48 +2455,21 @@ impl RealmWorld {
                         }
                     }
                 }
-                GuardianKind::StormTitan => {
-                    // Flota con escudo de trueno; sus rayos te siguen. Si caen en
-                    // un pararrayos de la arena, queda aturdido y baja al suelo.
-                    let floor_y = g.home_y + 7.0 * TS;
-                    if g.stun > 0 {
-                        g.stun -= 1;
-                        g.state = 1;
-                        g.y = (g.y + 4.0).min(floor_y);
-                        if g.stun == 0 {
-                            g.state_timer = 1;
-                        }
-                    } else {
-                        g.state = 0;
-                        let t = g.state_timer as f32 * 0.022 * rage;
-                        let tx = g.home_x + t.sin() * 300.0;
-                        let ty = g.home_y + (t * 2.3).sin() * 22.0;
-                        g.x += (tx - g.x) * 0.08;
-                        g.y += (ty - g.y) * 0.06;
-                        let period = if g.phase == 2 { 95 } else { 140 };
-                        if g.state_timer % period == 0 {
-                            bolts.push((px, g.y + g.h));
-                            if g.phase == 2 {
-                                let off = if px > gx { -150.0 } else { 150.0 };
-                                bolts.push((px + off, g.y + g.h));
-                            }
-                        }
-                        if g.phase == 2 && g.state_timer % 70 == 35 {
-                            shots.push((
-                                ProjectileKind::Bolt,
-                                gx,
-                                g.y + g.h,
-                                0.0,
-                                3.0,
-                                paint::ORANGE,
-                            ));
-                        }
-                    }
-                }
             }
         }
 
-        if quake {
+        shots.append(&mut acts.shots);
+        bolts.append(&mut acts.bolts);
+        for (k, x, y, c, n) in acts.fx {
+            self.fx(k, x, y, c, n);
+        }
+        for id in acts.sfx {
+            events.push(RealmEvent::Sfx(id));
+        }
+        if let Some(text) = acts.hint {
+            self.show_hint(text, 200);
+        }
+        if acts.quake > 0.0 {
             let (gx, gy) = {
                 let g = self.guardian.as_ref().unwrap();
                 (g.x + g.w * 0.5, g.y + g.h)
@@ -2627,7 +2478,7 @@ impl RealmWorld {
             self.fx(fxk::DUST, gx, gy, fxc::BROWN, 20);
             self.fx(fxk::RING, gx, gy, fxc::ORANGE, 16);
             events.extend([RealmEvent::Sfx("slam"), RealmEvent::Haptic("heavy")]);
-            if player_grounded && (px - gx).abs() < 170.0 && (py - gy).abs() < 80.0 {
+            if player_grounded && (px - gx).abs() < acts.quake && (py - gy).abs() < 80.0 {
                 self.pierce_mercy();
                 self.hurt_player(events, gx);
             }
@@ -2677,6 +2528,9 @@ impl RealmWorld {
         let Some(g) = self.guardian.as_ref() else {
             return;
         };
+        if elders::mole_hidden(g) {
+            return;
+        }
         let p = &self.player;
         if p.x + p.w > g.x + 4.0
             && p.x < g.x + g.w - 4.0
@@ -2704,7 +2558,8 @@ impl RealmWorld {
             }
             let stomp = p.vy > 0.0 && p.y + p.h - p.vy <= g.y + g.h * 0.5;
             let gx = g.x + g.w * 0.5;
-            let dazed = (g.kind == GuardianKind::StormTitan && g.stun > 0)
+            let dazed = elders::harmless(g)
+                || (g.kind == GuardianKind::StormTitan && g.stun > 0)
                 || (g.kind == GuardianKind::ClockMaster && frozen)
                 || (g.kind == GuardianKind::Maestro && g.stun > 0)
                 || (g.kind == GuardianKind::Yeti && g.stun > 0)

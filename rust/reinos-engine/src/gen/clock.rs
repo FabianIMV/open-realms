@@ -3,6 +3,13 @@
 // herramienta. X detiene el tiempo (péndulos, enemigos, disparos y cintas),
 // Y crea un ECO: vuelves 2 s atrás y tu eco sigue pisando las placas que
 // abren las compuertas. Jefe: el Gran Relojero (sólo cae si congelas el tiempo).
+//
+// 3.50: the city grew upwards. The Pendulum Tower is climbed on the hands of
+// two giant dials (they turn, and X stops them), its bell loft leads to a walk
+// over the rooftops of the clock houses, the workshop has a gallery with
+// piston lifts, and a third dial climbs out of the dunes. Shrines, chests,
+// gates, goals and villagers keep their place, number and order: old saves
+// fit on this map as they are.
 // ============================================================================
 
 use super::Gen;
@@ -11,6 +18,20 @@ use crate::types::*;
 const COLS: usize = 360;
 const ROWS: usize = 100;
 const GROUND: i32 = 80;
+
+/// 3.50: a clock house: brass roof, brick walls with lit windows and an arcade
+/// at the bottom, open to the street.
+fn clock_house(g: &mut Gen, c: i32, roof: i32, w: i32) {
+    g.rect(c - 1, roof, w + 2, 1, tile::BRASS);
+    g.rect(c, roof + 1, w, GROUND - 4 - roof, tile::BRICK);
+    let mut r = roof + 4;
+    while r < GROUND - 8 {
+        for k in 0..w / 3 {
+            g.rect(c + 1 + k * 3, r, 1, 2, tile::GLASS);
+        }
+        r += 5;
+    }
+}
 
 /// Muro de ladrillo con una compuerta del tiempo de 3 casillas abajo.
 fn gate_wall(g: &mut Gen, c: i32, top: i32, floor: i32, plates: &[(i32, i32)], need_all: bool) {
@@ -67,14 +88,14 @@ pub fn build() -> RealmWorld {
     // 3. Torre del Péndulo: plataformas en zigzag, péndulos y cucús
     // ------------------------------------------------------------------
     g.rect(171, 40, 1, GROUND - 3 - 40, tile::BRICK);
-    for (i, r) in (0..13).map(|i| (i, 74 - 3 * i)) {
-        if i % 2 == 0 {
-            g.rect(134, r, 16, 1, tile::PLANK);
-        } else {
-            g.rect(148, r, 18, 1, tile::PLANK);
-        }
-    }
+    // Lower dial: from the ground up to the landing
+    g.dial(147, 66, 11.0, 6, 3, 1500.0);
+    g.rect(145, 66, 5, 1, tile::PLANK); // its hub, with a chest: drop from above
+    g.rect(150, 54, 7, 1, tile::PLANK); // landing between the dials
+    // Upper dial: it turns the other way, up to the bell loft
+    g.dial(160, 44, 8.0, 4, 3, -1100.0);
     g.rect(140, 35, 20, 1, tile::PLANK);
+    g.rect(163, 36, 7, 1, tile::PLANK);
 
     // ------------------------------------------------------------------
     // 4. Salón de los Ecos (subterráneo): puzles de placas y compuertas
@@ -96,16 +117,44 @@ pub fn build() -> RealmWorld {
     g.rect(252, 92, 6, 4, tile::AIR);
     g.secret(252, 92, 6, 4);
 
+    // Balconies of the hall: the way over the enemies, and a view of the plates
+    for (c, r, w) in [(193, 92, 4), (207, 92, 5), (214, 89, 6), (233, 92, 4), (239, 89, 6)] {
+        g.rect(c, r, w, 1, tile::PLANK);
+    }
+
+    // ------------------------------------------------------------------
+    // 4b. The Mainspring (3.50): a long tunnel under the tower, with belts,
+    //     pistons and pendulums over the spikes, and its treasure at the end
+    // ------------------------------------------------------------------
+    g.rect(168, GROUND, 3, 8, tile::AIR);
+    g.rect(106, 87, 65, 9, tile::AIR);
+    g.rect(106, 96, 65, 1, tile::BRASS);
+    for r in GROUND..96 {
+        g.set(169, r, tile::VINE);
+    }
+    g.rect(147, 96, 14, 1, tile::AIR);
+    g.rect(147, 97, 14, 1, tile::SPIKES);
+    g.rect(150, 94, 4, 1, tile::BELT_L);
+    g.rect(156, 93, 4, 1, tile::BELT_R);
+    g.rect(122, 96, 16, 1, tile::AIR);
+    g.rect(122, 97, 16, 1, tile::SPIKES);
+    g.ferry_line(3, (134, 95), (123, 95), 420.0, 0.0);
+    g.rect(140, 87, 5, 5, tile::BRICK); // a low pass, with a pendulum in it
+    g.rect(106, 92, 6, 1, tile::PLANK);
+
     // ------------------------------------------------------------------
     // 5. Jardín de Arena: oasis, dunas y relojes de arena gigantes
     // ------------------------------------------------------------------
     g.rect(252, GROUND, 48, 1, tile::SAND);
     g.rect(270, GROUND, 6, 2, tile::WATER);
-    g.rect(276, 77, 6, 1, tile::BELT_R);
-    g.rect(284, 74, 4, 1, tile::BRASS);
-    g.rect(289, 71, 5, 1, tile::BELT_L);
-    g.rect(282, 68, 5, 1, tile::BRASS);
-    g.rect(288, 65, 7, 1, tile::BRASS);
+    // Dunes on the way out of the oasis
+    g.rect(277, 79, 6, 1, tile::SAND);
+    g.rect(291, 79, 8, 1, tile::SAND);
+    g.rect(293, 78, 5, 1, tile::SAND);
+    // The sun dial: ride it up to the ledge
+    g.dial(284, 71, 5.5, 4, 3, 900.0);
+    g.rect(283, 71, 3, 1, tile::PLANK);
+    g.rect(288, 65, 7, 1, tile::PLANK);
 
     // ------------------------------------------------------------------
     // 6. Campanario del Gran Relojero (arena del jefe) con bóveda secreta
@@ -118,7 +167,37 @@ pub fn build() -> RealmWorld {
     g.rect(322, GROUND, 2, 1, tile::CRACKED);
     g.secret(320, 81, 12, 3);
 
+    // ------------------------------------------------------------------
+    // 7. The rooftops (3.50): clock houses you walk over, with an arcade
+    //    under each one for the street
+    // ------------------------------------------------------------------
+    clock_house(&mut g, 181, 44, 11);
+    clock_house(&mut g, 196, 50, 9);
+    clock_house(&mut g, 231, 56, 11);
+
     g.compute_surface();
+
+    // Floating pieces go after the surface is known: the sky shows under them
+    g.rect(173, 40, 6, 1, tile::PLANK);
+    g.rect(184, 44, 6, 1, tile::BELT_L);
+    g.rect(192, 47, 3, 1, tile::PLANK);
+    // The street between the houses is wide: a gondola crosses over it
+    g.ferry_line(3, (206, 50), (227, 55), 520.0, 0.0);
+    g.rect(243, 60, 4, 1, tile::PLANK);
+    g.rect(249, 64, 4, 1, tile::PLANK);
+    g.rect(255, 68, 5, 1, tile::PLANK);
+    // Town: a stair of balconies up to the old belfry
+    g.rect(37, 70, 5, 1, tile::PLANK);
+    g.rect(29, 67, 6, 1, tile::PLANK);
+    g.rect(36, 64, 5, 1, tile::PLANK);
+    g.rect(43, 61, 12, 1, tile::BRASS);
+    // Workshop gallery: two piston lifts over the spikes, up to the roof of
+    // the pendulum hallway
+    g.ferry_line(2, (90, 77), (90, 66), 300.0, 0.0);
+    g.rect(80, 71, 5, 1, tile::PLANK);
+    g.rect(75, 68, 4, 1, tile::PLANK);
+    g.rect(93, 65, 5, 1, tile::PLANK);
+    g.ferry_line(2, (99, 66), (99, 59), 260.0, 0.5);
 
     // ------------------------------------------------------------------
     // Santuarios, portal y guardián
@@ -138,7 +217,7 @@ pub fn build() -> RealmWorld {
         329,
         74,
         56.0,
-        10,
+        12,
     );
 
     // Engranajes dorados (objetivos)
@@ -214,8 +293,8 @@ pub fn build() -> RealmWorld {
     g.decor(DecorKind::Pillar, 215, 96);
     g.decor(DecorKind::Sign, 244, GROUND);
     g.decor(DecorKind::Flowers, 266, GROUND);
-    g.decor(DecorKind::Bush, 279, GROUND);
-    g.decor(DecorKind::Gear, 298, GROUND);
+    g.decor(DecorKind::Bush, 279, 79);
+    g.decor(DecorKind::Gear, 298, 79);
     g.decor(DecorKind::Pillar, 304, GROUND);
     g.decor(DecorKind::Statue, 316, GROUND);
     g.decor(DecorKind::Statue, 342, GROUND);
@@ -233,12 +312,12 @@ pub fn build() -> RealmWorld {
         164,
         GROUND,
         &[
-            (152, 72),
-            (140, 66),
-            (156, 60),
-            (140, 54),
-            (156, 48),
-            (150, 40),
+            (157, 71),
+            (157, 61),
+            (147, 53),
+            (153, 45),
+            (160, 34),
+            (149, 33),
         ],
         34,
     );
@@ -252,10 +331,10 @@ pub fn build() -> RealmWorld {
 
     g.chest(54, 76, ChestLoot::Orbs(15), false);
     g.chest(114, GROUND, ChestLoot::Orbs(15), false);
-    g.chest(140, 74, ChestLoot::Orbs(12), false);
+    g.chest(147, 66, ChestLoot::Orbs(12), false);
     g.chest(211, 96, ChestLoot::HeartContainer, false);
     g.chest(243, 96, ChestLoot::Orbs(25), false);
-    g.chest(296, GROUND, ChestLoot::Orbs(18), false);
+    g.chest(296, 78, ChestLoot::Orbs(18), false);
     g.chest(22, 84, ChestLoot::Orbs(30), true);
     g.chest(256, 96, ChestLoot::Orbs(30), true);
     g.chest(330, 84, ChestLoot::HeartContainer, true);
@@ -265,20 +344,20 @@ pub fn build() -> RealmWorld {
     g.orbs(32, 72, 4, 1, 0);
     g.orb_arc(73, 76, 26, 6.0);
     g.orbs(103, 78, 14, 1, 0);
-    g.orbs(136, 72, 10, 1, 0);
-    g.orbs(150, 57, 12, 1, 0);
+    g.orbs(137, 78, 10, 1, 0);
+    g.orbs(148, 33, 12, 1, 0);
     g.orbs(180, 94, 8, 1, 0);
     g.orbs(203, 94, 10, 1, 0);
     g.orbs(232, 94, 10, 1, 0);
     g.orb_arc(260, 78, 10, 4.0);
-    g.orbs(277, 75, 5, 1, 0);
+    g.orbs(277, 77, 5, 1, 0);
     g.orb_arc(306, 78, 20, 5.0);
     for (c, r) in [
         (33, 70),
         (86, 70),
         (156, 33),
         (214, 92),
-        (285, 66),
+        (284, 69),
         (311, 74),
     ] {
         g.pickup(PickupKind::BigOrb, c, r, 0);
@@ -299,8 +378,8 @@ pub fn build() -> RealmWorld {
     for c in [105, 110, 115] {
         g.enemy(EnemyKind::Pendulum, c, 77, 1.0);
     }
-    for r in [58, 46] {
-        g.enemy(EnemyKind::Pendulum, 149, r, 1.0);
+    for (c, r) in [(163, 60), (146, 46), (142, 94), (117, 90)] {
+        g.enemy(EnemyKind::Pendulum, c, r, 1.0);
     }
     for (c, r) in [
         (68, GROUND),
@@ -308,7 +387,8 @@ pub fn build() -> RealmWorld {
         (184, 96),
         (212, 96),
         (238, 96),
-        (281, GROUND),
+        (281, 79),
+        (114, 96),
     ] {
         g.enemy(EnemyKind::Windup, c, r, -1.0);
     }

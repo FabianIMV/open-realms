@@ -3068,6 +3068,30 @@ pub struct Balloon {
     pub wobble: i32,
 }
 
+/// 3.50: how a moving platform travels
+#[derive(Clone, Copy, Debug)]
+pub enum FerryPath {
+    /// Back and forth between two points (left edge, top), smoothly
+    Line { x0: f32, y0: f32, x1: f32, y1: f32, period: f32 },
+    /// R-3: it goes to the second point while your pole is red (+) and to the
+    /// first one while it is blue (-)
+    Pole { x0: f32, y0: f32, x1: f32, y1: f32 },
+    /// R-5: around a dial (a negative period turns the other way)
+    Dial { cx: f32, cy: f32, r: f32, period: f32 },
+}
+
+/// 3.50: a moving platform (see sim/ferry.rs). Not saved
+#[derive(Clone, Copy, Debug)]
+pub struct Ferry {
+    /// Left edge and top (you stand at `y`)
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    /// Where it is along its path (0 to 1)
+    pub t: f32,
+    pub path: FerryPath,
+}
+
 /// R-30: a flipper. Every left flipper swings with X and every right one
 /// with Y. It pivots at (`x`, `y`) on its wall and its tip points away from
 /// it (`side` -1: pivot on the left, tip to the right). Not saved
@@ -3694,6 +3718,11 @@ pub struct RealmWorld {
     /// nothing). None of it is saved
     pub pump_cool: i32,
     pub balloons: Vec<Balloon>,
+    /// 3.50: moving platforms of R-1 to R-5, and the one you stand on
+    pub ferries: Vec<Ferry>,
+    /// The rule of the realm's moving platforms was already explained
+    pub ferry_hinted: bool,
+    pub riding_ferry: Option<usize>,
     pub riding_balloon: Option<usize>,
     pub wobble_cells: Vec<(i32, i32)>,
     pub wobble_timer: i32,

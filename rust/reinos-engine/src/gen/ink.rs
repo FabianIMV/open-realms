@@ -2,6 +2,10 @@
 // R-2 ARCHIPIÉLAGO TINTA (400 x 96): puerto con faro, cadena de islas,
 // torre de tinta verde, barco naufragado con bodega secreta, isla-arena del
 // Kraken, arrecife, faro del este y un archipiélago celeste entre nubes.
+//
+// 3.50: paper boats sail between the islets, so the sea of ink is a road of
+// its own; a giant ink bottle floats by the wind geyser, with its treasure
+// inside; the shipwreck has a crow's nest, and the sky one more island.
 // ============================================================================
 
 use super::Gen;
@@ -126,6 +130,25 @@ pub fn build() -> RealmWorld {
         g.rect(c, r, 5, 1, tile::CLOUD);
     }
 
+    // The giant ink bottle: in through its neck, over the ink it still has
+    g.rect(116, 67, 20, 14, tile::GLASS);
+    g.rect(117, 68, 18, 12, tile::AIR);
+    g.rect(117, 78, 18, 2, tile::INK_SEA);
+    g.rect(114, 70, 3, 1, tile::GLASS); // neck
+    g.rect(114, 74, 3, 1, tile::GLASS);
+    g.rect(116, 71, 1, 3, tile::AIR);
+    for (c, r, w) in [(117, 74, 3), (122, 76, 3), (127, 74, 3), (131, 71, 4)] {
+        g.rect(c, r, w, 1, tile::PLANK);
+    }
+    // Sky island over the eastern current, with two painted trampolines
+    island(&mut g, 305, 13, 16, 5);
+    // Crow's nest of the shipwreck
+    g.rect(195, 65, 3, 1, tile::PLANK);
+    g.rect(189, 62, 5, 1, tile::PLANK);
+    // Two decks on the Kraken's island, out of the reach of its landing
+    g.rect(228, 54, 5, 1, tile::PLANK);
+    g.rect(257, 54, 5, 1, tile::PLANK);
+
     // Corrientes ascendentes
     g.zone(ZoneKind::Updraft, 108, 22, 6, 32, 0.74);
     g.zone(ZoneKind::Updraft, 139, 18, 6, 40, 0.78);
@@ -140,6 +163,8 @@ pub fn build() -> RealmWorld {
         g.w.paint[r * COLS + 150] = paint::GREEN;
     }
     paint_row(&mut g, 300, 304, 60, paint::BLUE);
+    paint_row(&mut g, 308, 310, 13, paint::BLUE);
+    paint_row(&mut g, 314, 316, 13, paint::BLUE);
 
     g.compute_surface();
     for c in 0..COLS {
@@ -379,6 +404,28 @@ pub fn build() -> RealmWorld {
         24, 40, 58, 76, 96, 118, 140, 160, 230, 248, 290, 312, 336, 356,
     ] {
         island(&mut g, c, 87, 5, 2);
+    }
+    // 3.50: paper boats from islet to islet (each one leaves at its own time)
+    for (k, (c0, c1)) in [
+        (29, 36),
+        (45, 54),
+        (63, 72),
+        (81, 92),
+        (101, 114),
+        (123, 136),
+        (145, 156),
+        (218, 226),
+        (253, 286),
+        (295, 308),
+        (317, 332),
+        (341, 352),
+        (361, 374),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let period = 260.0 + (c1 - c0) as f32 * 24.0;
+        g.ferry_line(4, (c0, 87), (c1, 87), period, (k as f32 * 0.37).fract());
     }
     for (c, w) in [(109, 5), (139, 6), (219, 6), (322, 6)] {
         g.zone(ZoneKind::Updraft, c, 56, w, 34, 0.82);

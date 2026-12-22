@@ -1356,6 +1356,18 @@ export interface UpgradesView {
   turboDrill: boolean;
 }
 
+/** 3.50: a moving platform: left edge, top and width, and the two ends of its
+ * path (on a clock dial: its center, its radius in `bx`, and `by` = -1) */
+export interface FerryView {
+  x: number;
+  y: number;
+  w: number;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+}
+
 export interface GuardianView {
   kind: GuardianKind;
   name: string;
@@ -1998,6 +2010,9 @@ export interface RealmView {
   wobble: number[];
   balloons: { x: number; y: number; stage: number; wobble: number }[];
   ridingBalloon: number;
+  /** 3.50: moving platforms of R-1 to R-5, and the one you stand on (-1 none) */
+  ferries: FerryView[];
+  ridingFerry: number;
   domeChain: number;
   puffFace: number;
   /** R-29: pumps, valves, Balloon Hounds popped, best run of taut-dome

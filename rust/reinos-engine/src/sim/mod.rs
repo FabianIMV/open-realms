@@ -5,6 +5,7 @@
 mod actors;
 mod build;
 mod clock;
+pub(crate) mod elders;
 pub(crate) mod music;
 pub(crate) mod ice;
 pub(crate) mod power;
@@ -44,6 +45,7 @@ pub(crate) mod citadel;
 pub(crate) mod alchemy;
 pub(crate) mod wonders;
 pub mod home;
+mod ferry;
 mod fishing;
 mod interact;
 mod storm;
@@ -893,6 +895,7 @@ impl RealmWorld {
         self.update_theater(&mut events);
         self.update_foundry(&mut events);
         self.update_savanna(&mut events);
+        self.update_ferries(&mut events);
         self.update_apiary(&mut events);
         self.update_caldera(&mut events);
         self.update_citadel(&mut events);
@@ -1507,6 +1510,10 @@ impl RealmWorld {
         // R-29: you stand (and ride) on balloon platforms
         if self.realm == RealmId::Fair {
             self.balloon_land(prev_bottom, input);
+        }
+        // 3.50: you stand (and ride) on the moving platforms
+        if !self.ferries.is_empty() {
+            self.ferry_land(prev_bottom, input);
         }
         // R-30: you stand (and get launched) on the flippers
         if self.realm == RealmId::Flipper {

@@ -410,7 +410,7 @@ impl RealmWorld {
                 if s.from_boss {
                     if let Some(g) = self.guardian.as_mut() {
                         if g.active && !g.defeated {
-                            g.stun = 300;
+                            g.stun = 330;
                             self.show_hint(
                                 "THE TITAN IS STUNNED! Stomp it or hit it now",
                                 240,

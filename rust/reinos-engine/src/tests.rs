@@ -471,19 +471,23 @@ fn guardian_wakes_and_portal_clears_realm() {
     run(&mut w, 0, 2);
     assert_eq!(w.music, "boss");
 
-    let g = w.guardian.as_mut().unwrap();
-    g.hp = 1;
-    let (gx, gy) = (g.x, g.y);
-    w.player.dash_timer = 0;
-    w.player.x = gx + 10.0;
-    w.player.y = gy - w.player.h - 2.0;
-    w.player.vy = 6.0;
-    w.player.invuln = 30;
-    run(&mut w, 0, 1);
-    assert!(
-        w.guardian.as_ref().unwrap().defeated,
-        "a slam defeats the guardian"
-    );
+    // 3.50: it can only be hurt while it's stuck in the ground
+    for stuck in [false, true] {
+        let g = w.guardian.as_mut().unwrap();
+        g.hp = 1;
+        if stuck {
+            g.state = crate::sim::elders::MOLE_STUCK;
+            g.stun = 60;
+        }
+        let (gx, gy) = (g.x, g.y);
+        w.player.dash_timer = 0;
+        w.player.x = gx + 10.0;
+        w.player.y = gy - w.player.h - 2.0;
+        w.player.vy = 6.0;
+        w.player.invuln = 30;
+        run(&mut w, 0, 1);
+        assert_eq!(w.guardian.as_ref().unwrap().defeated, stuck, "a slam only counts while it's stuck");
+    }
     assert!(w.portal_open);
 
     let (portal_x, portal_y) = (w.portal_x, w.portal_y);
@@ -2921,8 +2925,11 @@ fn vine_burst_pickup_is_in_the_giant_tree_and_keeps_old_save_indices() {
         .expect("the Lightning Vine is in R-1");
     // Va después de todos los objetos que se guardan, para que las partidas
     // viejas sigan marcando bien lo que ya recogiste.
-    for (i, p) in w.pickups.iter().enumerate() {
-        // El Turbotaladro (3.11) también va al final, por la misma razón
+    // Everything after the Turbo Drill (3.11, also at the end for the same
+    // reason) came in 3.50: old saves know nothing about it
+    let turbo = w.pickups.iter().position(|p| p.kind == PickupKind::UpTurboDrill).expect("the Turbo Drill is in R-1");
+    assert!(idx < turbo);
+    for (i, p) in w.pickups.iter().enumerate().take(turbo + 1) {
         if p.respawn == 0 && p.kind != PickupKind::UpVineBurst && p.kind != PickupKind::UpTurboDrill {
             assert!(i < idx, "{} was left after the upgrade", p.kind.as_str());
         }
@@ -4360,3 +4367,149 @@ fn realms_35_to_38_core_mechanics_and_saves() {
     }
 }
 
+
+// ----------------------------------------------------------------------------
+// 3.50: the first five realms
+// ----------------------------------------------------------------------------
+
+/// Puts the player on the first moving platform that `ok` accepts
+fn ride(w: &mut RealmWorld, ok: impl Fn(&Ferry) -> bool) -> usize {
+    let i = w.ferries.iter().position(ok).expect("the realm has that platform");
+    for e in &mut w.enemies {
+        e.alive = false;
+        e.respawn_timer = 1_000_000;
+    }
+    let f = w.ferries[i];
+    place_on(w, f.x + f.w * 0.5, f.y);
+    run(w, 0, 3);
+    assert_eq!(w.riding_ferry, Some(i), "standing on it");
+    i
+}
+
+#[test]
+fn every_early_realm_has_moving_platforms_and_they_carry_you() {
+    for level in 0..5 {
+        let mut w = build_realm_world(level);
+        assert!(!w.ferries.is_empty(), "R-{}", level + 1);
+        if level == 2 {
+            continue; // they wait for your pole: see the next test
+        }
+        let i = ride(&mut w, |f| matches!(f.path, FerryPath::Line { .. }));
+        let (x0, y0) = (w.player.x, w.player.y);
+        run(&mut w, 0, 120);
+        assert_eq!(w.riding_ferry, Some(i), "R-{}: still on it after two seconds", level + 1);
+        assert!((w.player.x - x0).hypot(w.player.y - y0) > 24.0, "R-{}: it carries you", level + 1);
+    }
+    assert!((5..REALM_COUNT).all(|l| build_realm_world(l).ferries.is_empty()), "only the first five have them");
+}
+
+#[test]
+fn pole_trolleys_answer_to_your_pole() {
+    let mut w = build_realm_world(2);
+    w.player.polarity = -1;
+    run(&mut w, 0, 600);
+    assert!(w.ferries.iter().all(|f| f.t == 0.0), "blue: all of them at their blue end");
+    let i = ride(&mut w, |f| matches!(f.path, FerryPath::Pole { .. }));
+    let y0 = w.player.y;
+    run(&mut w, Y, 1);
+    assert_eq!(w.player.polarity, 1);
+    run(&mut w, 0, 400);
+    assert_eq!(w.ferries[i].t, 1.0, "red: at the red end");
+    assert_eq!(w.riding_ferry, Some(i));
+    assert!(w.player.y < y0 - 10.0 * TS, "and it took you up with it");
+}
+
+#[test]
+fn clock_hands_stop_with_time() {
+    let mut w = build_realm_world(4);
+    let i = ride(&mut w, |f| matches!(f.path, FerryPath::Dial { .. }));
+    run(&mut w, X, 1);
+    assert!(w.time_freeze > 0);
+    run(&mut w, 0, 2);
+    let (t, x) = (w.ferries[i].t, w.player.x);
+    run(&mut w, 0, 60);
+    assert_eq!(w.ferries[i].t, t, "frozen");
+    assert_eq!(w.player.x, x);
+    run(&mut w, 0, 300);
+    assert_ne!(w.ferries[i].t, t, "and it goes on afterwards");
+}
+
+/// Wakes the guardian up, takes the player out of its way and waits until it
+/// gets to `state` on its own
+fn wait_for_state(level: usize, state: u8) -> RealmWorld {
+    let mut w = build_realm_world(level);
+    run(&mut w, 0, 5);
+    for e in &mut w.enemies {
+        e.alive = false;
+        e.respawn_timer = 1_000_000;
+    }
+    let g = w.guardian.as_mut().unwrap();
+    g.active = true;
+    let (x, y) = (g.home_x + 150.0, g.home_y + g.h);
+    place_on(&mut w, x, y);
+    for _ in 0..3000 {
+        w.player.invuln = 60;
+        w.player.hp = w.player.max_hp;
+        run(&mut w, 0, 1);
+        if w.guardian.as_ref().unwrap().state == state {
+            return w;
+        }
+    }
+    panic!("R-{}: it never gets to state {state}", level + 1);
+}
+
+#[test]
+fn the_first_guardians_open_up_after_their_big_attack() {
+    use crate::sim::elders::*;
+    for (level, state) in [(0, MOLE_STUCK), (1, KRAKEN_TIRED), (2, LEV_DAZED)] {
+        let mut w = wait_for_state(level, state);
+        let pole = w.guardian.as_ref().unwrap().polarity;
+        w.player.polarity = -pole;
+        let g = w.guardian.as_ref().unwrap();
+        assert!(g.stun >= 100, "R-{}: time enough to get there", level + 1);
+        let (hp, gx, gy) = (g.hp, g.x + g.w * 0.5, g.y);
+        // Touching it now doesn't hurt
+        w.player.invuln = 0;
+        w.player.x = gx - 10.0;
+        w.player.y = gy - w.player.h - 4.0;
+        w.player.vx = 0.0;
+        w.player.vy = 6.0;
+        let life = w.player.hp;
+        run(&mut w, 0, 2);
+        let g = w.guardian.as_ref().unwrap();
+        assert!(g.hp <= hp - 3, "R-{}: a stomp counts ({} -> {})", level + 1, hp, g.hp);
+        assert_ne!(g.state, state, "R-{}: one hit per opening", level + 1);
+        assert_eq!(w.player.hp, life, "R-{}: and it doesn't hurt you", level + 1);
+    }
+}
+
+#[test]
+fn the_buried_mole_cannot_be_touched() {
+    use crate::sim::elders::*;
+    let mut w = wait_for_state(0, MOLE_UNDER);
+    let g = w.guardian.as_ref().unwrap();
+    let (hp, x, y) = (g.hp, g.x + 10.0, g.home_y);
+    w.player.invuln = 0;
+    w.player.x = x;
+    w.player.y = y;
+    let life = w.player.hp;
+    run(&mut w, 0, 2);
+    assert_eq!(w.player.hp, life);
+    assert_eq!(w.guardian.as_ref().unwrap().hp, hp);
+}
+
+/// Saves keep the pickups by index: what 3.50 added has to come after
+/// everything there was, in the same order
+#[test]
+fn new_orbs_of_the_first_realms_come_after_the_old_pickups() {
+    for (level, before) in [198usize, 207, 203, 141, 164].into_iter().enumerate() {
+        let w = build_realm_world(level);
+        assert!(w.pickups.len() > before + 30, "R-{}: there is more to find", level + 1);
+        assert_eq!(w.pickups[before - 1].kind, PickupKind::UpTurboDrill, "R-{}: the old list ended with it", level + 1);
+        assert!(
+            w.pickups[before..].iter().all(|p| matches!(p.kind, PickupKind::Orb | PickupKind::BigOrb)),
+            "R-{}: only orbs after it",
+            level + 1
+        );
+    }
+}

@@ -2,6 +2,12 @@
 // R-4 CUMBRES DEL TRUENO (360 x 110): ciudadela flotante sobre un mar de nubes
 // de tormenta. Gancho (X) para columpiarse de anillos, Ráfaga (Y) en el aire,
 // rayos que hay que atraer a los pararrayos, nubes frágiles y el Titán.
+//
+// 3.50: the four towers were the same ladder four times; now each one is
+// climbed its own way (stairs inside, a pass and a wind shaft, a cloud lift,
+// loose pieces of a broken tower), a high road of cloud gondolas goes from the
+// harbor to the first tower, and a low road under the garden comes back up on
+// the wind. Shrines, rods, chests and villagers keep their place and order.
 // ============================================================================
 
 use super::Gen;
@@ -23,15 +29,68 @@ fn isle(g: &mut Gen, c: i32, top: i32, w: i32, h: i32) {
     }
 }
 
-/// Torre de mármol con andamios de nube (se atraviesan desde abajo) a ambos lados.
-fn tower(g: &mut Gen, c: i32, top: i32, bottom: i32) {
-    g.rect(c, top, 4, bottom - top, tile::MARBLE);
-    let mut r = top + 3;
-    while r < bottom - 1 {
-        g.rect(c - 3, r, 3, 1, tile::CLOUD);
-        g.rect(c + 4, r, 3, 1, tile::CLOUD);
-        r += 3;
+/// A stair of clouds: `n` ledges of 3, one every 3 rows, going up from `r`
+fn cloud_steps(g: &mut Gen, c: i32, r: i32, n: i32) {
+    for k in 0..n {
+        g.rect(c, r - 3 * k, 3, 1, tile::CLOUD);
     }
+}
+
+/// First tower: hollow, with the stairs inside, sheltered from the lightning
+fn hollow_tower(g: &mut Gen) {
+    let (c, top, bottom) = (148, 52, 88);
+    g.rect(c, top, 10, bottom - top, tile::MARBLE);
+    g.rect(c + 1, top + 1, 8, bottom - top - 1, tile::AIR);
+    g.rect(c, bottom - 3, 1, 3, tile::AIR); // doors
+    g.rect(c + 9, bottom - 3, 1, 3, tile::AIR);
+    g.rect(c + 9, 57, 1, 3, tile::AIR); // window over the fragile clouds
+    let mut r = bottom - 3;
+    let mut left = true;
+    while r > top {
+        g.rect(if left { c + 1 } else { c + 5 }, r, 4, 1, tile::CLOUD);
+        r -= 3;
+        left = !left;
+    }
+    g.rect(c + 6, top, 2, 1, tile::CLOUD); // hatch to the roof
+}
+
+/// Second tower: ledges on the west side, a pass through the middle and a
+/// shaft of wind up the east side
+fn wind_tower(g: &mut Gen) {
+    g.rect(172, 44, 4, 44, tile::MARBLE);
+    cloud_steps(g, 169, 85, 8);
+    g.rect(172, 59, 4, 3, tile::AIR);
+    g.zone(ZoneKind::Updraft, 176, 38, 4, 25, 0.8);
+    g.rect(176, 62, 4, 1, tile::CLOUD);
+    // Loose stones on the rest of the way, for those who would rather jump
+    for (c, r) in [(169, 57), (167, 54), (169, 51), (167, 48), (169, 45)] {
+        g.rect(c, r, 3, 1, tile::CRUMBLE);
+    }
+}
+
+/// Central tower: cloud ledges to the west, a cloud that goes up and down to
+/// the east, and a wide deck for its shrine
+fn great_tower(g: &mut Gen) {
+    g.rect(196, 38, 4, 50, tile::MARBLE);
+    g.rect(194, 38, 8, 1, tile::MARBLE);
+    cloud_steps(g, 193, 85, 15);
+    g.rect(192, 41, 2, 1, tile::CLOUD);
+    g.ferry_line(3, (201, 86), (202, 39), 1100.0, 0.0);
+}
+
+/// Fourth tower: the lightning broke it, and its pieces still float
+fn broken_tower(g: &mut Gen) {
+    g.rect(218, 79, 6, 9, tile::MARBLE);
+    cloud_steps(g, 215, 85, 2);
+    cloud_steps(g, 220, 76, 3);
+    g.rect(224, 69, 5, 7, tile::MARBLE);
+    g.rect(225, 76, 3, 1, tile::ROCK);
+    cloud_steps(g, 221, 66, 2);
+    g.rect(216, 60, 5, 6, tile::MARBLE);
+    g.rect(217, 66, 3, 1, tile::ROCK);
+    cloud_steps(g, 213, 57, 3);
+    g.rect(219, 48, 6, 8, tile::MARBLE);
+    g.rect(220, 56, 4, 1, tile::ROCK);
 }
 
 pub fn build() -> RealmWorld {
@@ -73,14 +132,27 @@ pub fn build() -> RealmWorld {
     g.rect(78, 66, 4, 1, tile::CRUMBLE);
     g.zone(ZoneKind::Updraft, 104, 74, 5, 26, 0.85);
 
+    // The high road (3.50): cloud gondolas and three islets, from the harbor
+    // to the roof of the first tower
+    g.rect(44, 67, 4, 1, tile::CLOUD);
+    g.rect(53, 64, 3, 1, tile::CLOUD); // under the first ring, to try the hook
+    g.rect(38, 61, 4, 1, tile::CLOUD);
+    g.rect(44, 58, 5, 1, tile::CLOUD);
+    g.ferry_line(4, (51, 57), (72, 50), 620.0, 0.0);
+    isle(&mut g, 78, 49, 11, 5);
+    g.ferry_line(4, (90, 48), (106, 43), 520.0, 0.3);
+    isle(&mut g, 112, 42, 12, 5);
+    g.ferry_line(4, (125, 43), (142, 51), 560.0, 0.6);
+
     // ------------------------------------------------------------------
     // 3. Torres del Trueno: tormenta eléctrica y pararrayos
     // ------------------------------------------------------------------
     g.zone(ZoneKind::Storm, 140, 18, 100, 84, 0.0);
     isle(&mut g, 146, 88, 92, 8);
-    for (c, top) in [(152, 52), (172, 44), (196, 38), (220, 48)] {
-        tower(&mut g, c, top, 88);
-    }
+    hollow_tower(&mut g);
+    wind_tower(&mut g);
+    great_tower(&mut g);
+    broken_tower(&mut g);
     // Sala secreta dentro de la segunda torre
     g.rect(173, 64, 2, 4, tile::AIR);
     g.rect(172, 65, 1, 3, tile::CRACKED);
@@ -95,13 +167,19 @@ pub fn build() -> RealmWorld {
     ] {
         g.set(c, r, tile::ANCHOR);
     }
-    for (c, r, w) in [(158, 60, 5), (182, 56, 6), (204, 52, 5), (226, 62, 5)] {
+    for (c, r, w) in [(158, 60, 5), (180, 56, 5), (204, 52, 5), (226, 62, 5)] {
         g.rect(c, r, w, 1, tile::CRUMBLE);
     }
     g.zone(ZoneKind::Updraft, 241, 40, 5, 60, 0.82);
 
     // Nido bajo, sobre el mar de nubes
     isle(&mut g, 230, 98, 16, 3);
+
+    // The low road (3.50): from the nest, under the garden, and up on the wind
+    g.ferry_line(4, (247, 97), (262, 92), 480.0, 0.0);
+    isle(&mut g, 268, 91, 15, 5);
+    g.rect(272, 87, 4, 1, tile::CLOUD);
+    g.zone(ZoneKind::Updraft, 280, 55, 4, 36, 0.82);
 
     // ------------------------------------------------------------------
     // 4. Jardín Colgante (zona tranquila)

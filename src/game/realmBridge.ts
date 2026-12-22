@@ -12,6 +12,7 @@ import {
   type DecorKind,
   type EnemyKind,
   type GameEvent,
+  type FerryView,
   type GuardianView,
   type HomeLayout,
   type HomeRoomGeo,
@@ -333,6 +334,8 @@ interface StepDelta {
   wobble?: number[];
   balloons?: number[];
   ridingBalloon?: number;
+  ferries?: number[];
+  ridingFerry?: number;
   domeChain?: number;
   puffFace?: number;
   fairPumps?: number;
@@ -834,6 +837,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     wobble: [],
     balloons: [],
     ridingBalloon: -1,
+    ferries: [],
+    ridingFerry: -1,
     domeChain: 0,
     puffFace: -1,
     fairPumps: 0,
@@ -1265,6 +1270,15 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
     w.balloons = list;
   }
   w.ridingBalloon = d.ridingBalloon ?? -1;
+  {
+    const f = d.ferries ?? [];
+    const list: FerryView[] = [];
+    for (let i = 0; i + 6 < f.length; i += 7) {
+      list.push({ x: f[i], y: f[i + 1], w: f[i + 2], ax: f[i + 3], ay: f[i + 4], bx: f[i + 5], by: f[i + 6] });
+    }
+    w.ferries = list;
+  }
+  w.ridingFerry = d.ridingFerry ?? -1;
   w.domeChain = d.domeChain ?? 0;
   w.puffFace = d.puffFace ?? -1;
   w.fairPumps = d.fairPumps ?? 0;

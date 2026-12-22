@@ -2,6 +2,11 @@
 // R-3 FOSA MAGNÉTICA (352 x 128): muelles industriales, bóveda magnética en
 // el cielo, fábrica con sala secreta, plataforma central del Leviatán, mar
 // abisal con arrecifes, bosques de algas, laboratorio hundido y la fosa.
+//
+// 3.50: pole trolleys. Their rail runs from a blue end to a red end, and they
+// roll to the end of YOUR pole: flip it (Y) to call one, or to ride it. Three
+// of them climb to the sky vault. Under the sea there are air bells to breathe
+// in and an old submarine with its own air.
 // ============================================================================
 
 use super::Gen;
@@ -23,6 +28,14 @@ fn magnet_block(g: &mut Gen, c: i32, r: i32, w: i32, h: i32, red: bool) {
             tile::MAGNET_BLUE
         },
     );
+}
+
+/// A trolley that rolls to the first point while you are blue (-) and to the
+/// second one while you are red (+)
+fn pole_trolley(g: &mut Gen, blue: (i32, i32), red: (i32, i32)) {
+    let at = |(c, r): (i32, i32)| (c as f32 * TS, r as f32 * TS);
+    let ((x0, y0), (x1, y1)) = (at(blue), at(red));
+    g.ferry(3, 1.0, FerryPath::Pole { x0, y0, x1, y1 });
 }
 
 fn kelp(g: &mut Gen, c: i32, floor: i32, height: i32) {
@@ -217,6 +230,35 @@ pub fn build() -> RealmWorld {
         (330, 54, 40),
     ] {
         g.zone(ZoneKind::Bubbles, c, r, 3, h, 0.45);
+    }
+
+    // ------------------------------------------------------------------
+    // 3.50: pole trolleys, air bells and the old submarine
+    // ------------------------------------------------------------------
+    g.rect(52, 41, 4, 1, tile::PLANK);
+    pole_trolley(&mut g, (57, 39), (70, 13));
+    pole_trolley(&mut g, (79, 13), (113, 7));
+    pole_trolley(&mut g, (205, 39), (222, 6));
+    pole_trolley(&mut g, (221, 38), (235, 38));
+    pole_trolley(&mut g, (283, 40), (305, 18));
+    g.rect(309, 19, 6, 1, tile::METAL);
+    g.rect(320, 16, 9, 1, tile::METAL);
+    // Air bells: glass domes, open at the bottom
+    for (c, r) in [(96, 80), (206, 92), (288, 86)] {
+        g.rect(c, r, 8, 1, tile::GLASS);
+        g.rect(c, r + 1, 1, 3, tile::GLASS);
+        g.rect(c + 7, r + 1, 1, 3, tile::GLASS);
+        g.rect(c + 1, r + 1, 6, 3, tile::AIR);
+    }
+    // The old submarine: in from below, through its open hatch
+    g.rect(181, 76, 24, 1, tile::METAL);
+    g.rect(179, 77, 28, 6, tile::METAL);
+    g.rect(181, 83, 24, 1, tile::METAL);
+    g.rect(181, 78, 24, 4, tile::AIR);
+    g.rect(191, 82, 4, 2, tile::AIR);
+    g.rect(190, 73, 6, 3, tile::METAL); // turret
+    for c in [184, 188, 198, 202] {
+        g.rect(c, 77, 2, 1, tile::GLASS);
     }
 
     // Superficie = el mar, salvo dentro de la fábrica (paredes de fondo bajo el techo)

@@ -124,6 +124,25 @@ const plan: Array<{
   /** 3.18: entrada para cada fotograma de `until` */
   auto?: (w: RealmView) => Partial<InputState>;
 }> = [
+  // 3.50: the first five realms
+  { realm: 0, name: 'frame_early_tree', frames: 200, pos: [128, 37] },
+  { realm: 0, name: 'frame_early_branch', frames: 30, pos: [120, 30] },
+  { realm: 0, name: 'frame_early_tunnel', frames: 30, pos: [117, 56] },
+  { realm: 0, name: 'frame_early_mole_under', frames: 1, boss: true, until: (w) => w.guardian?.state === 4 && w.guardian.stun <= 0 },
+  { realm: 0, name: 'frame_early_mole_stuck', frames: 8, boss: true, until: (w) => w.guardian?.state === 7 },
+  { realm: 1, name: 'frame_early_boats', frames: 60, pos: [59, 87] },
+  { realm: 1, name: 'frame_early_bottle', frames: 30, pos: [119, 74] },
+  { realm: 1, name: 'frame_early_kraken', frames: 60, boss: true, until: (w) => w.guardian?.state === 2 },
+  { realm: 2, name: 'frame_early_trolley', frames: 60, pos: [54, 41] },
+  { realm: 2, name: 'frame_early_submarine', frames: 30, pos: [186, 82] },
+  { realm: 2, name: 'frame_early_leviathan', frames: 70, boss: true, until: (w) => w.guardian?.state === 2 },
+  { realm: 3, name: 'frame_early_highroad', frames: 60, pos: [84, 49] },
+  { realm: 3, name: 'frame_early_hollow', frames: 60, pos: [154, 88] },
+  { realm: 3, name: 'frame_early_broken', frames: 60, pos: [221, 69] },
+  { realm: 4, name: 'frame_early_dial', frames: 60, pos: [147, 66] },
+  { realm: 4, name: 'frame_early_roofs', frames: 60, pos: [200, 50] },
+  { realm: 4, name: 'frame_early_mainspring', frames: 40, pos: [139, 96] },
+  { realm: 4, name: 'frame_early_clockmaker', frames: 20, boss: true, until: (w) => w.guardian?.state === 2 },
   {
     realm: 0,
     name: 'frame_home_cozy',
