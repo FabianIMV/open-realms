@@ -87,7 +87,7 @@ function fightGuardian(s: ReturnType<typeof createRealmSession>, bot: (air: numb
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.48 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.49 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
@@ -5264,4 +5264,4 @@ if (failures > 0) {
   console.error(`\n✗ Fallaron ${failures} comprobaciones.`);
   process.exit(1);
 }
-console.log('\n✔ REINOS ABIERTOS 3.48: TODAS LAS PRUEBAS PASARON 🦀🌍');
+console.log('\n✔ REINOS ABIERTOS 3.49: TODAS LAS PRUEBAS PASARON 🦀🌍');

@@ -36,9 +36,9 @@ fn worlds() -> &'static Mutex<HashMap<u32, RealmWorld>> {
     WORLDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub const VERSION: &str = "reinos-abiertos-rust 3.48.0";
+pub const VERSION: &str = "reinos-abiertos-rust 3.49.0";
 #[cfg(not(target_arch = "wasm32"))]
-static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.48.0\0";
+static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.49.0\0";
 
 fn create(level_index: u32) -> u32 {
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
