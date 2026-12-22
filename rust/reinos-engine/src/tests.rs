@@ -4326,28 +4326,28 @@ fn realms_35_to_38_core_mechanics_and_saves() {
         assert_eq!(w.realm, RealmId::Citadel);
         assert_eq!(w.lens, 1);
         assert_eq!(w.tile_at(65, 71), tile::RUBY_ON);
-        assert_eq!(w.tile_at(70, 68), tile::EMERALD_OFF);
+        assert_eq!(w.tile_at(60, 68), tile::EMERALD_OFF);
         w.debug_citadel(2);
         assert_eq!(w.lens, 2);
         assert_eq!(w.tile_at(65, 71), tile::RUBY_OFF);
-        assert_eq!(w.tile_at(70, 68), tile::EMERALD_ON);
+        assert_eq!(w.tile_at(60, 68), tile::EMERALD_ON);
         let save = w.to_save_string();
         assert!(save.contains("ciudadela="));
         let mut w2 = build_realm_world(36);
         assert!(w2.apply_save(&save));
         assert_eq!(w2.lens, 2);
-        assert_eq!(w2.tile_at(70, 68), tile::EMERALD_ON);
+        assert_eq!(w2.tile_at(60, 68), tile::EMERALD_ON);
     }
     // R-38 Alchemist's Cellar
     {
         let mut w = build_realm_world(37);
         assert_eq!(w.realm, RealmId::Alchemy);
-        assert_eq!(w.tile_at(68, 74), tile::ACID_POOL);
-        place_on(&mut w, 65.0 * TS + 16.0, 74.0 * TS);
+        assert_eq!(w.tile_at(104, 32), tile::ACID_POOL);
+        place_on(&mut w, 99.0 * TS + 16.0, 32.0 * TS);
         w.player.facing = 1.0;
         w.debug_alchemy(0);
         run(&mut w, 0, 55);
-        assert_eq!(w.tile_at(68, 74), tile::SALT_CRUST);
+        assert_eq!(w.tile_at(104, 32), tile::SALT_CRUST);
         assert!(w.acid_cured >= 1);
         w.debug_alchemy(1);
         assert!(w.fizz_used);
@@ -4356,7 +4356,7 @@ fn realms_35_to_38_core_mechanics_and_saves() {
         let mut w2 = build_realm_world(37);
         assert!(w2.apply_save(&save));
         assert_eq!(w2.acid_cured, w.acid_cured);
-        assert_eq!(w2.tile_at(68, 74), tile::SALT_CRUST);
+        assert_eq!(w2.tile_at(104, 32), tile::SALT_CRUST);
     }
 }
 

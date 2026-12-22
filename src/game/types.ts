@@ -2114,6 +2114,9 @@ export interface RealmView {
   prismCool: number;
   gargoyleDir: number;
   gargoyleColor: number;
+  /** Shield layers left, and whether its heart is about to change color */
+  gargoyleLayers: number;
+  gargoyleFlicker: boolean;
   prismRays: number[];
   lensShifts: number;
   prismShots: number;
@@ -2124,6 +2127,8 @@ export interface RealmView {
   fizzUsed: boolean;
   fizzTimer: number;
   alembicDir: number;
+  /** Flasks the Grand Alembic still takes before it foams over */
+  alembicRoom: number;
   flasks: number[];
   flasksThrown: number;
   acidCured: number;

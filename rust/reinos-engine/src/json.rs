@@ -1102,6 +1102,8 @@ impl RealmWorld {
             j.kint("prismCool", self.prism_cool as i64);
             j.kint("gargoyleDir", if self.gargoyle_dir < 0.0 { -1 } else { 1 });
             j.kint("gargoyleColor", self.gargoyle_color as i64);
+            j.kint("gargoyleLayers", self.gargoyle_layers as i64);
+            j.kb("gargoyleFlicker", self.gargoyle_flickers());
             j.key("prismRays");
             j.ch('[');
             for (k, r) in self.prism_rays.iter().enumerate() {
@@ -1121,6 +1123,7 @@ impl RealmWorld {
             j.kb("fizzUsed", self.fizz_used);
             j.kint("fizzTimer", self.fizz_timer as i64);
             j.kint("alembicDir", if self.alembic_dir < 0.0 { -1 } else { 1 });
+            j.kint("alembicRoom", self.alembic_room as i64);
             j.key("flasks");
             j.ch('[');
             for (k, f) in self.flasks.iter().enumerate() {

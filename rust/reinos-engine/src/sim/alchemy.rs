@@ -5,8 +5,9 @@
 //      * Splashing ACID_POOL crystallizes the connected acid surface into
 //        solid walkable SALT_CRUST!
 //      * Lights CAULDRON into CAULDRON_LIT and opens its linked RUNE_GATE.
-//      * Splashes critters (1 damage) and foams over the Grand Alembic so it
-//        tips dizzy onto the flagstones to be stomped.
+//      * Splashes critters (1 damage).
+//      * Tossed into the Grand Alembic while its lid is open, makes it foam
+//        over and tip dizzy onto the flagstones to be stomped.
 //  - Y sips a Fizz Boost: launches Rumbo upward with an effervescent emerald
 //    burst (once per jump, refreshes whenever you touch ground).
 // ============================================================================
@@ -15,12 +16,31 @@ use crate::types::*;
 
 use super::RealmEvent;
 
-pub const G: i32 = 74;
-pub const ARENA_L: i32 = 252;
-pub const ARENA_R: i32 = 298;
+/// Floor row of the laboratory, the deepest cellar
+pub const G: i32 = 78;
+pub const ARENA_L: i32 = 240;
+pub const ARENA_R: i32 = 286;
+pub const ALEMBIC_C: i32 = 264;
 pub const ALEMBIC_W: f32 = 64.0;
 pub const ALEMBIC_H: f32 = 54.0;
 pub const ALEMBIC_DAZE: [i32; 2] = [220, 170];
+/// Frames of each step of the Alembic's fight, by phase: it strides, its lid
+/// rattles, it opens (the only time a flask gets in) and, once stomped, gets up
+pub const ALEMBIC_STRIDE: [i32; 2] = [90, 62];
+pub const ALEMBIC_RATTLE: [i32; 2] = [36, 30];
+pub const ALEMBIC_OPEN: [i32; 2] = [76, 70];
+pub const ALEMBIC_RECOVER: [i32; 2] = [100, 80];
+/// The leap of phase 2: its frames in the air
+const ALEMBIC_LEAP: i32 = 46;
+
+const STRIDE: u8 = 0;
+const OPEN: u8 = 1;
+const DAZED: u8 = 3;
+/// Getting back up after a stomp: it hurts nobody and nothing hurts it
+pub(super) const RECOVER: u8 = 4;
+const RATTLE: u8 = 5;
+const LEAP: u8 = 6;
+
 pub const LINK_CAULDRON: u8 = 13;
 
 pub const FLASK_COOL: i32 = 16;
@@ -142,20 +162,21 @@ impl RealmWorld {
                 }
             }
 
-            // Flask foams over the Grand Alembic!
+            // Into the Grand Alembic: only while its lid is open
             if !hit {
                 let hit_boss = self.guardian.as_ref().is_some_and(|g| {
                     g.kind == GuardianKind::GrandAlembic
                         && g.active
                         && !g.defeated
-                        && g.state != 3
+                        && g.state != DAZED
                         && f.x > g.x - 6.0
                         && f.x < g.x + g.w + 6.0
-                        && f.y > g.y - 6.0
+                        // (an open mouth also swallows what falls from just above)
+                        && f.y > g.y - if g.state == OPEN { 44.0 } else { 6.0 }
                         && f.y < g.y + g.h + 6.0
                 });
                 if hit_boss {
-                    self.daze_alembic(events);
+                    self.flask_hits_alembic(events, f.x, f.y);
                     hit = true;
                 }
             }
@@ -225,19 +246,48 @@ impl RealmWorld {
         }
     }
 
-    fn daze_alembic(&mut self, events: &mut Vec<RealmEvent>) {
+    fn alembic_phase(&self) -> usize {
+        (self.fury || self.guardian.as_ref().is_some_and(|g| g.phase == 2)) as usize
+    }
+
+    fn flask_hits_alembic(&mut self, events: &mut Vec<RealmEvent>, x: f32, y: f32) {
+        self.fx(fxk::SPLASH, x, y, fxc::MINT, 8);
         let Some(g) = self.guardian.as_mut() else {
             return;
         };
-        if g.state == 3 {
+        let (gx, gy) = (g.x + g.w * 0.5, g.y);
+        if g.state != OPEN {
+            self.text(gx, gy - 14.0, "THE LID IS SHUT!", fxc::WHITE);
+            events.push(RealmEvent::Sfx("goal_locked"));
+        } else if self.alembic_room > 1 {
+            // Phase 2: it takes two. The first one makes it slam its lid
+            self.alembic_room -= 1;
+            g.state = STRIDE;
+            g.state_timer = 0;
+            self.text(gx, gy - 14.0, "HALF FULL!", fxc::MINT);
+            self.fx(fxk::RING, gx, gy + 10.0, fxc::MINT, 20);
+            events.extend([RealmEvent::Sfx("flask_splash"), RealmEvent::Haptic("medium")]);
+            self.show_hint("It holds two flasks now: toss another one when its lid opens again!", 200);
+        } else {
+            self.daze_alembic(events);
+        }
+    }
+
+    fn daze_alembic(&mut self, events: &mut Vec<RealmEvent>) {
+        let ph = self.alembic_phase();
+        let Some(g) = self.guardian.as_mut() else {
+            return;
+        };
+        if g.state == DAZED {
             return;
         }
-        let ph = if g.phase == 2 { 1 } else { 0 };
-        g.state = 3;
+        g.state = DAZED;
         g.state_timer = 0;
         g.stun = ALEMBIC_DAZE[ph];
         g.vx = 0.0;
         let (gx, gy) = (g.x + g.w * 0.5, g.y);
+        // Its bubbles pop, so the way to the stomp is clear
+        self.projectiles.retain(|p| p.player_owned || p.kind != ProjectileKind::BossOrb);
         self.alembic_drops += 1;
         self.shake = self.shake.max(6.0);
         self.text(gx, gy - 14.0, "FOAMING OVER!", fxc::MINT);
@@ -248,7 +298,12 @@ impl RealmWorld {
         }
     }
 
+    /// Strides after you with its lid shut; the lid rattles, then opens and lobs
+    /// bubbles at you: that is when a flask gets in. In phase 2 it takes two
+    /// flasks, and the rattle ends in a leap to where you stood, with a wave
+    /// along the floor both ways, before the lid opens.
     fn update_alembic(&mut self, events: &mut Vec<RealmEvent>) {
+        let ph = self.alembic_phase();
         let Some(g0) = self.guardian.as_ref() else {
             return;
         };
@@ -256,71 +311,101 @@ impl RealmWorld {
             return;
         }
         let mut g = g0.clone();
-        let ph = if g.phase == 2 { 1 } else { 0 };
+        let room = if ph == 1 { 2 } else { 1 };
+        if self.alembic_room == 0 {
+            self.alembic_room = room;
+        }
         let floor = G as f32 * TS;
         let (lo, hi) = (ARENA_L as f32 * TS + 8.0, ARENA_R as f32 * TS - g.w - 8.0);
         let px = self.pcx();
-        let mut splash_orb = false;
-
+        let side = if px < g.x + g.w * 0.5 { -1.0 } else { 1.0 };
+        let (mut bubble, mut wave) = (false, false);
+        if g.state != LEAP {
+            g.y = floor - g.h;
+        }
         match g.state {
-            0 => {
-                // Striding toward Rumbo and hopping now and then
+            STRIDE => {
                 g.stun = 0;
-                g.y = floor - g.h;
-                let dir = if px < g.x + g.w * 0.5 { -1.0 } else { 1.0 };
-                self.alembic_dir = dir;
-                let spd = if ph == 1 || self.fury { 1.9 } else { 1.2 };
-                g.x = (g.x + dir * spd).clamp(lo, hi);
-                if g.state_timer >= if ph == 1 || self.fury { 65 } else { 95 } {
-                    g.state = 1;
+                self.alembic_dir = side;
+                let spd = if ph == 1 { 1.9 } else { 1.3 };
+                g.x = (g.x + side * spd).clamp(lo, hi);
+                if g.state_timer >= ALEMBIC_STRIDE[ph] {
+                    g.state = RATTLE;
                     g.state_timer = 0;
-                    splash_orb = true;
+                    events.push(RealmEvent::Sfx("flask_splash"));
                 }
             }
-            1 => {
-                // Bubbling burst pause — great window to toss a Transmute Flask (X)!
-                g.y = floor - g.h;
-                if g.state_timer >= 42 {
-                    g.state = 0;
+            RATTLE => {
+                self.alembic_dir = side;
+                if g.state_timer >= ALEMBIC_RATTLE[ph] {
+                    g.state = if ph == 1 { LEAP } else { OPEN };
+                    g.state_timer = 0;
+                    // Committed: it lands where you are now
+                    let want = (px - g.w * 0.5).clamp(lo, hi) - g.x;
+                    g.vx = want.clamp(-240.0, 240.0) / ALEMBIC_LEAP as f32;
+                    if ph == 1 {
+                        events.push(RealmEvent::Sfx("boss_roar"));
+                    }
+                }
+            }
+            LEAP => {
+                let t = g.state_timer as f32 / ALEMBIC_LEAP as f32;
+                g.x = (g.x + g.vx).clamp(lo, hi);
+                g.y = floor - g.h - 130.0 * 4.0 * t * (1.0 - t).max(0.0);
+                if g.state_timer >= ALEMBIC_LEAP {
+                    g.y = floor - g.h;
+                    g.vx = 0.0;
+                    g.state = OPEN;
+                    g.state_timer = 0;
+                    wave = true;
+                }
+            }
+            OPEN => {
+                self.alembic_dir = side;
+                // (after a leap there is only one: the wave comes first)
+                bubble = g.state_timer == 34 || (ph == 0 && g.state_timer == 8);
+                if g.state_timer >= ALEMBIC_OPEN[ph] {
+                    g.state = STRIDE;
                     g.state_timer = 0;
                 }
             }
-            3 => {
-                // Foamed over on the flagstones, open to stomps
-                g.y = floor - g.h;
-                if g.stun > 0 {
-                    g.stun -= 1;
-                }
-                if g.stun <= 0 {
-                    g.state = 0;
+            DAZED => {
+                g.stun = (g.stun - 1).max(0);
+                if g.stun == 0 {
+                    g.state = RECOVER;
                     g.state_timer = 0;
+                    self.alembic_room = room;
+                }
+            }
+            RECOVER if g.state_timer < ALEMBIC_RECOVER[ph] => {
+                // Shuffles away from you while it gets up
+                self.alembic_dir = side;
+                if g.state_timer > 30 {
+                    g.x = (g.x - side * 1.2).clamp(lo, hi);
                 }
             }
             _ => {
-                g.state = 0;
+                g.state = STRIDE;
                 g.state_timer = 0;
             }
         }
         let (gx, gy) = (g.x + g.w * 0.5, g.y + 12.0);
         self.guardian = Some(g);
-        if splash_orb {
-            let dir = if px < gx { -1.0 } else { 1.0 };
-            let id = self.next_id;
-            self.next_id += 1;
-            self.projectiles.push(Projectile {
-                id,
-                kind: ProjectileKind::BossOrb,
-                x: gx,
-                y: gy,
-                vx: dir * 3.4,
-                vy: -2.4,
-                color: fxc::PURPLE,
-                life: 110,
-                max_life: 110,
-                player_owned: false,
-                radius: 7.0,
-            });
+        if bubble {
+            let ang = (self.pcy() - gy).atan2(px - gx);
+            self.spawn_enemy_shot(ProjectileKind::BossOrb, gx, gy, ang.cos() * 3.0, ang.sin() * 3.0, fxc::PURPLE);
+            if let Some(p) = self.projectiles.last_mut() {
+                p.life = 100;
+            }
             events.push(RealmEvent::Sfx("flask_splash"));
+        }
+        if wave {
+            for dir in [-1.0, 1.0] {
+                self.spawn_enemy_shot(ProjectileKind::BossOrb, gx + dir * 30.0, floor - 10.0, dir * 3.8, 0.0, fxc::PURPLE);
+            }
+            self.shake = self.shake.max(6.0);
+            self.fx(fxk::RING, gx, floor - 4.0, fxc::MINT, 24);
+            events.extend([RealmEvent::Sfx("stomp"), RealmEvent::Haptic("medium")]);
         }
     }
 
@@ -329,6 +414,7 @@ impl RealmWorld {
         self.flask_cool = 0;
         self.fizz_used = false;
         self.fizz_timer = 0;
+        self.alembic_room = 0;
     }
 
     // ------------------------------------------------------------------

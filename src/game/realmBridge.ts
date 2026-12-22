@@ -417,6 +417,8 @@ interface StepDelta {
   prismCool?: number;
   gargoyleDir?: number;
   gargoyleColor?: number;
+  gargoyleLayers?: number;
+  gargoyleFlicker?: boolean;
   prismRays?: number[];
   lensShifts?: number;
   prismShots?: number;
@@ -426,6 +428,7 @@ interface StepDelta {
   fizzUsed?: boolean;
   fizzTimer?: number;
   alembicDir?: number;
+  alembicRoom?: number;
   flasks?: number[];
   flasksThrown?: number;
   acidCured?: number;
@@ -915,6 +918,8 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     prismCool: 0,
     gargoyleDir: -1,
     gargoyleColor: 1,
+    gargoyleLayers: 1,
+    gargoyleFlicker: false,
     prismRays: [],
     lensShifts: 0,
     prismShots: 0,
@@ -924,6 +929,7 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     fizzUsed: false,
     fizzTimer: 0,
     alembicDir: -1,
+    alembicRoom: 0,
     flasks: [],
     flasksThrown: 0,
     acidCured: 0,
@@ -1379,6 +1385,8 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.prismCool = d.prismCool ?? 0;
   w.gargoyleDir = d.gargoyleDir ?? -1;
   w.gargoyleColor = d.gargoyleColor ?? 1;
+  w.gargoyleLayers = d.gargoyleLayers ?? 1;
+  w.gargoyleFlicker = d.gargoyleFlicker ?? false;
   w.prismRays = d.prismRays ?? [];
   w.lensShifts = d.lensShifts ?? 0;
   w.prismShots = d.prismShots ?? 0;
@@ -1388,6 +1396,7 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.fizzUsed = d.fizzUsed ?? false;
   w.fizzTimer = d.fizzTimer ?? 0;
   w.alembicDir = d.alembicDir ?? -1;
+  w.alembicRoom = d.alembicRoom ?? 0;
   w.flasks = d.flasks ?? [];
   w.flasksThrown = d.flasksThrown ?? 0;
   w.acidCured = d.acidCured ?? 0;

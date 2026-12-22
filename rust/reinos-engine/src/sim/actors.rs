@@ -1764,14 +1764,16 @@ impl RealmWorld {
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // One stomp per daze: the blow wakes it up
+            g.stun = if amount >= 2 { g.stun.min(26) } else { (g.stun - 60).max(1) };
         } else if g.kind == GuardianKind::GrandAlembic {
             if g.stun <= 0 {
                 self.text(gx, gy - 14.0, "TOSS A FLASK (X) INTO IT!", fxc::MINT);
                 events.push(RealmEvent::Sfx("goal_locked"));
                 return;
             }
-            g.stun = (g.stun - 60).max(1);
+            // One stomp per daze: the blow gets it back on its feet
+            g.stun = if amount >= 2 { g.stun.min(26) } else { (g.stun - 60).max(1) };
         } else if g.kind == GuardianKind::JackpotWarden {
             // R-30: only a jackpot (all three chest targets dimmed by steel
             // balls, which sets `stun` for that one hit) hurts it
@@ -2728,8 +2730,8 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::ThunderRhino && (g.stun > 0 || g.state == super::savanna::RHINO_SHAKE))
                 || (g.kind == GuardianKind::RoyalHornet && (g.stun > 0 || g.state == super::apiary::HORNET_AWAY))
                 || (g.kind == GuardianKind::SteamNautilus && (g.stun > 0 || g.state == super::caldera::NAUT_AWAY))
-                || (g.kind == GuardianKind::PrismGargoyle && g.stun > 0)
-                || (g.kind == GuardianKind::GrandAlembic && g.stun > 0)
+                || (g.kind == GuardianKind::PrismGargoyle && (g.stun > 0 || g.state == super::citadel::REFORM))
+                || (g.kind == GuardianKind::GrandAlembic && (g.stun > 0 || g.state == super::alchemy::RECOVER))
                 || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE))
                 || (g.kind == GuardianKind::MarbleBust
                     && (g.state == super::plaza::BUST_FALL || g.state == super::plaza::BUST_SURFACE));

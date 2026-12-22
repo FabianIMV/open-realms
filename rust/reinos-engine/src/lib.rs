@@ -14,6 +14,8 @@ pub mod types;
 #[cfg(test)]
 mod reach;
 #[cfg(test)]
+mod reach_tests;
+#[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;
