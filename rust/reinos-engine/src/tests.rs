@@ -4519,6 +4519,7 @@ fn new_orbs_of_the_first_realms_come_after_the_old_pickups() {
 // ----------------------------------------------------------------------------
 
 const SMASH: u32 = 1024;
+const REBUILD: u32 = 2048;
 
 fn tap_smash(w: &mut RealmWorld) {
     run(w, SMASH, 3);
@@ -4568,8 +4569,8 @@ fn the_block_magnet_smashes_the_realm_on_its_own_and_can_rebuild_it() {
     assert!(back.apply_save(&save));
     assert_eq!(back.tiles, w.tiles);
 
-    // Holding the button puts everything back
-    run(&mut w, SMASH, 80);
+    // The button of the pause menu puts everything back
+    run(&mut w, REBUILD, 1);
     run(&mut w, 0, 60);
     assert!(!w.smash.on);
     for i in 0..w.tiles.len() {
@@ -4589,9 +4590,10 @@ fn the_block_magnet_stops_with_a_tap_or_with_a_and_leaves_you_free() {
             tap_smash(&mut w);
             run(&mut w, 0, wait);
             run(&mut w, button, 2);
-            assert!(!w.smash.on, "off at once");
             run(&mut w, 0, 2);
-            assert!(!w.smash.on, "and releasing the button doesn't turn it on");
+            assert!(!w.smash.on, "off as soon as you let go");
+            run(&mut w, 0, 60);
+            assert!(!w.smash.on, "and it stays off");
             let p = &w.player;
             for (x, y) in [(p.x, p.y), (p.x + p.w - 1.0, p.y), (p.x, p.y + p.h - 1.0), (p.x + p.w - 1.0, p.y + p.h - 1.0)] {
                 assert!(!w.solid_at((x / TS) as i32, (y / TS) as i32), "not inside a block after {wait}");
@@ -4629,6 +4631,95 @@ fn the_block_magnet_is_only_for_the_first_realm() {
         tap_smash(&mut w);
         assert!(!w.smash.on, "R-{}", level + 1);
         run(&mut w, SMASH, 90);
+        assert!(!w.smash.on);
+        run(&mut w, REBUILD, 1);
         assert_eq!(w.smash.rebuild, -1);
     }
+}
+
+/// 3.52: held, it smashes while you hold it and every block shakes the phone
+#[test]
+fn holding_the_block_magnet_smashes_and_shakes_until_you_let_go() {
+    let buzzes = |w: &mut RealmWorld, bits: u32, frames: usize| {
+        let mut v = Vec::new();
+        for _ in 0..frames {
+            v.extend(w.step(RealmInput::from_bits(bits), 640.0, 360.0).into_iter().filter_map(|e| match e {
+                RealmEvent::Haptic(k) => Some(k),
+                _ => None,
+            }));
+        }
+        v
+    };
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 30);
+    let held = buzzes(&mut w, SMASH, 600);
+    assert!(w.smash.on && w.smash.held && w.smash.count > 400, "{} blocks", w.smash.count);
+    assert!(held.len() > 60, "{} vibrations in 10 s", held.len());
+    for kind in ["medium", "rigid", "heavy"] {
+        assert!(held.contains(&kind), "dirt, stone and gems feel different: no {kind}");
+    }
+    run(&mut w, 0, 1);
+    assert!(!w.smash.on, "letting go stops it");
+
+    // Pressed again right away, the streak (and the size of the hole) goes on
+    let streak = w.smash.count;
+    run(&mut w, 0, 60);
+    run(&mut w, SMASH, 30);
+    assert!(w.smash.count >= streak);
+    run(&mut w, 0, 400);
+    run(&mut w, SMASH, 1);
+    assert!(w.smash.count < 100, "much later it starts over");
+    run(&mut w, 0, 600);
+    assert!(w.smash.on && !w.smash.held, "a tap goes on by itself");
+
+    // On by itself: hold the button to feel it, let go and it stops
+    run(&mut w, SMASH, 60);
+    assert!(w.smash.on && w.smash.held);
+    run(&mut w, 0, 1);
+    assert!(!w.smash.on);
+
+    // A stops it even with the button down, until it is pressed again
+    run(&mut w, SMASH, 40);
+    run(&mut w, SMASH | A, 2);
+    run(&mut w, SMASH, 60);
+    assert!(!w.smash.on);
+    run(&mut w, 0, 5);
+    assert!(!w.smash.on);
+}
+
+/// 3.52: a phone can't keep up with a sound and a burst of sparks per block
+#[test]
+fn a_long_streak_doesnt_flood_the_phone() {
+    let mut w = build_realm_world(0);
+    run(&mut w, 0, 30);
+    tap_smash(&mut w);
+    let (mut songs, mut song) = (0, w.music);
+    for second in 0..120 {
+        let (mut sounds, mut sparks) = (0, 0);
+        for _ in 0..60 {
+            let ev = w.step(RealmInput::default(), 640.0, 360.0);
+            sounds += ev.iter().filter(|e| matches!(e, RealmEvent::Sfx("gem" | "break_block"))).count();
+            // One by one: the trails of the Prism Star and the wonders, not the magnet
+            sparks += w.fx.iter().filter(|f| (f.kind == fxk::DEBRIS || f.kind == fxk::SPARKLE) && f.n > 1).map(|f| f.n as usize).sum::<usize>();
+            w.fx.clear();
+            w.texts.clear();
+            songs += (w.music != song) as usize;
+            song = w.music;
+        }
+        assert!(sounds <= 7, "{sounds} sounds in second {second}");
+        assert!(sparks < 300, "{sparks} sparks in second {second}");
+    }
+    assert!(songs <= 6, "the song changed {songs} times in two minutes");
+}
+
+/// 3.52: the save of R-1 skips the clean-up of the tiles of other realms
+#[test]
+fn the_first_realm_has_no_tiles_that_need_cleaning_in_its_save() {
+    use tile::*;
+    let w = build_realm_world(0);
+    let cleaned = [
+        FOSSIL, DREAM_SOLID, WAKE_FAINT, FUSE_LIT, EMBER, LAID_RAIL, SWITCH_UP, SWITCH, SWARM_CALM, GEYSER_PLUME, BRITTLE_CORAL,
+        RUBY_ON, RUBY_OFF, EMERALD_ON, EMERALD_OFF, SAPPHIRE_ON, SAPPHIRE_OFF,
+    ];
+    assert!(w.pristine_tiles.iter().all(|t| !cleaned.contains(t) && !crate::sim::fair::is_inflatable(*t)));
 }

@@ -18,7 +18,7 @@ export interface InputState {
   fire: boolean; // X: Herramienta (Taladro / Tinta / Pulso / Gancho / Pausa) — y pescar
   spin: boolean; // Y: Semilla / Color / Polo / Ráfaga / Eco — mantener: volver al santuario
   build: boolean; // 🧱: colocar un bloque
-  smash: boolean; // 🧲: Block Magnet of R-1 (tap: on/off, hold: rebuild the realm)
+  smash: boolean; // 🧲: Block Magnet of R-1 (held: while you hold it, tap: on its own)
 }
 
 export type BgmTrackId =
@@ -2161,8 +2161,7 @@ export interface RealmView {
   /** 3.51: the Block Magnet of R-1 while it is on: blocks smashed, the cell it
    *  flies to and how far around Rumbo it breaks; and the frames its button has
    *  been held (at 75 the realm is rebuilt) */
-  smash: { count: number; col: number; row: number; radius: number } | null;
-  smashHold: number;
+  smash: { count: number; col: number; row: number; radius: number; held: boolean } | null;
   wishStar: { x: number; y: number; landed: boolean; life: number } | null;
   /** 3.41: wonders seen, shower orbs caught and Wishing Stars caught */
   wondersSeen: number;

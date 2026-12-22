@@ -6,6 +6,8 @@
 import { FX_COLORS, FX_KIND, type RealmView } from './types';
 
 const MAX_PARTICLES = 340;
+/** With the Block Magnet on: each one is a call to Skia on every frame */
+const MAX_SMASH_PARTICLES = 150;
 let seed = 0x2f6b1d;
 function rnd(): number {
   seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -14,7 +16,7 @@ function rnd(): number {
 
 export function spawnFx(w: RealmView, kind: number, x: number, y: number, colorIdx: number, n: number): void {
   const color = FX_COLORS[colorIdx] ?? '#ffffff';
-  const room = MAX_PARTICLES - w.particles.length;
+  const room = Math.max(0, (w.smash ? MAX_SMASH_PARTICLES : MAX_PARTICLES) - w.particles.length);
   const count = Math.min(n, room);
   if (kind === FX_KIND.RING) {
     if (room > 0) {

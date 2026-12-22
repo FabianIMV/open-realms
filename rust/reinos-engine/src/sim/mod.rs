@@ -1752,8 +1752,10 @@ impl RealmWorld {
             self.music_candidate = want;
             self.music_hold = 0;
         }
-        // Histéresis para no cortar la música al cruzar un borde
-        if self.music_hold > 40 || want == "boss" || want == "power" || self.music == "power" {
+        // Histéresis para no cortar la música al cruzar un borde. The Block
+        // Magnet crosses them all the time: the song waits until it settles
+        let wait = if self.smash.on { 600 } else { 40 };
+        if self.music_hold > wait || want == "boss" || want == "power" || self.music == "power" {
             self.music = want;
             self.music_hold = 0;
         }

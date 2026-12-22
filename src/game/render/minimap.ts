@@ -1,6 +1,6 @@
 // ============================================================================
 // Minimapa con niebla de guerra: imagen de 1 px por tile, regenerada sólo
-// cuando cambian los tiles o lo explorado (y como máximo cada medio segundo).
+// cuando cambian los tiles o lo explorado, unas pocas filas por cuadro.
 // ============================================================================
 
 import { AlphaType, ColorType, Skia, type SkImage } from '@shopify/react-native-skia';
@@ -232,18 +232,25 @@ const SENSE_RGB: Record<number, [number, number, number]> = {
 };
 
 interface Cache {
+  /** World the image is of, and its state when the painting started */
+  world: RealmView;
   key: string;
   image: SkImage | null;
-  frame: number;
   pixels: Uint8Array;
+  /** Next row to paint, and the state it is being painted with (-1: done) */
+  row: number;
+  painting: string;
 }
 let cache: Cache | null = null;
+/** The map is painted again in about half a second, a few rows per frame:
+ *  all at once, the game stuttered while the blocks were breaking */
+const REPAINT_FRAMES = 30;
 
-export function minimapPixels(w: RealmView, out?: Uint8Array): Uint8Array {
+export function minimapPixels(w: RealmView, out?: Uint8Array, from = 0, to = w.mapRows): Uint8Array {
   // 3.32: only the realm's rows (R-1 keeps its houses' rooms under them)
   const px = out ?? new Uint8Array(w.cols * w.mapRows * 4);
   const sensing = w.upgrades.veinSense;
-  for (let r = 0; r < w.mapRows; r++) {
+  for (let r = from; r < to; r++) {
     const er = Math.floor(r / EXPLORE_CELL);
     for (let c = 0; c < w.cols; c++) {
       const i = (r * w.cols + c) * 4;
@@ -282,16 +289,36 @@ export function minimapPixels(w: RealmView, out?: Uint8Array): Uint8Array {
   return px;
 }
 
-export function getMinimap(w: RealmView): SkImage | null {
-  const key = `${w.realm}:${w.cols}:${w.tileVersion}:${w.exploredVersion}:${w.upgrades.veinSense ? 1 : 0}`;
-  if (cache && cache.key === key) return cache.image;
-  if (cache && cache.image && w.frame - cache.frame < 30 && cache.key.startsWith(`${w.realm}:${w.cols}:`)) return cache.image;
-  const pixels = minimapPixels(w, cache?.pixels.length === w.cols * w.mapRows * 4 ? cache.pixels : undefined);
-  const image = Skia.Image.MakeImage(
-    { width: w.cols, height: w.mapRows, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul },
-    Skia.Data.fromBytes(pixels),
-    w.cols * 4
-  );
-  cache = { key, image, frame: w.frame, pixels };
+function makeImage(w: RealmView, pixels: Uint8Array): SkImage | null {
+  const data = Skia.Data.fromBytes(pixels);
+  const image = Skia.Image.MakeImage({ width: w.cols, height: w.mapRows, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul }, data, w.cols * 4);
+  data.dispose();
   return image;
+}
+
+export function getMinimap(w: RealmView): SkImage | null {
+  const key = `${w.tileVersion}:${w.exploredVersion}:${w.upgrades.veinSense ? 1 : 0}`;
+  if (!cache || cache.world !== w) {
+    cache?.image?.dispose();
+    const pixels = minimapPixels(w);
+    cache = { world: w, key, image: makeImage(w, pixels), pixels, row: -1, painting: '' };
+    return cache.image;
+  }
+  if (cache.row < 0) {
+    if (cache.key === key) return cache.image;
+    cache.row = 0;
+    cache.painting = key;
+  }
+  const to = Math.min(w.mapRows, cache.row + Math.ceil(w.mapRows / REPAINT_FRAMES));
+  minimapPixels(w, cache.pixels, cache.row, to);
+  cache.row = to;
+  if (to >= w.mapRows) {
+    // The pictures already drawn keep their own hold of the old image
+    const old = cache.image;
+    cache.image = makeImage(w, cache.pixels) ?? old;
+    if (cache.image !== old) old?.dispose();
+    cache.key = cache.painting;
+    cache.row = -1;
+  }
+  return cache.image;
 }

@@ -57,6 +57,13 @@ fn diff(cur: &[u8], base: &[u8]) -> String {
     let n = cur.len().min(base.len());
     let mut i = 0;
     while i < n {
+        // Most of the map is untouched: skip it four cells at a time
+        while i + 4 <= n && word(cur, i) == word(base, i) {
+            i += 4;
+        }
+        if i == n {
+            break;
+        }
         if cur[i] == base[i] {
             i += 1;
             continue;
@@ -81,6 +88,10 @@ fn diff(cur: &[u8], base: &[u8]) -> String {
         i += len;
     }
     s
+}
+
+fn word(v: &[u8], i: usize) -> u32 {
+    u32::from_ne_bytes([v[i], v[i + 1], v[i + 2], v[i + 3]])
 }
 
 fn bit(s: &str, i: usize) -> bool {
@@ -179,9 +190,12 @@ impl RealmWorld {
         for &(c, r, _) in &self.bent_folds {
             tiles[r as usize * self.cols + c as usize] = tile::FOLD;
         }
+        // R-1 has none of the tiles below, and the Block Magnet can leave its map
+        // full of holes: going over all of it five times made the game stutter
+        let scan = if self.realm == RealmId::Roots { 0 } else { tiles.len() };
         // R-24: fossils turn back into scarabs on load: their stone isn't saved
         // R-25: the dream and waking layers are saved with your eyes open
-        for t in tiles.iter_mut() {
+        for t in tiles[..scan].iter_mut() {
             if *t == tile::FOSSIL {
                 *t = tile::AIR;
             } else if *t == tile::DREAM_SOLID {
@@ -201,7 +215,7 @@ impl RealmWorld {
         }
         // R-17: las mechas encendidas o consumidas se guardan enteras y las
         // brasas de la palmera, apagadas
-        for (i, t) in tiles.iter_mut().enumerate() {
+        for (i, t) in tiles[..scan].iter_mut().enumerate() {
             if *t == tile::FUSE_LIT {
                 *t = tile::FUSE;
             } else if *t == tile::EMBER {
@@ -210,7 +224,7 @@ impl RealmWorld {
         }
         // R-18: los rieles tendidos se recogen y las agujas vuelven a como
         // estaban
-        for (i, t) in tiles.iter_mut().enumerate() {
+        for (i, t) in tiles[..scan].iter_mut().enumerate() {
             if *t == tile::LAID_RAIL {
                 *t = tile::AIR;
             } else if *t == tile::SWITCH_UP || *t == tile::SWITCH {
@@ -281,7 +295,7 @@ impl RealmWorld {
         }
         // R-35..R-37: calmed swarms, active geyser plumes and stained glass
         // polarity are transient (restored cleanly from realm state on load)
-        for (i, t) in tiles.iter_mut().enumerate() {
+        for (i, t) in tiles[..scan].iter_mut().enumerate() {
             if let Some(&p) = self.pristine_tiles.get(i) {
                 if *t == tile::SWARM_CALM {
                     *t = tile::SWARM;
@@ -302,7 +316,7 @@ impl RealmWorld {
             }
         }
         // R-29: the air in the inflatables isn't saved
-        for (i, t) in tiles.iter_mut().enumerate() {
+        for (i, t) in tiles[..scan].iter_mut().enumerate() {
             if let Some(&p) = self.pristine_tiles.get(i) {
                 if crate::sim::fair::is_inflatable(p) {
                     *t = p;

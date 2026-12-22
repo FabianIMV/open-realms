@@ -149,7 +149,8 @@ export function readTouches(l: ControlLayout, touches: ReadonlyArray<{ x: number
       ['spin', reach(l.spin, auxHalo)],
       ['build', reach(l.build, auxHalo)],
     ];
-    if (smash) cands.push(['smash', reach(l.smash, auxHalo)]);
+    // Held to smash, the thumb drifts with the shaking: it takes more to let go
+    if (smash) cands.push(['smash', reach(l.smash, auxHalo * (prev.smash ? 1.3 : 1))]);
     let best: keyof InputState | null = null;
     let bestD = 1;
     for (const [k, d] of cands) {

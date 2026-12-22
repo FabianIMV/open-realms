@@ -40,6 +40,8 @@ interface Props {
   saves: boolean[];
   onResume: () => void;
   onRestart: () => void;
+  /** 3.52: puts back every block of the realm (only R-1, with its Block Magnet) */
+  onRebuild: (() => void) | null;
   onOpenMap: () => void;
   onSelectRealm: (idx: number) => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
@@ -60,6 +62,7 @@ export const PauseModal: React.FC<Props> = ({
   saves,
   onResume,
   onRestart,
+  onRebuild,
   onOpenMap,
   onSelectRealm,
   onUpdateSettings,
@@ -122,6 +125,21 @@ export const PauseModal: React.FC<Props> = ({
           {tr('🏠 SAVE & QUIT')}
         </Text>
       </Pressable>
+      {onRebuild && (
+        <Pressable
+          style={styles.btn}
+          onPress={() =>
+            Alert.alert(tr('Rebuild the realm'), tr('Every broken block comes back. You keep your orbs and everything you found.'), [
+              { text: tr('Cancel'), style: 'cancel' },
+              { text: tr('Rebuild'), onPress: onRebuild },
+            ])
+          }
+        >
+          <Text style={[styles.btnTxt, { fontSize: btnFont }]} numberOfLines={1} adjustsFontSizeToFit>
+            {tr('🧱 REBUILD BLOCKS')}
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 

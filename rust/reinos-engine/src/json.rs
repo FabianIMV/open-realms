@@ -986,10 +986,9 @@ impl RealmWorld {
             j.int(r as i64);
             j.ch(',');
             j.int(self.smash_radius() as i64);
+            j.ch(',');
+            j.int(self.smash.held as i64);
             j.raw("],");
-        }
-        if self.smash.hold > 24 {
-            j.kint("smashHold", self.smash.hold as i64);
         }
         if let Some((x, y)) = self.wisp {
             let (tx, ty) = self.wisp_target().unwrap_or((x, y));

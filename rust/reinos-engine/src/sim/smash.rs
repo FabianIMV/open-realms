@@ -1,23 +1,31 @@
 // ============================================================================
 // Block Magnet (3.51), only in R-1: an "admin" power with its own button (bit
-// 1024). A tap turns it on and Rumbo flies on his own, through anything, to the
-// next block that can be broken, and smashes everything around him. Hard
-// blocks (gems, crystal, ore, stone) pull more than dirt, and the longer the
-// streak, the wider the hole. The arrows only steer it. Another tap, or A,
-// turns it off.
+// 1024). While it is on Rumbo flies on his own, through anything, to the next
+// block that can be broken, and smashes everything around him. Hard blocks
+// (gems, crystal, ore, stone) pull more than dirt, and the longer the streak,
+// the wider the hole. The arrows only steer it.
 //
-// Holding the button puts back every block of the realm, so nobody can ruin a
-// saved game with it. It never breaks the ground under shrines, villagers,
-// chests, doors, totems, the portal or the guardian. Nothing here is saved:
-// the holes are ordinary changed tiles.
+// 3.52: hold the button and it smashes while you hold it, and every block
+// shakes the phone (more the harder it is). A tap leaves it on by itself:
+// another tap, or A, turns it off.
+//
+// The pause menu puts back every block of the realm (bit 2048), so nobody can
+// ruin a saved game with it. It never breaks the ground under shrines,
+// villagers, chests, doors, totems, the portal or the guardian. Nothing here is
+// saved: the holes are ordinary changed tiles.
 // ============================================================================
 
 use crate::types::*;
 
-/// Frames to hold the button to rebuild the realm
-pub const REBUILD_HOLD: i32 = 75;
-/// A press shorter than this is a tap
-const TAP: i32 = 24;
+/// A press up to this long is a tap: it stays on by itself
+const TAP: i32 = 18;
+/// Turned on again this soon, the streak goes on
+const STREAK_KEEP: u64 = 240;
+/// Frames between two sounds, bursts of sparks and "+orbs" texts. A phone can't
+/// keep up with one of each per block
+const SOUND_GAP: u64 = 10;
+const SPARK_GAP: u64 = 4;
+const TEXT_GAP: u64 = 20;
 /// Rows that come back on each frame of the rebuild
 const REBUILD_ROWS: i32 = 4;
 /// Pixels per frame
@@ -46,6 +54,10 @@ impl RealmWorld {
         let released = !input.smash && self.smash.prev;
         self.smash.prev = input.smash;
         let at_home = self.home_room_at(self.pcx(), self.pcy()) >= 0;
+        if input.rebuild && !self.cleared && self.player.death_timer == 0 && self.smash.rebuild < 0 {
+            self.smash_rebuild(events, at_home);
+            return;
+        }
         if self.cleared || self.player.death_timer > 0 || at_home {
             self.smash.hold = -1;
             self.smash.on = false;
@@ -56,23 +68,21 @@ impl RealmWorld {
             self.prev_jump = true;
             self.smash_stop(events);
         }
-        if pressed {
-            // The tap that turns it off doesn't turn it on again when released
+        if pressed && self.smash.rebuild < 0 {
+            // It starts at once. When it was already on, letting go turns it off
             self.smash.hold = if self.smash.on { TAP } else { 0 };
-            if self.smash.on {
-                self.smash_stop(events);
+            if !self.smash.on {
+                self.smash_start(events);
             }
+            self.smash.held = true;
         }
         if input.smash && self.smash.hold >= 0 {
             self.smash.hold += 1;
-            if self.smash.hold >= REBUILD_HOLD {
-                self.smash.hold = -1;
-                self.smash_rebuild(events);
-            }
         }
-        if released {
-            if (0..=TAP).contains(&self.smash.hold) && self.smash.rebuild < 0 {
-                self.smash_start(events);
+        if released && self.smash.hold >= 0 {
+            self.smash.held = false;
+            if self.smash.on && self.smash.hold > TAP {
+                self.smash_stop(events);
             }
             self.smash.hold = -1;
         }
@@ -81,7 +91,10 @@ impl RealmWorld {
     fn smash_start(&mut self, events: &mut Vec<RealmEvent>) {
         self.smash_mark_floors();
         self.smash.target = None;
-        self.smash.count = 0;
+        if self.smash.ended == 0 || self.frame > self.smash.ended + STREAK_KEEP {
+            self.smash.count = 0;
+        }
+        self.smash.orbs = 0;
         self.smash.on = true;
         self.fishing = None;
         let p = &mut self.player;
@@ -93,13 +106,17 @@ impl RealmWorld {
         p.drill_up = 0;
         let (x, y) = (self.pcx(), self.pcy());
         self.fx(fxk::RING, x, y, fxc::GOLD, 18);
-        self.show_hint("BLOCK MAGNET! Arrows steer it • A stops it • hold SMASH to rebuild the realm", 260);
+        self.show_hint("BLOCK MAGNET! Hold SMASH to feel every block • tap it and it goes on its own • arrows steer", 260);
         events.extend([RealmEvent::Sfx("magnet_launch"), RealmEvent::Haptic("heavy")]);
     }
 
     /// Turns it off and leaves the player where there is room to stand
     fn smash_stop(&mut self, events: &mut Vec<RealmEvent>) {
+        self.smash_tell_orbs();
         self.smash.on = false;
+        self.smash.held = false;
+        self.smash.hold = -1;
+        self.smash.ended = self.frame;
         self.smash.target = None;
         self.smash_make_room();
         self.player.vx = 0.0;
@@ -166,7 +183,7 @@ impl RealmWorld {
                 continue;
             }
             // Look near first: the whole map only when there is nothing around
-            for reach in [9, 24, i32::MAX / 4] {
+            for reach in [9, 24, 64, i32::MAX / 4] {
                 let (c, r) = (pc.round() as i32, pr.round() as i32);
                 let (c0, c1) = ((c - reach).max(1), (c + reach).min(self.cols as i32 - 2));
                 let (r0, r1) = ((r - reach).max(1), (r + reach).min(self.rows as i32 - 2));
@@ -220,7 +237,7 @@ impl RealmWorld {
         }
         let Some((tc, tr)) = self.smash.target else {
             self.smash_stop(events);
-            self.show_hint("Nothing left to break! Hold SMASH to rebuild the realm", 300);
+            self.show_hint("Nothing left to break! PAUSE has a button to rebuild the realm", 300);
             return;
         };
         let (dx, dy) = (tc as f32 * TS + 16.0 - self.pcx(), tr as f32 * TS + 16.0 - self.pcy());
@@ -261,57 +278,99 @@ impl RealmWorld {
         let (c, r) = ((self.pcx() / TS).floor() as i32, (self.pcy() / TS).floor() as i32);
         let reach = self.smash_radius();
         let mut broke = 0;
-        let mut orbs = 0;
+        let orbs_before = self.orbs;
+        // The hardest one gives the sparks and the vibration
+        let mut top = (-1.0, tile::AIR, 0.0, 0.0);
         for rr in r - reach..=r + reach {
             for cc in c - reach..=c + reach {
                 // Round corners from 5x5 up
                 if reach > 1 && (cc - c).abs() + (rr - r).abs() > reach + 1 {
                     continue;
                 }
-                if self.smash_pull(cc, rr).is_none() {
-                    continue;
-                }
+                let Some(pull) = self.smash_pull(cc, rr) else { continue };
                 let i = rr as usize * self.cols + cc as usize;
                 let t = self.tiles[i];
                 self.set_tile(cc, rr, tile::AIR);
                 self.set_paint(cc, rr, paint::NONE);
                 self.tile_damage[i] = 0;
                 broke += 1;
+                if pull > top.0 {
+                    top = (pull, t, cc as f32 * TS + 16.0, rr as f32 * TS + 16.0);
+                }
                 match t {
                     tile::VEIN | tile::GEM_VEIN => self.vein_reward(events, t, cc, rr),
-                    tile::CRYSTAL => orbs += 3,
-                    tile::ORE => orbs += 1,
+                    tile::CRYSTAL => {
+                        self.orbs += 3;
+                        self.score += 150;
+                    }
+                    tile::ORE => {
+                        self.orbs += 1;
+                        self.score += 50;
+                    }
                     _ => {}
                 }
-                if broke <= 3 {
-                    let (x, y) = (cc as f32 * TS + 16.0, rr as f32 * TS + 16.0);
-                    self.fx(fxk::DEBRIS, x, y, super::tools::tile_fx(t), 4);
-                }
             }
+        }
+        self.smash.orbs += self.orbs - orbs_before;
+        if self.frame >= self.smash.told + TEXT_GAP {
+            self.smash_tell_orbs();
         }
         if broke == 0 {
             return;
         }
         self.smash.count += broke;
         self.drill_breaks += broke;
-        self.orbs += orbs;
-        self.score += orbs * 50;
         self.player.blocks = (self.player.blocks + broke).min(self.player.max_blocks);
-        self.shake = self.shake.max(2.0);
-        // Many blocks a second: one sound every few frames is enough
-        if self.frame.saturating_sub(self.smash.sound) >= 6 {
+        let held = self.smash.held;
+        self.shake = self.shake.max(if held { 3.0 } else { 2.0 });
+        let (pull, t, x, y) = top;
+        let gems = pull >= 4.0;
+        if self.frame >= self.smash.spark + SPARK_GAP {
+            self.smash.spark = self.frame;
+            self.fx(fxk::DEBRIS, x, y, super::tools::tile_fx(t), 6 + broke.min(6) as u8);
+            if gems {
+                self.fx(fxk::SPARKLE, x, y, fxc::GOLD, 4);
+            }
+        }
+        if self.frame >= self.smash.sound + SOUND_GAP {
             self.smash.sound = self.frame;
-            events.push(RealmEvent::Sfx(if orbs > 0 { "gem" } else { "break_block" }));
-            events.push(RealmEvent::Haptic("light"));
+            events.push(RealmEvent::Sfx(if gems { "gem" } else { "break_block" }));
+        }
+        // With the button held you feel what breaks; on its own, just a hum
+        let (gap, buzz) = match (held, pull) {
+            (true, p) if p >= 4.0 => (5, "heavy"),
+            (true, p) if p > 0.0 => (5, "rigid"),
+            (true, _) => (5, "medium"),
+            (false, p) if p >= 4.0 => (8, "medium"),
+            _ => (8, "light"),
+        };
+        if self.frame >= self.smash.buzz + gap {
+            self.smash.buzz = self.frame;
+            events.push(RealmEvent::Haptic(buzz));
         }
     }
 
+    /// One text for all the orbs since the last one
+    fn smash_tell_orbs(&mut self) {
+        if self.smash.orbs <= 0 {
+            return;
+        }
+        let (x, y) = (self.pcx(), self.player.y - 26.0);
+        self.text(x, y, &format!("+{} ●", self.smash.orbs), fxc::GOLD);
+        self.smash.orbs = 0;
+        self.smash.told = self.frame;
+    }
+
     /// Starts to put back every block the map had
-    fn smash_rebuild(&mut self, events: &mut Vec<RealmEvent>) {
+    fn smash_rebuild(&mut self, events: &mut Vec<RealmEvent>, at_home: bool) {
         self.smash.on = false;
+        self.smash.held = false;
+        self.smash.hold = -1;
         self.smash.target = None;
         self.smash.rebuild = self.rows as i32 - 1;
-        self.smash_go_to_shrine();
+        if !at_home {
+            self.smash_go_to_shrine();
+        }
         self.show_hint("The realm is whole again!", 220);
         events.extend([RealmEvent::Sfx("portal"), RealmEvent::Haptic("success")]);
     }

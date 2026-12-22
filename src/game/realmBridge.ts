@@ -44,6 +44,8 @@ export interface RealmSession {
   alive: boolean;
   /** true si se continuó una partida guardada */
   loaded: boolean;
+  /** 3.52: the next step puts back every block of R-1 */
+  rebuild?: boolean;
 }
 
 interface Snapshot {
@@ -442,7 +444,6 @@ interface StepDelta {
   wonderOrbs?: number[];
   wisp?: number[];
   smash?: number[];
-  smashHold?: number;
   wishStar?: number[];
   wondersSeen?: number;
   showerOrbs?: number;
@@ -948,7 +949,6 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     wonderOrbs: [],
     wisp: null,
     smash: null,
-    smashHold: 0,
     wishStar: null,
     wondersSeen: 0,
     showerOrbs: 0,
@@ -1436,8 +1436,7 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
     w.wishStar = st && st.length >= 4 ? { x: st[0], y: st[1], landed: st[2] > 0, life: st[3] } : null;
   }
   const sm = d.smash;
-  w.smash = sm && sm.length >= 4 ? { count: sm[0], col: sm[1], row: sm[2], radius: sm[3] } : null;
-  w.smashHold = d.smashHold ?? 0;
+  w.smash = sm && sm.length >= 4 ? { count: sm[0], col: sm[1], row: sm[2], radius: sm[3], held: sm[4] === 1 } : null;
   w.wondersSeen = d.wondersSeen ?? 0;
   w.showerOrbs = d.showerOrbs ?? 0;
   w.wishStars = d.wishStars ?? 0;
@@ -1588,7 +1587,12 @@ export function teleportRealmSession(session: RealmSession, shrineIndex: number)
 
 export function stepRealmSession(session: RealmSession, input: InputState, viewW: number, viewH: number, assist = false): GameEvent[] {
   if (!session.alive) return [];
-  const raw = session.engine.step(session.handle, packInputBits(input, assist), viewW, viewH);
+  let bits = packInputBits(input, assist);
+  if (session.rebuild) {
+    bits |= 2048;
+    session.rebuild = false;
+  }
+  const raw = session.engine.step(session.handle, bits, viewW, viewH);
   const d = JSON.parse(raw) as StepDelta;
   if (typeof d.frame !== 'number') return [];
   applyDelta(session.world, d);
