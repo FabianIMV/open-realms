@@ -2848,7 +2848,8 @@ pub enum RealmEvent {
     Cleared {
         realm_index: usize,
         score: i32,
-        orbs: i32,
+        /// 3.49: orbs earned since this run last went through the portal
+        new_orbs: i32,
         relics: i32,
         explored_pct: u32,
         time_frames: u64,
@@ -3202,6 +3203,11 @@ pub struct RealmWorld {
     pub cleared: bool,
     pub clear_timer: i32,
     pub request_next: bool,
+    /// 3.49: the bonus and the orbs this run has already paid through the
+    /// portal, and the frame of its first exit (0: it never left)
+    pub exit_paid: i32,
+    pub exit_orbs: i32,
+    pub exit_time: u64,
     pub prev_jump: bool,
     pub prev_fire: bool,
     pub prev_spin: bool,

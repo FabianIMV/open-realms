@@ -673,6 +673,10 @@ impl RealmWorld {
         if self.fury_wins > 0 {
             kv("fury", format!("{},{}", self.fury_wins, self.fury_best));
         }
+        // 3.49 (optional): what this run already paid through the portal
+        if self.exit_paid > 0 {
+            kv("exit", format!("{},{},{}", self.exit_paid, self.exit_orbs, self.exit_time));
+        }
         // 3.32/3.33: what's in the realm's houses (optional keys)
         if self.home.enabled {
             out.push_str(&self.home.to_text());
@@ -719,6 +723,15 @@ impl RealmWorld {
             let mut parts = v.split(',');
             self.fury_wins = parts.next().and_then(|x| x.parse().ok()).unwrap_or(0).max(0);
             self.fury_best = parts.next().and_then(|x| x.parse().ok()).unwrap_or(0).max(0);
+        }
+        // 3.49 (optional): bonus and orbs already paid, time of the first exit
+        if let Some(v) = map.get("exit") {
+            let f: Vec<u64> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 3 {
+                self.exit_paid = i32::try_from(f[0]).unwrap_or(i32::MAX);
+                self.exit_orbs = i32::try_from(f[1]).unwrap_or(i32::MAX);
+                self.exit_time = f[2];
+            }
         }
         let rs: usize = num(map.get("respawn")).unwrap_or(0);
         if rs < self.shrines.len() {

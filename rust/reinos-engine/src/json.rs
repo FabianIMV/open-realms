@@ -505,6 +505,7 @@ impl RealmWorld {
         j.kint("secretsFound", self.secrets_found as i64);
         j.kint("chestsOpened", self.chests_opened as i64);
         j.kb("portalOpen", self.portal_open);
+        j.kb("portalNear", self.at_portal());
         j.kint("respawnShrine", self.respawn_shrine as i64);
         j.kb("cleared", self.cleared);
         j.kint("clearTimer", self.clear_timer as i64);
@@ -1776,7 +1777,7 @@ impl RealmWorld {
                 RealmEvent::Cleared {
                     realm_index,
                     score,
-                    orbs,
+                    new_orbs,
                     relics,
                     explored_pct,
                     time_frames,
@@ -1786,7 +1787,7 @@ impl RealmWorld {
                     j.raw("{\"type\":\"realm_cleared\",");
                     j.kint("realmIndex", *realm_index as i64);
                     j.kint("score", *score as i64);
-                    j.kint("orbs", *orbs as i64);
+                    j.kint("newOrbs", *new_orbs as i64);
                     j.kint("relics", *relics as i64);
                     j.kint("exploredPct", *explored_pct as i64);
                     j.kint("timeFrames", *time_frames as i64);

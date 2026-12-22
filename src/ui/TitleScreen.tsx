@@ -108,7 +108,7 @@ export const TitleScreen: React.FC<Props> = ({
                 <Text style={styles.cardClear}>
                   {(rec?.medal ?? 0) > 0 ? `${MEDAL_ICON[rec!.medal]} ` : ''}
                   {rec?.fury ? '🔥 ' : ''}
-                  {tr(saves[idx] ? '▶ CONTINUE' : rec?.cleared ? '👑 BEATEN' : '▶ PLAY')}
+                  {tr(saves[idx] ? (rec?.cleared ? '👑 CONTINUE' : '▶ CONTINUE') : rec?.cleared ? '👑 BEATEN' : '▶ PLAY')}
                 </Text>
               </View>
               <Text style={styles.cardTitle}>{tr(meta.name)}</Text>

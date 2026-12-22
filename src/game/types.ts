@@ -521,7 +521,8 @@ export type GameEvent =
       type: 'realm_cleared';
       realmIndex: number;
       score: number;
-      orbs: number;
+      /** 3.49: orbs earned since this run last left the realm */
+      newOrbs: number;
       relics: number;
       exploredPct: number;
       timeFrames: number;
@@ -1653,7 +1654,8 @@ export interface RealmView {
   brawlWins: number;
   secrets: SecretView[];
   decor: DecorView[];
-  portal: { x: number; y: number; open: boolean };
+  /** near (3.49): you stand at it and ▲ goes in */
+  portal: { x: number; y: number; open: boolean; near: boolean };
   fragmentsNeeded: number;
   relicsTotal: number;
   guardianName: string;

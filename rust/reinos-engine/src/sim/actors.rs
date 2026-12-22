@@ -1811,7 +1811,7 @@ impl RealmWorld {
             if self.fury {
                 self.win_fury(events, gx, gy);
             } else {
-                self.show_hint("GUARDIAN DEFEATED! Enter the shrine's portal", 400);
+                self.show_hint("GUARDIAN DEFEATED! Press ▲ at the shrine's portal when you're ready to leave", 400);
             }
             events.extend([
                 RealmEvent::Sfx("boss_defeat"),

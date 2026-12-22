@@ -137,11 +137,14 @@ export function updateHome(kept: string | undefined, fromEngine: string | undefi
   return mergeHome(kept, fromEngine);
 }
 
+/** The realm was left through its portal. 3.49: a run can leave more than once;
+ *  the engine sends only the orbs earned since its last exit (`newOrbs`) and
+ *  always the time of its first exit, so nothing is counted twice. */
 export function recordRealmClear(
   prog: SaveProgress,
   realmIndex: number,
   score: number,
-  orbs: number,
+  newOrbs: number,
   relics: number,
   exploredPct: number,
   timeFrames: number,
@@ -151,7 +154,7 @@ export function recordRealmClear(
   return {
     ...prog,
     highScore: Math.max(prog.highScore, score),
-    totalOrbs: prog.totalOrbs + orbs,
+    totalOrbs: prog.totalOrbs + newOrbs,
     lastRealmIndex: realmIndex,
     realms: {
       ...prog.realms,

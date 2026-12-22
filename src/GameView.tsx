@@ -258,7 +258,7 @@ export const GameView: React.FC = () => {
           progressRef.current,
           ev.realmIndex,
           ev.score,
-          ev.orbs,
+          ev.newOrbs,
           ev.relics,
           ev.exploredPct,
           ev.timeFrames,
@@ -266,14 +266,13 @@ export const GameView: React.FC = () => {
         );
         progressRef.current = updated;
         setProgress(updated);
-        void saveProgress(updated);
         noteOutfits(updated);
-        // Reino completado: la próxima vez empieza de cero
-        void clearRealmSave(ev.realmIndex);
-        markSave(ev.realmIndex, false);
+        // 3.49: the run goes on when you come back. It is saved right away, in
+        // case the app closes on the clear screen
+        persistRef.current();
       }
     }
-  }, [markSave, noteOutfits]);
+  }, [noteOutfits]);
 
   const launchRealm = useCallback(
     (idx: number, saveData: string | null = null) => {
@@ -295,7 +294,7 @@ export const GameView: React.FC = () => {
           return;
         }
       }
-      // 3.32: the houses' furniture lives in the progress (clearing a realm keeps it)
+      // 3.32: the houses' furniture lives in the progress (starting a realm over keeps it)
       const pr = progressRef.current;
       applyHomeData(next, pr.home, homeProgress(pr.stats, pr.achievements.length));
       homeVersionRef.current = next.world.home?.textVersion ?? 0;

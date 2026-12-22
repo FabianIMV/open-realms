@@ -790,7 +790,7 @@ export const ES: Record<string, string> = {
   "LOWER THE TIDE (Y) WHILE IT SWIMS!": "¡BAJA LA MAREA (Y) MIENTRAS NADA!",
   "FREEZE ITS POND (WINTER) BEFORE IT CHARGES!": "¡CONGELA SU CHARCA (INVIERNO) ANTES DE QUE EMBISTA!",
   "The guardian is enraged! (PHASE 2)": "¡El guardián se enfurece! (FASE 2)",
-  "GUARDIAN DEFEATED! Enter the shrine's portal": "¡GUARDIÁN DERROTADO! Entra al portal del santuario",
+  "GUARDIAN DEFEATED! Press ▲ at the shrine's portal when you're ready to leave": "¡GUARDIÁN DERROTADO! Pulsa ▲ en el portal del santuario cuando quieras salir",
   "WRONG COLOR": "OTRO COLOR",
   // Engine: sim/brawl.rs
   "Time's up! Go back to the totem and press ▲ to try again": "¡Se acabó el tiempo! Vuelve al tótem y pulsa ▲ para reintentar",
@@ -1653,6 +1653,9 @@ export const ES: Record<string, string> = {
   "▲: REMATCH": "▲: REVANCHA",
   "▲: COMBAT CHALLENGE": "▲: DESAFÍO DE COMBATE",
   "▲: REMATCH GONG": "▲: GONG DE LA REVANCHA",
+  "▲: ENTER THE PORTAL": "▲: ENTRAR AL PORTAL",
+  "NEXT MEDAL: {0}": "PRÓXIMA MEDALLA: {0}",
+  "GOLD MEDAL: nothing left to find!": "MEDALLA DE ORO: ¡no queda nada por encontrar!",
   "X: FISH": "X: PESCAR",
   "ACHIEVEMENT! ": "¡LOGRO! ",
   "You've bought everything! Thanks.": "¡Ya me compraste todo! Gracias.",
@@ -1690,6 +1693,9 @@ export const ES: Record<string, string> = {
   "NATIVE RUST": "RUST NATIVO",
   "COLOR:": "COLOR:",
   "REALM COMPLETE!": "¡REINO COMPLETADO!",
+  "This game is saved: come back whenever you want": "Esta partida queda guardada: vuelve cuando quieras",
+  "A: NEXT REALM": "A: SIGUIENTE REINO",
+  "B: KEEP PLAYING HERE": "B: SEGUIR JUGANDO AQUÍ",
   // Client: src/ui/AchievementsModal.tsx
   "🏆 ACHIEVEMENTS {0}/{1}": "🏆 LOGROS {0}/{1}",
   "Chests {0} • Blocks {1} • Purchases {2} • Quests {3} • Guardians {4} • Challenges {5}": "Cofres {0} • Bloques {1} • Compras {2} • Misiones {3} • Guardianes {4} • Desafíos {5}",
@@ -1710,6 +1716,7 @@ export const ES: Record<string, string> = {
   "Tap a track to listen • original 4-channel chiptune": "Toca un tema para escucharlo • chiptune original de 4 canales",
   // Client: src/ui/PauseModal.tsx
   "▶ CONTINUE": "▶ CONTINUAR",
+  "👑 CONTINUE": "👑 CONTINUAR",
   "Restart realm": "Reiniciar reino",
   "You start this realm from scratch and its saved game is deleted.": "Empiezas este reino desde cero y se borra su partida guardada.",
   "Cancel": "Cancelar",

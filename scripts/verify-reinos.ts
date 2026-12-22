@@ -10,7 +10,7 @@ import { jsEngine } from '../src/engine/jsEngine';
 import { ACHIEVEMENTS, AchievementTracker } from '../src/game/achievements';
 import { BEASTS, GUARDIANS, beastInfo, beastSprite, sanitizeBestiary, speciesSeen } from '../src/game/bestiary';
 import { buildGameAtlas } from '../src/game/sprites/gameAtlas';
-import { medalChecks, realmMedal } from '../src/game/medals';
+import { medalChecks, nextMedal, realmMedal } from '../src/game/medals';
 import {
   DEFAULT_OUTFIT,
   NATURALIST_SPECIES,
@@ -32,10 +32,11 @@ import {
   destroyRealmSession,
   homeProgress,
   fragmentsCollected,
+  saveRealmSession,
   stepRealmSession,
   teleportRealmSession,
 } from '../src/game/realmBridge';
-import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, decodeBackup, encodeBackup, mergeProgress, sanitizeProgress, updateHome } from '../src/storage/saveStorage';
+import { DEFAULT_PROGRESS, DEFAULT_SETTINGS, decodeBackup, encodeBackup, mergeProgress, recordRealmClear, sanitizeProgress, updateHome } from '../src/storage/saveStorage';
 import { MUSIC_TRACKS } from '../src/audio/trackList';
 import { MEDAL_NAME } from '../src/game/medals';
 import { getLang, hasTranslation, setLang, tr, trf } from '../src/i18n';
@@ -3775,6 +3776,66 @@ for (let i = 0; i < REALM_COUNT; i++) {
   Engine.pe_debug(s.handle, 5, (Math.floor(far.x / REALM_TILE) << 16) | Math.round(far.y / REALM_TILE));
   for (let f = 0; f < 6; f++) stepRealmSession(s, input(), 700, 360);
   check(!w.fury && w.guardian?.defeated === true && w.portal.open, `${w.code}: alejarse calma la furia`);
+  destroyRealmSession(s);
+}
+
+// 3.49: the portal is entered with ▲ and the run goes on when you come back.
+// Fast travel used to end the realm at once: the portal stands on a shrine
+type ClearEvent = Extract<GameEvent, { type: 'realm_cleared' }>;
+for (let i = 0; i < REALM_COUNT; i++) {
+  const s = createRealmSession(i, jsEngine);
+  const w = s.world;
+  const cleared = (evs: GameEvent[]) => evs.filter((e): e is ClearEvent => e.type === 'realm_cleared');
+  const steps = (session: typeof s, n: number, p: Partial<InputState> = {}) => {
+    const evs: GameEvent[] = [];
+    for (let f = 0; f < n; f++) evs.push(...stepRealmSession(session, input(p), 700, 360));
+    return evs;
+  };
+  Engine.pe_debug(s.handle, 1, 0);
+  Engine.pe_debug(s.handle, 4, 37);
+  steps(s, 5);
+  const shrine = w.shrines.findIndex((q) => q.x === w.portal.x && q.y === w.portal.y);
+  teleportRealmSession(s, shrine);
+  const closed = [...steps(s, 10), ...steps(s, 1, { up: true })];
+  check(shrine >= 0 && !w.portal.near && !w.cleared && cleared(closed).length === 0, `${w.code}: ▲ at the closed portal does nothing`);
+  Engine.pe_debug(s.handle, 10, 0);
+  steps(s, 5, { up: true });
+  teleportRealmSession(s, shrine);
+  const wait = [...steps(s, 20, { up: true }), ...steps(s, 280)];
+  check(w.portal.open && w.portal.near && !w.cleared && cleared(wait).length === 0, `${w.code}: fast travel to the portal's shrine doesn't end the realm`);
+  const orbs = w.orbs;
+  const first = cleared(steps(s, 1, { up: true }));
+  check(w.cleared && first.length === 1 && first[0].newOrbs === orbs, `${w.code}: ▲ at the portal ends it (${orbs} orbs)`);
+
+  // On the clear screen the run is saved; it loads back at the open portal
+  steps(s, 30);
+  const data = saveRealmSession(s);
+  const back = createRealmSession(i, jsEngine, data);
+  steps(back, 30);
+  const b = back.world;
+  check(back.loaded && !b.cleared && b.portal.near && b.guardian?.defeated === true && b.orbs === orbs, `${w.code}: coming back, the run goes on at the open portal`);
+  const second = cleared(steps(back, 1, { up: true }));
+  const record = (p: SaveProgress, e: ClearEvent) => recordRealmClear(p, e.realmIndex, e.score, e.newOrbs, e.relics, e.exploredPct, e.timeFrames, e.secrets);
+  if (first.length === 1 && second.length === 1) {
+    const one = record(DEFAULT_PROGRESS, first[0]);
+    const two = record(one, second[0]);
+    check(
+      two.totalOrbs === one.totalOrbs && two.highScore === one.highScore && two.realms[i].bestTimeFrames === one.realms[i].bestTimeFrames && second[0].timeFrames === first[0].timeFrames,
+      `${w.code}: leaving twice pays once (${two.totalOrbs} orbs, ${two.highScore} points)`
+    );
+  } else check(false, `${w.code}: leaves the realm twice`);
+  if (i === 0) {
+    const next = nextMedal(w);
+    check(next?.tier === 2 && next.missing.length === 2 && next.missing[0].startsWith('Relics 0/'), `the clear screen says what silver still needs (${next?.missing.join(', ')})`);
+    // B stays in the realm, A asks for the next one
+    steps(back, 60);
+    steps(back, 1, { run: true });
+    check(!b.cleared && !b.requestNext && b.portal.near, 'clear screen: B keeps playing here');
+    steps(s, 30);
+    steps(s, 1, { jump: true });
+    check(w.cleared && w.requestNext, 'clear screen: A goes on to the next realm');
+  }
+  destroyRealmSession(back);
   destroyRealmSession(s);
 }
 {

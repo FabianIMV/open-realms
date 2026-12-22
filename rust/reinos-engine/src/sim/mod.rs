@@ -74,6 +74,10 @@ pub const COYOTE: i32 = 6;
 pub const BUFFER: i32 = 7;
 pub const MAGNET_LAUNCH: f32 = 18.0;
 pub const RETURN_HOLD_FRAMES: i32 = 100;
+/// 3.49, clear screen: A and B answer from CLEAR_MIN frames on; at CLEAR_MAX it
+/// goes on to the next realm by itself
+pub const CLEAR_MIN: i32 = 40;
+pub const CLEAR_MAX: i32 = 600;
 
 pub fn paint_fx(color: u8) -> u8 {
     match color {
@@ -624,8 +628,15 @@ impl RealmWorld {
                 let sy = self.portal_y - 90.0 - ((self.clear_timer as f32) * 0.3).cos() * 30.0;
                 self.fx(fxk::BURST, sx, sy, c, 16);
             }
-            if self.clear_timer > 260 {
-                self.request_next = true;
+            // 3.49: the clear screen waits for you to read it. A goes on to the
+            // next realm (it goes on by itself in the end) and B keeps playing here
+            // (`request_next` lasts one step: the client loads the realm once)
+            let ready = self.clear_timer > CLEAR_MIN;
+            self.request_next = (ready && jump_pressed) || self.clear_timer == CLEAR_MAX;
+            if ready && run_pressed && !self.request_next {
+                self.cleared = false;
+                self.clear_timer = 0;
+                events.push(RealmEvent::Sfx("portal"));
             }
             self.update_camera(view_w, view_h);
             return events;
@@ -792,8 +803,16 @@ impl RealmWorld {
         // Entorno: agua, oxígeno, enredaderas, zonas
         self.physics(&mut events, input, jump_pressed);
 
-        // Peligros, girasoles, santuarios, portal
-        if self.hazards_and_landmarks(&mut events) {
+        // Peligros, girasoles, santuarios
+        self.hazards_and_landmarks(&mut events);
+
+        // 3.49: the portal is entered on purpose: a fresh ▲ standing at it, and
+        // not while ▲ aims a tool, a block or the Super Drill
+        if up_pressed
+            && !(run_pressed || input.fire || input.spin || input.build)
+            && self.at_portal()
+        {
+            self.enter_portal(&mut events);
             return events;
         }
 
@@ -1491,8 +1510,53 @@ impl RealmWorld {
         }
     }
 
-    /// Devuelve true si el reino se completó este frame.
-    fn hazards_and_landmarks(&mut self, events: &mut Vec<RealmEvent>) -> bool {
+    /// 3.49: you stand at the open portal and ▲ would take you out (the client
+    /// shows its sign with this same rule). Climbing, swimming or jumping, ▲
+    /// keeps its other meaning.
+    pub fn at_portal(&self) -> bool {
+        self.portal_open
+            && !self.cleared
+            && (self.pcx() - self.portal_x).abs() < 36.0
+            && (self.player.y + self.player.h - self.portal_y).abs() < 48.0
+            && self.player.on_ground
+            && !self.player.climbing
+            && self.player.death_timer <= 0
+            && self.active_brawl.is_none()
+            && self.possess_kind == 0
+    }
+
+    /// Leaves the realm. The run goes on when you come back, so each exit only
+    /// pays what the run's earlier exits didn't: the realm's bonus and its orbs
+    /// count once, and its time is the one of the first exit.
+    fn enter_portal(&mut self, events: &mut Vec<RealmEvent>) {
+        self.cleared = true;
+        self.clear_timer = 0;
+        if self.exit_paid == 0 {
+            self.exit_time = self.frame;
+        }
+        let bonus = 5000 + self.relics_collected * 1000 + self.secrets_found * 500;
+        self.score += (bonus - self.exit_paid).max(0);
+        self.exit_paid = self.exit_paid.max(bonus);
+        let new_orbs = (self.orbs - self.exit_orbs).max(0);
+        self.exit_orbs = self.exit_orbs.max(self.orbs);
+        self.fail_trial();
+        events.extend([
+            RealmEvent::Sfx("stage_clear"),
+            RealmEvent::Haptic("success"),
+        ]);
+        events.push(RealmEvent::Cleared {
+            realm_index: self.level_index,
+            score: self.score,
+            new_orbs,
+            relics: self.relics_collected,
+            explored_pct: self.explored_pct(),
+            time_frames: self.exit_time,
+            secrets: self.secrets_found,
+            chests: self.chests_opened,
+        });
+    }
+
+    fn hazards_and_landmarks(&mut self, events: &mut Vec<RealmEvent>) {
         let feet_c = (self.pcx() / TS).floor() as i32;
         let feet_r = ((self.player.y + self.player.h - 2.0) / TS).floor() as i32;
         let center_t = self.tile_at(feet_c, feet_r);
@@ -1575,32 +1639,6 @@ impl RealmWorld {
                 }
             }
         }
-
-        if self.portal_open
-            && (self.pcx() - self.portal_x).abs() < 36.0
-            && (self.player.y + self.player.h - self.portal_y).abs() < 48.0
-        {
-            self.cleared = true;
-            self.clear_timer = 0;
-            self.score += 5000 + self.relics_collected * 1000 + self.secrets_found * 500;
-            self.fail_trial();
-            events.extend([
-                RealmEvent::Sfx("stage_clear"),
-                RealmEvent::Haptic("success"),
-            ]);
-            events.push(RealmEvent::Cleared {
-                realm_index: self.level_index,
-                score: self.score,
-                orbs: self.orbs,
-                relics: self.relics_collected,
-                explored_pct: self.explored_pct(),
-                time_frames: self.frame,
-                secrets: self.secrets_found,
-                chests: self.chests_opened,
-            });
-            return true;
-        }
-        false
     }
 
     fn explore(&mut self) {

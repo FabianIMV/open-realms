@@ -488,9 +488,225 @@ fn guardian_wakes_and_portal_clears_realm() {
 
     let (portal_x, portal_y) = (w.portal_x, w.portal_y);
     place_on(&mut w, portal_x, portal_y);
-    let evs = run(&mut w, 0, 2);
+    run(&mut w, 0, 10);
+    assert!(!w.cleared, "3.49: standing at the portal doesn't end the realm");
+    let evs = run(&mut w, UP, 1);
     assert!(w.cleared);
     assert!(evs.iter().any(|e| matches!(e, RealmEvent::Cleared { .. })));
+}
+
+/// 3.49: a realm with its guardian beaten and the portal's shrine active
+fn realm_with_open_portal(level: usize) -> (RealmWorld, usize) {
+    let mut w = build_realm_world(level);
+    run(&mut w, 0, 20);
+    let g = w.guardian.as_mut().unwrap();
+    g.defeated = true;
+    g.active = false;
+    g.hp = 0;
+    w.portal_open = true;
+    let shrine = w
+        .shrines
+        .iter()
+        .position(|s| s.x == w.portal_x && s.y == w.portal_y)
+        .expect("the portal stands on a shrine");
+    w.shrines[shrine].active = true;
+    (w, shrine)
+}
+
+fn exits(evs: &[RealmEvent]) -> Vec<(i32, i32, u64)> {
+    evs.iter()
+        .filter_map(|e| match e {
+            RealmEvent::Cleared { score, new_orbs, time_frames, .. } => Some((*score, *new_orbs, *time_frames)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn fast_travel_to_the_portal_shrine_never_clears_but_up_does_in_every_realm() {
+    for level in 0..REALM_COUNT {
+        let code = level + 1;
+        let (mut w, shrine) = realm_with_open_portal(level);
+        // Holding ▲ from before the trip is not a press at the portal
+        run(&mut w, UP, 5);
+        assert!(w.teleport_to_shrine(shrine));
+        run(&mut w, UP, 30);
+        assert!(!w.cleared, "R-{code}: a ▲ held from before doesn't go in");
+        let evs = run(&mut w, 0, 90);
+        assert!(!w.cleared && exits(&evs).is_empty(), "R-{code}: fast travel doesn't clear");
+        assert!(w.at_portal(), "R-{code}: you land where ▲ goes in");
+        let evs = run(&mut w, UP, 1);
+        assert!(w.cleared, "R-{code}: ▲ goes in");
+        assert_eq!(exits(&evs).len(), 1);
+    }
+}
+
+#[test]
+fn respawning_at_the_portal_shrine_never_clears() {
+    for level in 0..REALM_COUNT {
+        let (mut w, shrine) = realm_with_open_portal(level);
+        assert!(w.teleport_to_shrine(shrine));
+        run(&mut w, 0, 5);
+        w.player.invuln = 0;
+        w.player.hp = 1;
+        w.hurt_player(&mut Vec::new(), 0.0);
+        assert!(w.player.death_timer > 0);
+        run(&mut w, UP, 200);
+        assert_eq!(w.player.death_timer, 0);
+        assert_eq!(w.respawn_shrine, shrine);
+        assert!(!w.cleared, "R-{}: waking up at the portal doesn't clear", level + 1);
+    }
+}
+
+#[test]
+fn a_closed_portal_ignores_up() {
+    let (mut w, shrine) = realm_with_open_portal(0);
+    w.guardian.as_mut().unwrap().defeated = false;
+    w.portal_open = false;
+    assert!(w.teleport_to_shrine(shrine));
+    run(&mut w, 0, 10);
+    let evs = run(&mut w, UP, 1);
+    assert!(!w.at_portal() && !w.cleared && exits(&evs).is_empty());
+}
+
+#[test]
+fn up_at_the_portal_keeps_its_other_meanings() {
+    let (mut w, shrine) = realm_with_open_portal(0);
+    assert!(w.teleport_to_shrine(shrine));
+    run(&mut w, 0, 10);
+    // Aiming the drill, the vine or a block up, and the Super Drill (B + ▲)
+    for bits in [UP | X, UP | Y, UP | B] {
+        w.player.dash_cooldown = 0;
+        w.player.invuln = 90;
+        run(&mut w, bits, 1);
+        assert!(!w.cleared, "▲ with another button ({bits}) doesn't go in");
+        run(&mut w, 0, 90);
+        let (x, y) = (w.portal_x, w.portal_y);
+        place_on(&mut w, x, y);
+        run(&mut w, 0, 5);
+    }
+    // In the air ▲ is no portal press
+    run(&mut w, A, 6);
+    assert!(!w.player.on_ground);
+    run(&mut w, UP, 1);
+    assert!(!w.cleared);
+    // On a vine grown at the portal ▲ climbs
+    let (x, y) = (w.portal_x, w.portal_y);
+    place_on(&mut w, x, y);
+    let (c, r) = ((x / TS) as i32, (y / TS) as i32);
+    for k in 1..=4 {
+        w.set_tile(c, r - k, tile::VINE);
+    }
+    run(&mut w, 0, 10);
+    run(&mut w, UP, 2);
+    assert!(w.player.climbing && !w.cleared, "▲ on a vine climbs");
+}
+
+#[test]
+fn nothing_else_listens_to_up_at_the_portal() {
+    // The portal reaches 36 px to each side: villagers, doors, totems and
+    // gongs answer ▲ only outside of it, so one press does one thing
+    for level in 0..REALM_COUNT {
+        let w = build_realm_world(level);
+        let far = |x: f32, y: f32, reach: f32| {
+            assert!(
+                (x - w.portal_x).abs() >= 36.0 + reach || (y - w.portal_y).abs() >= 96.0,
+                "R-{}: something else answers ▲ at the portal ({x}, {y})",
+                level + 1
+            );
+        };
+        w.npcs.iter().for_each(|n| far(n.x, n.y, 52.0));
+        w.home.doors.iter().filter(|d| d.0 > 0.0).for_each(|d| far(d.0, d.1, 20.0));
+        w.brawls.iter().for_each(|b| far(b.x, b.y, 34.0));
+        far(w.gong_x, w.gong_y, 34.0);
+    }
+}
+
+#[test]
+fn a_run_goes_on_after_the_portal_and_pays_only_once() {
+    let (mut w, shrine) = realm_with_open_portal(0);
+    let chest = 0;
+    w.chests[chest].opened = true;
+    w.chests_opened = 1;
+    w.relics_collected = 2;
+    w.secrets[0].found = true;
+    w.secrets_found = 1;
+    w.orbs = 80;
+    w.quest.as_mut().unwrap().state = 1;
+    assert!(w.teleport_to_shrine(shrine));
+    run(&mut w, 0, 10);
+    let score = w.score;
+    let frame = w.frame + 1;
+    let evs = run(&mut w, UP, 1);
+    assert_eq!(exits(&evs), vec![(score + 5000 + 2000 + 500, 80, frame)]);
+
+    // The save made on the clear screen comes back at the portal, not cleared
+    run(&mut w, 0, 100);
+    let mut w2 = build_realm_world(0);
+    assert!(w2.apply_save(&w.to_save_string()));
+    run(&mut w2, 0, 30);
+    assert!(!w2.cleared && !w2.request_next && w2.portal_open && w2.gong_ready());
+    assert!(w2.guardian.as_ref().unwrap().defeated);
+    assert!(w2.chests[chest].opened && w2.secrets[0].found);
+    assert_eq!((w2.chests_opened, w2.relics_collected, w2.secrets_found, w2.orbs), (1, 2, 1, 80));
+    assert_eq!(w2.quest.as_ref().unwrap().state, 1);
+    assert!(w2.at_portal());
+
+    // Leaving again pays nothing, and the time is still the first exit's
+    let before = w2.score;
+    let evs = run(&mut w2, UP, 1);
+    assert_eq!(exits(&evs), vec![(before, 0, frame)]);
+
+    // Only what is new since then counts (and spent orbs don't count twice)
+    let mut w3 = build_realm_world(0);
+    assert!(w3.apply_save(&w2.to_save_string()));
+    run(&mut w3, 0, 30);
+    w3.orbs = 95;
+    w3.relics_collected = 3;
+    let evs = run(&mut w3, UP, 1);
+    assert_eq!(exits(&evs), vec![(before + 1000, 15, frame)]);
+
+    // A save from before 3.49 has no `exit` line: its first exit pays in full
+    let old: String = w.to_save_string().lines().filter(|l| !l.starts_with("exit=")).map(|l| format!("{l}\n")).collect();
+    let mut w4 = build_realm_world(0);
+    assert!(w4.apply_save(&old));
+    assert_eq!((w4.exit_paid, w4.exit_orbs, w4.exit_time), (0, 0, 0));
+    run(&mut w4, 0, 30);
+    assert_eq!(exits(&run(&mut w4, UP, 1))[0].1, 80);
+}
+
+#[test]
+fn the_clear_screen_goes_on_with_a_and_stays_with_b() {
+    let clear = || {
+        let (mut w, shrine) = realm_with_open_portal(0);
+        assert!(w.teleport_to_shrine(shrine));
+        run(&mut w, 0, 10);
+        run(&mut w, UP, 1);
+        assert!(w.cleared);
+        w
+    };
+    let mut w = clear();
+    run(&mut w, A, 5);
+    assert!(!w.request_next, "the button you were pressing doesn't skip the screen");
+    run(&mut w, 0, 60);
+    run(&mut w, A, 1);
+    assert!(w.request_next);
+    run(&mut w, A, 1);
+    assert!(!w.request_next, "it asks for the next realm once");
+
+    let mut w = clear();
+    run(&mut w, 0, 60);
+    run(&mut w, B, 1);
+    assert!(!w.cleared && !w.request_next, "B keeps playing here");
+    run(&mut w, 0, 700);
+    assert!(!w.cleared && !w.request_next && w.at_portal());
+
+    let mut w = clear();
+    let asked = (0..700).filter(|_| {
+        run(&mut w, 0, 1);
+        w.request_next
+    });
+    assert_eq!(asked.count(), 1, "nobody touches anything: it goes on by itself");
 }
 
 #[test]

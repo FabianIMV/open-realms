@@ -18,6 +18,7 @@ import {
   type SkRect,
 } from '@shopify/react-native-skia';
 import { tr as tl, trf } from '../../i18n';
+import { MEDAL_NAME, nextMedal } from '../medals';
 import { fragmentsCollected } from '../realmBridge';
 import { isSolidTile, LIGHT_RADIUS, PAINT, POMPA, REALM_TILE, T, type RealmView } from '../types';
 import { bgShader, getRenderAssets, outfitImage, type RenderAssets, type SpriteFrame } from './assets';
@@ -6376,6 +6377,13 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     drawNpcBubble(c, w, font);
     c.restore();
   }
+  // 3.49: the sign of the open portal
+  if (w.portal.near) {
+    c.save();
+    c.translate(-Math.round(cx0) + shakeX, -Math.round(cy0) + shakeY);
+    drawPortalSign(c, w, font);
+    c.restore();
+  }
 
   // Compañera luciérnaga (Imán de Orbes): brilla incluso en la oscuridad
   if (w.upgrades.orbMagnet) drawCompanion(c, w);
@@ -6812,6 +6820,27 @@ function drawFish(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH:
     batch.center(`o_fish_${kind}${Math.floor((t + i * 5) / 10) % 2}${right ? '_l' : ''}`, x, y, 2);
   }
   batch.flush(c);
+}
+
+/** 3.49: while ▲ goes in, what the next medal still needs, so you know it
+ *  before you leave. At the foot of the portal: over it the HUD would hide it */
+function drawPortalSign(c: SkCanvas, w: RealmView, font: SkFont | null | undefined): void {
+  const s = 0.42;
+  const next = nextMedal(w);
+  const head = '▲: ENTER THE PORTAL';
+  const goal = next ? trf('NEXT MEDAL: {0}', tl(MEDAL_NAME[next.tier])) : 'GOLD MEDAL: nothing left to find!';
+  const lines = [goal, ...(next?.missing ?? [])];
+  const bw = Math.max(textWidth(font, head, s), ...lines.map((l) => textWidth(font, l, s))) + 20;
+  const bh = 22 + lines.length * 12;
+  const bx = Math.round(w.portal.x - bw / 2);
+  const by = Math.round(w.portal.y + 12);
+  rrect(c, bx, by, bw, bh, 6, '#0f172a');
+  stroke.setAntiAlias(true);
+  stroke.setColor(col('#38bdf8'));
+  stroke.setStrokeWidth(2);
+  c.drawRRect(Skia.RRectXY(Skia.XYWHRect(bx, by, bw, bh), 6, 6), stroke);
+  text(c, font, head, bx + 10, by + 14, '#7dd3fc', s);
+  lines.forEach((l, i) => text(c, font, l, bx + 10, by + 28 + i * 12, i === 0 ? '#fde047' : '#f8fafc', s));
 }
 
 function drawNpcBubble(c: SkCanvas, w: RealmView, font: SkFont | null | undefined): void {
@@ -8620,7 +8649,7 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
   }
 
   // Pista
-  if (w.hintTimer > 0 && w.hint) {
+  if (w.hintTimer > 0 && w.hint && !w.cleared) {
     const sc = 0.44;
     const lines = wrap(font, w.hint, viewW - 80, sc);
     const hw = Math.min(viewW - 40, Math.max(...lines.map((l) => textWidth(font, l, sc))) + 24);
@@ -8637,17 +8666,26 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
   if (w.cleared) {
     const k = Math.min(1, w.clearTimer / 40);
     fill.setColor(col('#05030f'));
-    fill.setAlphaf(0.55 * k);
+    fill.setAlphaf(0.7 * k);
     c.drawRect(Skia.XYWHRect(0, 0, viewW, viewH), fill);
     fill.setAlphaf(1);
-    const title = 'REALM COMPLETE!';
-    text(c, font, title, viewW / 2 - textWidth(font, title, 0.9) / 2, viewH / 2 - 40, '#fde047', 0.9);
+    const line = (l: string, y: number, hex: string, s: number) => text(c, font, l, viewW / 2 - textWidth(font, l, s) / 2, y, hex, s);
+    line('REALM COMPLETE!', viewH / 2 - 52, '#fde047', 0.9);
     const stats = [
       trf('SCORE {0}', w.score),
       trf('RELICS {0}/{1}   SECRETS {2}/{3}', w.relics, w.relicsTotal, w.secretsFound, w.secrets.length),
       trf('CHESTS {0}/{1}   ORBS {2}', w.chestsOpened, w.chests.length, w.orbs),
     ];
-    stats.forEach((l, i) => text(c, font, l, viewW / 2 - textWidth(font, l, 0.5) / 2, viewH / 2 + i * 18, '#f8fafc', 0.5));
+    stats.forEach((l, i) => line(l, viewH / 2 - 26 + i * 16, '#f8fafc', 0.5));
+    // 3.49: what the next medal still needs, and that you can come back for it
+    const next = nextMedal(w);
+    line(next ? trf('NEXT MEDAL: {0}', tl(MEDAL_NAME[next.tier])) : 'GOLD MEDAL: nothing left to find!', viewH / 2 + 34, '#fde047', 0.5);
+    next?.missing.forEach((l, i) => line(l, viewH / 2 + 50 + i * 14, '#fdba74', 0.46));
+    line('This game is saved: come back whenever you want', viewH / 2 + 104, '#86efac', 0.42);
+    if (w.clearTimer > 40) {
+      line('A: NEXT REALM', viewH / 2 + 126, '#7dd3fc', 0.5);
+      line('B: KEEP PLAYING HERE', viewH / 2 + 142, '#7dd3fc', 0.5);
+    }
   }
 }
 

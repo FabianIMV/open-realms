@@ -107,6 +107,8 @@ interface StepDelta {
   secretsFound: number;
   chestsOpened: number;
   portalOpen: boolean;
+  /** 3.49: ▲ would take you through the portal */
+  portalNear?: boolean;
   respawnShrine: number;
   cleared: boolean;
   clearTimer: number;
@@ -585,7 +587,7 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     furyBest: 0,
     secrets: snap.secrets.map(([x, y, w, h]) => ({ x, y, w, h, found: false })),
     decor: snap.decor.map(([kind, x, y]) => ({ kind, x, y })),
-    portal: { x: snap.portalX, y: snap.portalY, open: false },
+    portal: { x: snap.portalX, y: snap.portalY, open: false, near: false },
     fragmentsNeeded: snap.fragmentsNeeded,
     relicsTotal: snap.relicsTotal,
     guardianName: snap.guardianName,
@@ -1018,6 +1020,7 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.secretsFound = d.secretsFound;
   w.chestsOpened = d.chestsOpened;
   w.portal.open = d.portalOpen;
+  w.portal.near = d.portalNear ?? false;
   w.respawnShrine = d.respawnShrine;
   w.cleared = d.cleared;
   w.clearTimer = d.clearTimer;
@@ -1510,9 +1513,10 @@ export function createRealmSession(levelIndex: number, engine: EngineBackend, sa
   return { world, handle, engine, alive: true, loaded };
 }
 
-/** Texto de guardado de la partida actual (null si el motor no lo soporta). */
+/** Saved game text of the current run (null if the engine can't). 3.49: also
+ *  on the clear screen: it loads back at the open portal, not cleared. */
 export function saveRealmSession(session: RealmSession): string | null {
-  if (!session.alive || session.world.cleared) return null;
+  if (!session.alive) return null;
   try {
     return session.engine.save(session.handle);
   } catch {
