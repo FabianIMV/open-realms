@@ -10,7 +10,11 @@ import { jsEngine } from '../src/engine/jsEngine';
 import { ACHIEVEMENTS, AchievementTracker } from '../src/game/achievements';
 import { BEASTS, GUARDIANS, beastInfo, beastSprite, sanitizeBestiary, speciesSeen } from '../src/game/bestiary';
 import { buildGameAtlas } from '../src/game/sprites/gameAtlas';
+import { buildBackgrounds } from '../src/game/sprites/backgrounds';
+import { FirstSteps } from '../src/game/firstSteps';
+import { endingDue, firstStepsDue, journeyComplete, journeyTotals, nextOnJourney, realmAction, recommendedRealm } from '../src/game/journey';
 import { medalChecks, realmMedal } from '../src/game/medals';
+import { WORLDS, worldOf, worldProgress, worldRealms, type WorldDef } from '../src/game/worlds';
 import {
   DEFAULT_OUTFIT,
   NATURALIST_SPECIES,
@@ -4254,6 +4258,122 @@ console.log('\n[Casitas en todos los reinos (3.33)]');
     `Casitas: restoring a backup keeps every realm's house from either phone (${(m.home ?? '').replace(/\n/g, ' ')})`
   );
   check(sanitizeProgress({ home: 'home7=1.0\nhome25b=2.0\nhome999=1\nhomex=1\n' }).home === 'home7=1.0\nhome25b=2.0\n', 'Casitas: progress keeps the lines of every realm house (and future ones), nothing else');
+}
+
+// The world map (3.49): every realm is in exactly one world, in the order of
+// the journey; one realm is recommended; the first steps are only for somebody
+// who never played; the ending shows once when every realm is beaten
+console.log('\n[World map, first steps and ending]');
+{
+  const worldProblems = (worlds: WorldDef[]): string[] => {
+    const out: string[] = [];
+    for (const m of REALM_METAS) {
+      const n = worlds.flatMap((w) => w.realms).filter((r) => r.id === m.id).length;
+      if (n !== 1) out.push(`${m.code} is in ${n} worlds`);
+    }
+    const order = worlds.flatMap(worldRealms);
+    if (order.some((v, i) => v < 0 || (i > 0 && v <= order[i - 1]))) out.push('out of order');
+    for (const w of worlds) if (w.realms.length === 0) out.push(`${w.id} is empty`);
+    return out;
+  };
+  const problems = worldProblems(WORLDS);
+  check(problems.length === 0, `Worlds: every realm is in one world and in order (${WORLDS.map((w) => w.realms.length).join('+')}) ${problems.join(', ')}`);
+  const without = WORLDS.map((w, i) => (i === 0 ? { ...w, realms: w.realms.slice(1) } : w));
+  const twice = WORLDS.map((w, i) => (i === 1 ? { ...w, realms: [WORLDS[0].realms[4], ...w.realms] } : w));
+  check(worldProblems(without).includes('R-1 is in 0 worlds') && worldProblems(twice).includes('R-5 is in 2 worlds'), 'Worlds: a realm in no world, or in two, is caught');
+  check(new Set(WORLDS.map((w) => w.id)).size === WORLDS.length && new Set(WORLDS.map((w) => w.name)).size === WORLDS.length, 'Worlds: each has its own id and name');
+  for (const w of WORLDS) for (const t of [w.name, w.line]) check(hasTranslation('es', t), `Worlds: "${t}" is translated`);
+  const atlas = buildGameAtlas();
+  const layers = new Set(buildBackgrounds().map((l) => l.name));
+  const lost = WORLDS.flatMap((w) => [...w.decor, ...w.realms.flatMap((r) => [r.top, r.soil])]).filter((n) => !atlas.frames.has(n));
+  for (const w of WORLDS) if (!layers.has(w.back)) lost.push(w.back);
+  for (let i = 0; i < REALM_COUNT; i++) if (!GUARDIANS.some((g) => g.realm === i && atlas.frames.has(g.sprite))) lost.push(`guardian of ${REALM_METAS[i].code}`);
+  check(lost.length === 0, `Worlds: every sprite of the map exists ${lost.join(',')}`);
+  check(REALM_METAS.every((_, i) => worldRealms(WORLDS[worldOf(i)]).includes(i)), 'Worlds: worldOf finds the world of each realm');
+
+  // Progress with some realms beaten, and the saved games of others
+  const prog = (beaten: number[], patch: Partial<SaveProgress> = {}): SaveProgress =>
+    sanitizeProgress({ realms: Object.fromEntries(beaten.map((i) => [i, { cleared: true, medal: 1 + (i % 3) } as RealmRecord])), ...patch });
+  const saved = (...idx: number[]): boolean[] => Array.from({ length: REALM_COUNT }, (_, i) => idx.includes(i));
+  const all = REALM_METAS.map((_, i) => i);
+  check(recommendedRealm(prog([]), saved()) === 0, 'Recommended realm: a new player starts at R-1');
+  check(recommendedRealm(prog([0], { lastRealmIndex: 4 }), saved(2, 4)) === 4, 'Recommended realm: the last one played, if it has a saved game');
+  check(recommendedRealm(prog([0, 1], { lastRealmIndex: 1 }), saved(7)) === 2, 'Recommended realm: otherwise the first one not beaten');
+  check(recommendedRealm(prog([0, 1, 2], { lastRealmIndex: 9 }), saved(0, 1, 2)) === 3, 'Recommended realm: a beaten realm with a saved game still counts as beaten');
+  check(recommendedRealm(prog([0, 1], { lastRealmIndex: 1 }), saved(0, 1)) === 1 && nextOnJourney(prog([0, 1], { lastRealmIndex: 1 }), saved(0, 1)) === 2, 'Recommended realm: a beaten one can be continued, with the next one beside it');
+  check(nextOnJourney(prog([0], { lastRealmIndex: 4 }), saved(4)) === -1, 'Recommended realm: no second button while it is not beaten');
+  check(nextOnJourney(prog([0, 5, 37], { lastRealmIndex: 37 }), saved(37)) === 1, 'Recommended realm: after the last realm, the next one is the first left behind');
+  check(recommendedRealm(prog(all, { lastRealmIndex: 12 }), saved()) === 12 && nextOnJourney(prog(all, { lastRealmIndex: 12 }), saved()) === -1, 'Recommended realm: with all beaten, the last one played');
+  check(
+    [0, 1, 2, 3].map((i) => realmAction(prog([0, 1]), saved(1, 2), i)).join() === '👑 BEATEN,👑 CONTINUE,▶ CONTINUE,▶ PLAY',
+    'Realm button: a beaten realm with a saved game shows both things'
+  );
+  const wp = worldProgress(WORLDS[0], prog([0, 1, 2, 3]));
+  check(wp.beaten === 4 && wp.total === 5 && wp.bronze === 2 && wp.silver === 1 && wp.gold === 1, 'Worlds: realms beaten and medals are counted');
+
+  check(firstStepsDue(prog([]), saved()), 'First steps: shown to somebody who never played');
+  check(
+    ![prog([3]), prog([], { totalOrbs: 5 }), prog([], { achievements: ['primer_cofre'] }), prog([], { bestiary: { mole: { kills: 1, golden: 0 } } })].some((p) => firstStepsDue(p, saved())) &&
+      !firstStepsDue(prog([]), saved(6)),
+    'First steps: never shown to somebody with progress or a saved game'
+  );
+  check(firstStepsDue(prog([], { seen: { firstSteps: 3 }, totalOrbs: 9 }), saved(0)) && !firstStepsDue(prog([], { seen: { firstSteps: 'done' } }), saved()), 'First steps: they go on where they were left, and never come back once done or skipped');
+  const fx = JSON.parse(readFileSync('scripts/fixtures/saves-3.24.json', 'utf8')) as { progress: Partial<SaveProgress> };
+  const old = sanitizeProgress(fx.progress);
+  check(old.seen === undefined && !firstStepsDue(old, saved()), 'First steps: a player from 3.24 loads and is not coached');
+
+  check(!endingDue(prog(all.slice(1))) && endingDue(prog(all)), 'Ending: due when the last realm is beaten, not before');
+  check(!endingDue(prog(all, { seen: { ending: true } })) && journeyComplete(prog(all, { seen: { ending: true } })), 'Ending: shown by itself once, and still available');
+  check(!endingDue(old), 'Ending: a player from 3.24 with realms left does not get it');
+  const totals = journeyTotals(prog(all, { totalOrbs: 77 }));
+  check(totals.beaten === REALM_COUNT && totals.gold + totals.silver + totals.bronze === REALM_COUNT && totals.orbs === 77, 'Ending: the totals add up');
+
+  const seen = sanitizeProgress({ seen: { ending: true, firstSteps: 2, junk: 1 } as SaveProgress['seen'] }).seen;
+  check(JSON.stringify(seen) === '{"ending":true,"firstSteps":2}' && sanitizeProgress({ seen: 'x' as unknown as SaveProgress['seen'] }).seen === undefined, 'Progress: what was already shown is kept, and anything odd is dropped');
+  const merged = mergeProgress(prog([], { seen: { firstSteps: 0 } }), prog([2], { seen: { ending: true } }));
+  check(merged.seen?.ending === true && merged.seen.firstSteps === 'done', 'Progress: restoring the backup of a player who is past them ends the first steps');
+
+  // The coaching in the real R-1: each step waits for the player to do it
+  const s = createRealmSession(0, jsEngine);
+  const w = s.world;
+  const coach = new FirstSteps();
+  const play = (frames: number, at: (f: number) => Partial<InputState>): void => {
+    for (let f = 0; f < frames; f++) {
+      const i = input(at(f));
+      stepRealmSession(s, i, 700, 360);
+      coach.update(i, w);
+    }
+  };
+  const on = (): string => coach.current?.id ?? '-';
+  play(100, () => ({}));
+  check(on() === '-', 'First steps: they wait for the name of the realm to go');
+  play(400, () => ({}));
+  check(on() === 'move', 'First steps: standing still changes nothing');
+  play(150, (f) => ({ right: f < 60 }));
+  check(on() === 'jump', 'First steps: walking completes the first one');
+  play(200, (f) => ({ right: f < 60 }));
+  check(on() === 'jump', 'First steps: walking does not count as jumping');
+  const did: string[] = [];
+  const doing: Array<(f: number) => Partial<InputState>> = [
+    (f) => ({ jump: f < 12 }),
+    (f) => ({ run: f < 3 }),
+    (f) => ({ jump: f < 12, down: f > 18 && f < 26 }),
+    (f) => ({ fire: f < 3 }),
+  ];
+  for (const d of doing) {
+    play(160, d);
+    did.push(on());
+  }
+  check(did.join() === 'dash,slam,tool,shrine', `First steps: jump, dash, slam and drill (${did.join()})`);
+  play(200, (f) => ({ right: f < 100 }));
+  check(on() === 'shrine' && w.shrines.filter((x) => x.active).length === 1, 'First steps: the shrine of the village does not count');
+  Engine.pe_debug(s.handle, 5, (Math.floor(w.shrines[1].x / REALM_TILE) << 16) | Math.floor(w.shrines[1].y / REALM_TILE));
+  play(200, () => ({}));
+  check(on() === 'map', `First steps: reaching another shrine leads to the map (${on()})`);
+  coach.noteMapOpened();
+  play(200, () => ({}));
+  check(coach.done && coach.current === null, 'First steps: opening the map ends them');
+  destroyRealmSession(s);
 }
 
 console.log('\n[Arranque]');

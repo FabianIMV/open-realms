@@ -1,12 +1,17 @@
-import React from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACHIEVEMENTS } from '../game/achievements';
 import { BEASTS, speciesSeen } from '../game/bestiary';
-import { MEDAL_ICON } from '../game/medals';
+import { hasPlayed, journeyComplete, nextOnJourney, realmAction, realmsBeaten, recommendedRealm } from '../game/journey';
 import { OUTFITS, unlockedOutfits } from '../game/outfits';
-import { REALM_METAS, type SaveProgress } from '../game/types';
-import { tr, trf } from '../i18n';
+import { REALM_COUNT, REALM_METAS, type SaveProgress } from '../game/types';
+import { WORLDS, worldRealms } from '../game/worlds';
+import { tr } from '../i18n';
 import { useLang } from '../i18n/useLang';
+import { JourneyMap } from './JourneyMap';
+import { JourneyWorld } from './JourneyWorld';
+import { PixelButton, PixelText, TOUCH } from './pixelUi';
 
 interface Props {
   visible: boolean;
@@ -20,24 +25,47 @@ interface Props {
   onOpenBestiary: () => void;
   onOpenWardrobe: () => void;
   onOpenMusic: () => void;
+  onOpenEnding: () => void;
   onToggleLanguage: () => void;
 }
 
-function formatTime(frames: number | null): string {
-  if (frames == null) return '--:--';
-  const secs = Math.floor(frames / 60);
-  const m = Math.floor(secs / 60);
-  const s = secs % 60;
-  return `${m}:${s < 10 ? '0' : ''}${s}`;
+const FOOT_H = 54;
+const GAP = 6;
+
+export const TitleScreen: React.FC<Props> = (props) => {
+  // The world being looked at, kept while the settings are open
+  const [world, setWorld] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  if (!props.visible) return null;
+  return (
+    <TitleContent
+      {...props}
+      world={world}
+      picked={picked}
+      onPick={setPicked}
+      onOpenWorld={(w) => {
+        setWorld(w);
+        setPicked(null);
+      }}
+    />
+  );
+};
+
+interface ContentProps extends Props {
+  world: number | null;
+  picked: number | null;
+  onPick: (realmIndex: number) => void;
+  onOpenWorld: (world: number | null) => void;
 }
 
-const FEATURES = ['Villages & NPCs', 'Shop', 'Chests', 'Secrets', 'Fishing', 'Hook', 'Storms', 'Stopping time', 'Rhythm', 'Volcanoes', 'Mirrors', 'Bubbles', 'Lanterns', 'Giant', 'Gravity', 'Scissors', 'Sand', 'Dreams', 'Fireworks', 'Mine carts', 'Bosses', 'Day/night'];
-
-export const TitleScreen: React.FC<Props> = ({
-  visible,
+const TitleContent: React.FC<ContentProps> = ({
   progress,
   engineKind,
   saves,
+  world,
+  picked,
+  onPick,
+  onOpenWorld,
   onStartRealm,
   onNewRealm,
   onOpenSettings,
@@ -45,201 +73,153 @@ export const TitleScreen: React.FC<Props> = ({
   onOpenBestiary,
   onOpenWardrobe,
   onOpenMusic,
+  onOpenEnding,
   onToggleLanguage,
 }) => {
   const lang = useLang();
-  if (!visible) return null;
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const padH = Math.max(insets.left, insets.right, 12);
+  const padT = Math.max(insets.top, 6);
+  const padB = Math.max(insets.bottom - 8, 6);
+  const innerW = width - padH * 2;
+  const bodyH = height - padT - padB - TOUCH - GAP;
+
+  const recommended = recommendedRealm(progress, saves);
+  const recMeta = REALM_METAS[recommended];
+  const next = nextOnJourney(progress, saves);
+  const complete = journeyComplete(progress);
+  const start = (idx: number, fresh = false) => {
+    onOpenWorld(null);
+    if (fresh) onNewRealm(idx);
+    else onStartRealm(idx);
+  };
+
+  let selected = -1;
+  if (world !== null) {
+    const realms = worldRealms(WORLDS[world]);
+    const open = realms.find((i) => !progress.realms[i]?.cleared);
+    selected = picked ?? (realms.includes(recommended) ? recommended : (open ?? realms[0]));
+  }
+
+  const menu = (label: string, name: string, onPress: () => void, color: string, edge: string) => (
+    <PixelButton key={name} label={label} accessibilityLabel={tr(name)} size={8} color={color} edge={edge} onPress={onPress} style={styles.menuBtn} textStyle={styles.menuTxt} />
+  );
+
   return (
-    <View style={styles.overlay}>
-      <View style={styles.topRow}>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{tr(engineKind === 'native' ? '🦀 NATIVE RUST ENGINE' : '🦀 RUST ENGINE (JS) • EXPO GO')}</Text>
-        </View>
-        <View style={styles.topRight}>
-          <Text style={styles.statText}>★ {progress.highScore.toLocaleString()}</Text>
-          <Text style={styles.statText}>● {progress.totalOrbs}</Text>
-          <Pressable style={styles.trophyBtn} onPress={onOpenMusic}>
-            <Text style={styles.gearText}>{tr('🎵 MUSIC')}</Text>
-          </Pressable>
-          <Pressable style={[styles.trophyBtn, styles.wardrobeBtn]} onPress={onOpenWardrobe}>
-            <Text style={styles.gearText}>
-              👕 {unlockedOutfits(progress).length}/{OUTFITS.length}
+    <View style={[styles.overlay, { paddingHorizontal: padH, paddingTop: padT, paddingBottom: padB }]}>
+      <View style={styles.top}>
+        {world === null ? (
+          <View style={styles.logo}>
+            <View>
+              <PixelText size={innerW > 760 ? 20 : 15} numberOfLines={1} style={[styles.logoShadow]}>
+                {tr('OPEN REALMS')}
+              </PixelText>
+              <PixelText size={innerW > 760 ? 20 : 15} numberOfLines={1} style={styles.logoText}>
+                {tr('OPEN REALMS')}
+              </PixelText>
+            </View>
+            <Text allowFontScaling={false} style={styles.scores} numberOfLines={1}>
+              {`★ ${progress.highScore.toLocaleString()}   ● ${progress.totalOrbs.toLocaleString()}   🦀 ${engineKind}`}
             </Text>
-          </Pressable>
-          <Pressable style={[styles.trophyBtn, styles.bookBtn]} onPress={onOpenBestiary}>
-            <Text style={styles.gearText}>
-              📖 {speciesSeen(progress)}/{BEASTS.length}
-            </Text>
-          </Pressable>
-          <Pressable style={styles.trophyBtn} onPress={onOpenAchievements}>
-            <Text style={styles.gearText}>
-              🏆 {progress.achievements.length}/{ACHIEVEMENTS.length}
-            </Text>
-          </Pressable>
-          <Pressable style={styles.trophyBtn} onPress={onToggleLanguage} hitSlop={4}>
-            <Text style={styles.gearText}>🌍 {lang === 'es' ? 'ES' : 'EN'}</Text>
-          </Pressable>
-          <Pressable style={styles.gearBtn} onPress={onOpenSettings}>
-            <Text style={styles.gearText}>{tr('⚙ SETTINGS')}</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      <View style={styles.heroBox}>
-        <Text style={styles.kicker}>{tr('A RUMBO ADVENTURE')}</Text>
-        <Text style={styles.titleShadow}>{tr('OPEN REALMS')}</Text>
-        <Text style={styles.title}>{tr('OPEN REALMS')}</Text>
-        <View style={styles.chips}>
-          {FEATURES.map((f) => (
-            <Text key={f} style={styles.chip}>
-              {tr(f)}
-            </Text>
-          ))}
-        </View>
-      </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.cardsScroll} contentContainerStyle={styles.cardsRow}>
-        {REALM_METAS.map((meta, idx) => {
-          const rec = progress.realms[idx];
-          return (
-            <Pressable key={meta.id} style={({ pressed }) => [styles.card, { borderColor: meta.accent }, pressed && styles.cardPressed]} onPress={() => onStartRealm(idx)}>
-              <View style={styles.cardHeader}>
-                <Text style={[styles.cardCode, { backgroundColor: meta.accent }]}>{meta.code}</Text>
-                <Text style={styles.cardClear}>
-                  {(rec?.medal ?? 0) > 0 ? `${MEDAL_ICON[rec!.medal]} ` : ''}
-                  {rec?.fury ? '🔥 ' : ''}
-                  {tr(saves[idx] ? '▶ CONTINUE' : rec?.cleared ? '👑 BEATEN' : '▶ PLAY')}
-                </Text>
-              </View>
-              <Text style={styles.cardTitle}>{tr(meta.name)}</Text>
-              <Text style={styles.cardTagline} numberOfLines={2}>
-                {tr(meta.tagline)}
+          </View>
+        ) : (
+          <>
+            <PixelButton label={tr('◀ MAP')} size={9} color="#334155" edge="#1e293b" onPress={() => onOpenWorld(null)} />
+            <View style={styles.logo}>
+              <PixelText size={12} numberOfLines={1} adjustsFontSizeToFit style={{ color: WORLDS[world].color }}>
+                {tr(WORLDS[world].name)}
+              </PixelText>
+              <Text allowFontScaling={false} style={styles.line} numberOfLines={2}>
+                {tr(WORLDS[world].line)}
               </Text>
-              <View style={styles.cardFooter}>
-                <Text style={styles.metaPill}>🗺 {rec?.bestExploredPct ?? 0}%</Text>
-                <Text style={styles.metaPill}>🏅 {rec?.bestRelics ?? 0}/5</Text>
-                <Text style={styles.metaPill}>✦ {rec?.bestSecrets ?? 0}</Text>
-                <Text style={styles.metaPill}>⏱ {formatTime(rec?.bestTimeFrames ?? null)}</Text>
-              </View>
-              {saves[idx] && (
-                <Pressable
-                  hitSlop={6}
-                  style={styles.newBtn}
-                  onPress={() =>
-                    Alert.alert(tr('New game'), trf("Start {0} from scratch? This realm's saved game will be deleted.", tr(meta.name)), [
-                      { text: tr('Cancel'), style: 'cancel' },
-                      { text: tr('Start over'), style: 'destructive', onPress: () => onNewRealm(idx) },
-                    ])
-                  }
-                >
-                  <Text style={styles.newBtnTxt}>{tr('↺ NEW GAME')}</Text>
-                </Pressable>
-              )}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+            </View>
+          </>
+        )}
+        {world === null ? (
+          <View style={styles.menu}>
+            {menu('🎵', 'Music', onOpenMusic, '#713f12', '#422006')}
+            {menu(`👕${unlockedOutfits(progress).length}`, 'Wardrobe', onOpenWardrobe, '#831843', '#500724')}
+            {menu(`📖${speciesSeen(progress)}`, 'Bestiary', onOpenBestiary, '#14532d', '#052e16')}
+            {menu(`🏆${progress.achievements.length}`, 'Achievements', onOpenAchievements, '#713f12', '#422006')}
+            {menu(lang === 'es' ? '🌍ES' : '🌍EN', 'Language', onToggleLanguage, '#1e3a8a', '#172554')}
+            {menu('⚙', 'SETTINGS', onOpenSettings, '#334155', '#1e293b')}
+          </View>
+        ) : null}
+      </View>
+
+      {world === null ? (
+        <>
+          <JourneyMap width={innerW} height={bodyH - FOOT_H - GAP} progress={progress} recommended={recommended} onOpenWorld={onOpenWorld} />
+          <View style={styles.foot}>
+            <View style={styles.totals}>
+              <PixelText size={10} style={styles.totalTxt}>
+                {`👑 ${realmsBeaten(progress)}/${REALM_COUNT}`}
+              </PixelText>
+              <Text allowFontScaling={false} style={styles.line} numberOfLines={1}>
+                {tr('Realms beaten')}
+              </Text>
+            </View>
+            <PixelButton
+              label={tr(!hasPlayed(progress, saves) ? '▶ START THE JOURNEY' : saves[recommended] ? realmAction(progress, saves, recommended) : '▶ PLAY')}
+              sub={`${recMeta.code} ${tr(recMeta.name)}`}
+              size={13}
+              color="#16a34a"
+              edge="#14532d"
+              subColor="#dcfce7"
+              style={styles.big}
+              onPress={() => start(recommended)}
+            />
+            <View style={styles.side}>
+              {complete ? (
+                <PixelButton label={tr('★ THE ENDING')} size={9} color="#a16207" edge="#713f12" textColor="#fef9c3" style={styles.sideBtn} onPress={onOpenEnding} />
+              ) : next >= 0 ? (
+                <PixelButton
+                  label={`${tr('NEXT')} ${REALM_METAS[next].code}`}
+                  sub={tr(REALM_METAS[next].name)}
+                  size={9}
+                  color="#1d4ed8"
+                  edge="#1e3a8a"
+                  style={styles.sideBtn}
+                  onPress={() => start(next)}
+                />
+              ) : null}
+            </View>
+          </View>
+        </>
+      ) : (
+        <JourneyWorld
+          width={innerW}
+          height={bodyH}
+          world={world}
+          selected={selected}
+          recommended={recommended}
+          progress={progress}
+          saves={saves}
+          onSelect={onPick}
+          onStart={(idx) => start(idx)}
+          onNewGame={(idx) => start(idx, true)}
+        />
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(6, 9, 19, 0.55)',
-    justifyContent: 'space-between',
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-  },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  badge: {
-    backgroundColor: 'rgba(15, 23, 42, 0.9)',
-    borderWidth: 1,
-    borderColor: '#fb923c',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  badgeText: { color: '#fdba74', fontSize: 10, fontWeight: '900', letterSpacing: 0.6 },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  statText: { color: '#fef08a', fontSize: 12, fontWeight: '900' },
-  gearBtn: {
-    backgroundColor: 'rgba(30, 41, 59, 0.92)',
-    borderWidth: 1,
-    borderColor: '#64748b',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  gearText: { color: '#f8fafc', fontSize: 11, fontWeight: '800' },
-  bookBtn: { backgroundColor: 'rgba(20, 83, 45, 0.92)', borderColor: '#4ade80' },
-  wardrobeBtn: { backgroundColor: 'rgba(131, 24, 67, 0.92)', borderColor: '#f472b6' },
-  trophyBtn: {
-    backgroundColor: 'rgba(113, 63, 18, 0.92)',
-    borderWidth: 1,
-    borderColor: '#facc15',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  newBtn: {
-    marginTop: 5,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: 'rgba(51, 65, 85, 0.9)',
-  },
-  newBtnTxt: { color: '#cbd5e1', fontSize: 9, fontWeight: '900' },
-  heroBox: { alignItems: 'center' },
-  kicker: { color: '#fde047', fontSize: 12, fontWeight: '900', letterSpacing: 4 },
-  titleShadow: {
-    position: 'absolute',
-    top: 19,
-    color: '#7c2d12',
-    fontSize: 40,
-    fontWeight: '900',
-    letterSpacing: 3,
-    transform: [{ translateX: 3 }, { translateY: 3 }],
-  },
-  title: { color: '#ffffff', fontSize: 40, fontWeight: '900', letterSpacing: 3 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 5, marginTop: 4 },
-  chip: {
-    color: '#e0f2fe',
-    fontSize: 9,
-    fontWeight: '800',
-    backgroundColor: 'rgba(14, 116, 144, 0.55)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  // Las tarjetas miden lo que su contenido: el ScrollView no se estira hasta
-  // abajo (antes repartía los datos de cada reino con mucho espacio vacío)
-  cardsScroll: { flexGrow: 0, flexShrink: 0 },
-  cardsRow: { flexGrow: 1, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'stretch' },
-  card: {
-    width: 150,
-    backgroundColor: 'rgba(15, 23, 42, 0.93)',
-    borderRadius: 12,
-    borderWidth: 2,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  },
-  cardPressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  cardCode: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '900',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
-  cardClear: { color: '#fde047', fontSize: 10, fontWeight: '900' },
-  cardTitle: { color: '#f8fafc', fontSize: 12, fontWeight: '900', marginBottom: 2 },
-  cardTagline: { color: '#94a3b8', fontSize: 10, lineHeight: 13, marginBottom: 4 },
-  cardFooter: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', rowGap: 2 },
-  metaPill: { color: '#e2e8f0', fontSize: 9.5, fontWeight: '800' },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(6, 9, 26, 0.8)' },
+  top: { height: TOUCH, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: GAP },
+  logo: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  logoText: { color: '#ffffff' },
+  logoShadow: { position: 'absolute', left: 2, top: 2, color: '#c2410c' },
+  scores: { color: '#fef08a', fontSize: 11, fontWeight: '900', marginTop: 1 },
+  line: { color: '#cbd5e1', fontSize: 10.5, fontWeight: '700' },
+  menu: { flexDirection: 'row', gap: 5 },
+  menuBtn: { paddingHorizontal: 6 },
+  menuTxt: { fontSize: 12, lineHeight: 18, fontWeight: '900', fontFamily: undefined },
+  foot: { height: FOOT_H, marginTop: GAP, flexDirection: 'row', alignItems: 'stretch', gap: 8 },
+  totals: { flex: 1, justifyContent: 'center' },
+  totalTxt: { color: '#fde047' },
+  big: { width: '46%', maxWidth: 420, minWidth: 280 },
+  side: { flex: 1, alignItems: 'flex-end' },
+  sideBtn: { minHeight: FOOT_H, maxWidth: '100%' },
 });

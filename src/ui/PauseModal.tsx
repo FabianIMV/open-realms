@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MEDAL_ICON, MEDAL_NAME, medalChecks, realmMedal } from '../game/medals';
-import { REALM_METAS, type GameSettings, type RealmView } from '../game/types';
+import type { GameSettings, RealmView, SaveProgress } from '../game/types';
 import { LANG_LABEL, LANGS, tr } from '../i18n';
 import { useLang } from '../i18n/useLang';
+import { RealmPicker } from './RealmPicker';
 
 const CONTROL_SCALES: Array<[number, string]> = [
   [1.0, 'NORMAL'],
@@ -34,6 +35,8 @@ interface Props {
   realmIndex: number;
   world: RealmView | null;
   settings: GameSettings;
+  progress: SaveProgress;
+  saves: boolean[];
   onResume: () => void;
   onRestart: () => void;
   onOpenMap: () => void;
@@ -52,6 +55,8 @@ export const PauseModal: React.FC<Props> = ({
   realmIndex,
   world,
   settings,
+  progress,
+  saves,
   onResume,
   onRestart,
   onOpenMap,
@@ -85,8 +90,6 @@ export const PauseModal: React.FC<Props> = ({
   const btnInner = (leftW - 8) / 2 - 18;
   const btnFont = Math.max(9.5, Math.min(12, btnInner / 13));
   const mapLabel = tr(btnInner < 128 ? '🗺 MAP' : '🗺 MAP & SHRINES');
-  const chipsPerRow = wide || rightW < 420 ? 4 : REALM_METAS.length;
-  const realmFont = Math.max(7, Math.min(9.5, ((rightW - 6 * (chipsPerRow - 1)) / chipsPerRow - 11) / 8.6));
 
   const actions = (
     <View style={styles.btnGrid}>
@@ -145,24 +148,7 @@ export const PauseModal: React.FC<Props> = ({
   const realms = (
     <>
       <Text style={styles.sectionLabel}>{tr('SWITCH REALMS INSTANTLY')}</Text>
-      <View style={styles.realmGrid}>
-        {REALM_METAS.map((m, idx) => (
-          <Pressable
-            key={m.id}
-            onPress={() => onSelectRealm(idx)}
-            style={[
-              styles.realmChip,
-              { flexBasis: chipsPerRow === 4 ? '22%' : `${(86 / chipsPerRow).toFixed(1)}%` },
-              idx === realmIndex && { borderColor: m.accent, backgroundColor: '#1e293b' },
-            ]}
-          >
-            <Text style={[styles.realmCode, { color: m.accent }]}>{m.code}</Text>
-            <Text style={[styles.realmChipTxt, { fontSize: realmFont }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
-              {tr(m.name)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <RealmPicker width={rightW} realmIndex={realmIndex} progress={progress} saves={saves} onSelect={onSelectRealm} />
     </>
   );
 
@@ -406,22 +392,6 @@ const styles = StyleSheet.create({
   medalDone: { color: '#86efac' },
   help: { color: '#94a3b8', fontSize: 9.5, lineHeight: 13, marginTop: 8, textAlign: 'center' },
   sectionLabel: { color: '#94a3b8', fontSize: 10, fontWeight: '900', marginTop: 8, marginBottom: 6, letterSpacing: 1 },
-  realmGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 },
-  realmChip: {
-    flexGrow: 1,
-    flexBasis: '22%',
-    minHeight: 48,
-    backgroundColor: '#090f1d',
-    borderWidth: 1.5,
-    borderColor: '#334155',
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  realmCode: { fontSize: 10, fontWeight: '900', marginBottom: 1 },
-  realmChipTxt: { color: '#e2e8f0', fontSize: 9.5, fontWeight: '800', textAlign: 'center' },
   settingsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   toggle: {
     flexGrow: 1,

@@ -11,6 +11,7 @@ import { ArcadeTouchControls } from './controls/ArcadeTouchControls';
 import { getEngine } from './engine/engine';
 import { AchievementTracker } from './game/achievements';
 import { beastSprite } from './game/bestiary';
+import { endingDue, firstStepsDue } from './game/journey';
 import { MEDAL_ICON, MEDAL_NAME } from './game/medals';
 import { OUTFITS, outfitUnlocked, resolveOutfit, unlockedOutfits } from './game/outfits';
 import { setPlayerOutfit } from './game/render/assets';
@@ -54,6 +55,9 @@ import {
 } from './storage/saveStorage';
 import { AchievementsModal } from './ui/AchievementsModal';
 import { BestiaryModal } from './ui/BestiaryModal';
+import { EndingScreen } from './ui/EndingScreen';
+import { FirstStepsOverlay } from './ui/FirstStepsOverlay';
+import { useFirstSteps } from './ui/useFirstSteps';
 import { WardrobeModal } from './ui/WardrobeModal';
 import { MusicRoomModal } from './ui/MusicRoomModal';
 import { PauseModal } from './ui/PauseModal';
@@ -64,6 +68,8 @@ import { WorldMapModal } from './ui/WorldMapModal';
 const FIXED_DT = 1 / 60;
 const AUTOSAVE_STEPS = 1200; // cada 20 s de juego
 const engine = getEngine();
+/** Which side the D-pad is on, for the first steps (the only place that needs it) */
+const PAD_ON_RIGHT = false;
 
 function emptyInput(): InputState {
   return { left: false, right: false, up: false, down: false, jump: false, run: false, fire: false, spin: false, build: false };
@@ -90,6 +96,8 @@ export const GameView: React.FC = () => {
   const [progress, setProgress] = useState<SaveProgress>(DEFAULT_PROGRESS);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [inTitle, setInTitle] = useState(true);
+  // The title screen waits for the saved progress: starting a realm saves it back
+  const [ready, setReady] = useState(false);
   const [realmIndex, setRealmIndex] = useState(0);
   const [modalMode, setModalMode] = useState<'none' | 'pause' | 'settings'>('none');
   const [mapOpen, setMapOpen] = useState(false);
@@ -98,6 +106,9 @@ export const GameView: React.FC = () => {
   const [musicOpen, setMusicOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [endingOpen, setEndingOpen] = useState(false);
+  /** Realm the player was going to when the ending came up */
+  const [afterEnding, setAfterEnding] = useState<number | null>(null);
   const [musicTrack, setMusicTrack] = useState<BgmTrackId | null>(null);
   // 3.32: inside a house (3.33: of any realm), X and Y decorate
   const [atHome, setAtHome] = useState(false);
@@ -147,6 +158,16 @@ export const GameView: React.FC = () => {
     }
   }, []);
   const persistRef = useRef<() => void>(() => {});
+  const quitRef = useRef<() => void>(() => {});
+
+  /** 3.49: keeps what was already shown (the first steps and the ending) */
+  const noteSeen = useCallback((patch: NonNullable<SaveProgress['seen']>) => {
+    progressRef.current = { ...progressRef.current, seen: { ...progressRef.current.seen, ...patch } };
+    setProgress(progressRef.current);
+    void saveProgress(progressRef.current);
+  }, []);
+  const coach = useFirstSteps(useCallback((firstSteps: number | 'done') => noteSeen({ firstSteps }), [noteSeen]));
+  const { begin: beginCoach, tick: tickCoach, noteMapOpened } = coach;
 
   const markSave = useCallback((idx: number, has: boolean) => {
     if (savesRef.current[idx] === has) return;
@@ -204,7 +225,11 @@ export const GameView: React.FC = () => {
   useEffect(() => {
     void (async () => {
       const [p, s] = await Promise.all([loadProgress(), loadSettings()]);
-      await applyStored(p, s);
+      try {
+        await applyStored(p, s);
+      } finally {
+        setReady(true);
+      }
     })();
   }, [applyStored]);
 
@@ -303,6 +328,13 @@ export const GameView: React.FC = () => {
       sessionRef.current = next;
       trackerRef.current.begin(sessionRef.current.world);
       realmIndexRef.current = safe;
+      const coached = safe === 0 && firstStepsDue(pr, savesRef.current);
+      const step = pr.seen?.firstSteps;
+      if (coached && step === undefined) noteSeen({ firstSteps: 0 });
+      beginCoach(coached ? (typeof step === 'number' ? step : 0) : null);
+      // The title screen recommends the realm played last
+      progressRef.current = { ...progressRef.current, lastRealmIndex: safe };
+      void saveProgress(progressRef.current);
       inputRef.current = emptyInput();
       setRealmIndex(safe);
       inTitleRef.current = false;
@@ -315,7 +347,7 @@ export const GameView: React.FC = () => {
       soundManager.playSfx('portal');
       playMusic(sessionRef.current.world.music);
     },
-    [playMusic, reportCrash]
+    [playMusic, reportCrash, noteSeen, beginCoach]
   );
   /** Continúa la partida guardada del reino (si existe) o empieza una nueva. */
   const startRealm = useCallback(
@@ -363,6 +395,7 @@ export const GameView: React.FC = () => {
             } else {
               const evs = stepRealmSession(sess, inputRef.current, viewW, LOGICAL_HEIGHT);
               if (evs.length > 0) handleEvents(evs);
+              tickCoach(inputRef.current, sess.world, toastRef.current !== null);
               if (sess.world.music !== musicRef.current && !sess.world.cleared) playMusic(sess.world.music);
               // 3.32: the houses' layout changed: keep it in the progress
               // (3.33: over the other realms' houses, which stay as they were)
@@ -413,6 +446,14 @@ export const GameView: React.FC = () => {
               }
               if (sess.world.requestNext) {
                 sess.world.requestNext = false;
+                // Every realm beaten for the first time: the ending comes in between
+                // (it shows over the title screen) and then the next realm
+                if (endingDue(progressRef.current)) {
+                  const next = (realmIndexRef.current + 1) % REALM_METAS.length;
+                  quitRef.current();
+                  setAfterEnding(next);
+                  break;
+                }
                 void startRealmRef.current((realmIndexRef.current + 1) % REALM_METAS.length);
                 break;
               }
@@ -454,7 +495,7 @@ export const GameView: React.FC = () => {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [width, height, framePicture, pixelFont, handleEvents, playMusic, reportCrash]);
+  }, [width, height, framePicture, pixelFont, handleEvents, playMusic, reportCrash, tickCoach]);
 
   const openPause = useCallback(() => {
     haptics.trigger('light');
@@ -471,7 +512,8 @@ export const GameView: React.FC = () => {
     mapOpenRef.current = true;
     setModalMode('none');
     setMapOpen(true);
-  }, []);
+    noteMapOpened();
+  }, [noteMapOpened]);
 
   const closeMap = useCallback(() => {
     pausedRef.current = false;
@@ -514,6 +556,7 @@ export const GameView: React.FC = () => {
     soundManager.setPaused(false);
     playMusic('title');
   }, [playMusic]);
+  quitRef.current = quitToTitle;
 
   const updateSettings = useCallback((patch: Partial<GameSettings>) => {
     haptics.trigger('tick');
@@ -547,6 +590,10 @@ export const GameView: React.FC = () => {
         }}
       />
 
+      {!inTitle && modalMode === 'none' && !mapOpen && (
+        <FirstStepsOverlay view={coach.view} labels={{ a: tr('JUMP'), b: tr('DASH'), x: tr(meta.toolX) }} padOnRight={PAD_ON_RIGHT} onSkip={coach.skip} />
+      )}
+
       {/* Encima de los controles táctiles: si no, la capa de controles se
           quedaba con el toque y PAUSA / MAPA no respondían */}
       {!inTitle && modalMode === 'none' && !mapOpen && (
@@ -575,7 +622,7 @@ export const GameView: React.FC = () => {
       )}
 
       <TitleScreen
-        visible={inTitle && modalMode === 'none'}
+        visible={ready && inTitle && modalMode === 'none'}
         progress={progress}
         engineKind={engine.kind}
         saves={saves}
@@ -598,6 +645,10 @@ export const GameView: React.FC = () => {
           setMusicTrack(musicRef.current);
           setMusicOpen(true);
         }}
+        onOpenEnding={() => {
+          soundManager.playSfx('menu_select');
+          setEndingOpen(true);
+        }}
         onToggleLanguage={() => {
           soundManager.playSfx('menu_select');
           updateSettings({ language: settingsRef.current.language === 'es' ? 'en' : 'es' });
@@ -605,6 +656,19 @@ export const GameView: React.FC = () => {
         onOpenSettings={() => {
           pausedRef.current = true;
           setModalMode('settings');
+        }}
+      />
+
+      <EndingScreen
+        visible={endingOpen || (inTitle && modalMode === 'none' && endingDue(progress))}
+        progress={progress}
+        goesOn={afterEnding !== null}
+        onClose={() => {
+          soundManager.playSfx('menu_select');
+          setEndingOpen(false);
+          noteSeen({ ending: true });
+          if (afterEnding !== null) void startRealm(afterEnding);
+          setAfterEnding(null);
         }}
       />
 
@@ -643,6 +707,8 @@ export const GameView: React.FC = () => {
         realmIndex={realmIndex}
         world={modalMode === 'pause' && !inTitleRef.current ? sessionRef.current.world : null}
         settings={settings}
+        progress={progress}
+        saves={saves}
         onResume={() => {
           if (inTitleRef.current) {
             pausedRef.current = false;
