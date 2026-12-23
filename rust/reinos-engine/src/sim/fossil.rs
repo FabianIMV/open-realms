@@ -1,15 +1,15 @@
 // ============================================================================
-// R-41 FOSSIL HOLLOW: a canyon of bones, ferns and tar, and Pip, a little
+// R-41 FOSSIL HOLLOW: a canyon of bones, ferns and tar, and Nub, a little
 // horned dinosaur that hatched in Rumbo's backpack.
-//  - Y hatches Pip and hops on (it needs two rows of room). Pip runs faster,
+//  - Y hatches Nub and hops on (it needs two rows of room). Nub runs faster,
 //    wades through the tar, and takes a blow for you (then it hides in its egg
 //    for a while). Y again hops off with a leap, even in mid-air.
-//  - X on Pip: head down and charge. It smashes boulders and bowls critters
+//  - X on Nub: head down and charge. It smashes boulders and bowls critters
 //    over.
 //  - On foot X throws a pebble (▲ + X upwards): it rings the bone chimes (LOCK),
 //    which open their rib gates for good. And only on foot do you fit in the
 //    burrows, one row high.
-//  - Old Bonehorn charges until its horns stick in the wall. Ram it with Pip
+//  - Old Bonehorn charges until its horns stick in the wall. Ram it with Nub
 //    then: it falls to pieces, open to one stomp. In phase 2 it charges twice,
 //    brings rocks down and takes two rams.
 // Riding is never saved: you are on foot after travel, respawn and loading.
@@ -20,15 +20,15 @@ use crate::types::*;
 use super::beyond::{DAZED, RECOVER};
 use super::RealmEvent;
 
-/// Rumbo on foot, and Rumbo on Pip
+/// Rumbo on foot, and Rumbo on Nub
 const ON_FOOT: (f32, f32) = (20.0, 28.0);
-pub const ON_PIP: (f32, f32) = (28.0, 58.0);
+pub const ON_NUB: (f32, f32) = (28.0, 58.0);
 pub const CHARGE_SPEED: f32 = 9.0;
 const CHARGE_TIME: i32 = 24;
 const CHARGE_COOL: i32 = 34;
 /// The leap when you hop off
 const LEAP_V: f32 = 11.4;
-/// Frames Pip hides in its egg after a blow
+/// Frames Nub hides in its egg after a blow
 pub const SPOOK_TIME: i32 = 180;
 const PEBBLE_COOL: i32 = 16;
 
@@ -51,8 +51,8 @@ const DAZE: [i32; 2] = [210, 160];
 const RECOVER_TIME: [i32; 2] = [90, 70];
 
 impl RealmWorld {
-    /// How fast you can go on Pip
-    pub(super) fn pip_speed(&self, run: bool) -> f32 {
+    /// How fast you can go on Nub
+    pub(super) fn nub_speed(&self, run: bool) -> f32 {
         let p = &self.player;
         let t = self.tile_at((self.pcx() / TS).floor() as i32, ((p.y + p.h - 4.0) / TS).floor() as i32);
         if t == tile::REALM_SEA {
@@ -76,15 +76,15 @@ impl RealmWorld {
         p.h = h;
     }
 
-    /// Y: hop on Pip, or off with a leap
-    pub(super) fn pip_tool(&mut self, events: &mut Vec<RealmEvent>) {
-        if self.pip_on {
+    /// Y: hop on Nub, or off with a leap
+    pub(super) fn nub_tool(&mut self, events: &mut Vec<RealmEvent>) {
+        if self.nub_on {
             let (x, y) = (self.pcx(), self.player.y + self.player.h);
             self.resize_rider(ON_FOOT, true);
-            self.pip_on = false;
-            self.pip_charge = 0;
-            self.pip_cool = 30;
-            self.pip_leaps += 1;
+            self.nub_on = false;
+            self.nub_charge = 0;
+            self.nub_cool = 30;
+            self.nub_leaps += 1;
             let p = &mut self.player;
             p.vy = -LEAP_V;
             p.on_ground = false;
@@ -92,12 +92,12 @@ impl RealmWorld {
             p.slamming = false;
             p.jump_rising = false;
             self.fx(fxk::DUST, x, y - 10.0, fxc::CREAM, 8);
-            events.extend([RealmEvent::Sfx("pip_leap"), RealmEvent::Haptic("light")]);
+            events.extend([RealmEvent::Sfx("nub_leap"), RealmEvent::Haptic("light")]);
             return;
         }
-        if self.pip_cool > 0 {
-            if self.pip_cool > 30 {
-                self.show_hint("Pip is still hiding in its egg: give it a moment", 120);
+        if self.nub_cool > 0 {
+            if self.nub_cool > 30 {
+                self.show_hint("Nub is still hiding in its egg: give it a moment", 120);
             }
             events.push(RealmEvent::Sfx("bump"));
             return;
@@ -105,59 +105,59 @@ impl RealmWorld {
         if !self.player.on_ground {
             return;
         }
-        let (w, h) = ON_PIP;
+        let (w, h) = ON_NUB;
         let feet = self.player.y + self.player.h;
         let cx = self.pcx();
         let spot = [0.0, 5.0, -5.0, 10.0, -10.0].into_iter().find(|d| self.box_free(cx + d - w * 0.5, feet - h, w, h));
         let Some(d) = spot else {
-            self.show_hint("Pip doesn't fit here: it needs more room overhead", 140);
+            self.show_hint("Nub doesn't fit here: it needs more room overhead", 140);
             events.push(RealmEvent::Sfx("bump"));
             return;
         };
         self.player.x += d;
-        self.resize_rider(ON_PIP, false);
-        self.pip_on = true;
-        self.pip_rides += 1;
+        self.resize_rider(ON_NUB, false);
+        self.nub_on = true;
+        self.nub_rides += 1;
         self.fx(fxk::DEBRIS, cx, feet - 12.0, fxc::CREAM, 10);
-        events.extend([RealmEvent::Sfx("pip_call"), RealmEvent::Haptic("medium")]);
-        if self.pip_rides <= 2 {
-            self.show_hint("You're riding Pip! X charges and smashes boulders • Y hops off with a leap • tar doesn't bother it", 280);
+        events.extend([RealmEvent::Sfx("nub_call"), RealmEvent::Haptic("medium")]);
+        if self.nub_rides <= 2 {
+            self.show_hint("You're riding Nub! X charges and smashes boulders • Y hops off with a leap • tar doesn't bother it", 280);
         }
     }
 
     /// Back on foot without a leap
-    fn pip_away(&mut self) {
-        if self.pip_on {
+    fn nub_away(&mut self) {
+        if self.nub_on {
             self.resize_rider(ON_FOOT, false);
-            self.pip_on = false;
+            self.nub_on = false;
         }
-        self.pip_charge = 0;
+        self.nub_charge = 0;
     }
 
-    /// Pip takes the blow: it hides in its egg and you jump clear, unhurt
-    pub(super) fn pip_spooked(&mut self, events: &mut Vec<RealmEvent>) {
+    /// Nub takes the blow: it hides in its egg and you jump clear, unhurt
+    pub(super) fn nub_spooked(&mut self, events: &mut Vec<RealmEvent>) {
         let (x, y) = (self.pcx(), self.player.y + self.player.h);
         self.resize_rider(ON_FOOT, true);
-        self.pip_on = false;
-        self.pip_charge = 0;
-        self.pip_cool = SPOOK_TIME;
+        self.nub_on = false;
+        self.nub_charge = 0;
+        self.nub_cool = SPOOK_TIME;
         self.player.vy = -8.0;
         self.player.on_ground = false;
         self.player.slamming = false;
         self.player.invuln = self.hurt_mercy();
         self.fx(fxk::DEBRIS, x, y - 14.0, fxc::CREAM, 12);
-        self.text(x, y - 60.0, "PIP HID IN ITS EGG!", fxc::ORANGE);
-        events.extend([RealmEvent::Sfx("pip_hide"), RealmEvent::Haptic("heavy")]);
+        self.text(x, y - 60.0, "NUB HID IN ITS EGG!", fxc::ORANGE);
+        events.extend([RealmEvent::Sfx("nub_hide"), RealmEvent::Haptic("heavy")]);
     }
 
-    /// X on Pip: charge
+    /// X on Nub: charge
     pub(super) fn charge_tool(&mut self, events: &mut Vec<RealmEvent>) {
-        if self.pip_charge_cool > 0 {
+        if self.nub_charge_cool > 0 {
             return;
         }
-        self.pip_charge = CHARGE_TIME;
-        self.pip_charge_cool = CHARGE_COOL;
-        events.extend([RealmEvent::Sfx("pip_charge"), RealmEvent::Haptic("light")]);
+        self.nub_charge = CHARGE_TIME;
+        self.nub_charge_cool = CHARGE_COOL;
+        events.extend([RealmEvent::Sfx("nub_charge"), RealmEvent::Haptic("light")]);
     }
 
     /// X on foot: throw a pebble
@@ -210,19 +210,19 @@ impl RealmWorld {
         }
     }
 
-    /// What Pip's horns run into while it charges
+    /// What Nub's horns run into while it charges
     fn update_charge(&mut self, events: &mut Vec<RealmEvent>) {
-        if self.pip_charge <= 0 {
+        if self.nub_charge <= 0 {
             return;
         }
-        self.pip_charge -= 1;
+        self.nub_charge -= 1;
         let dir = if self.player.facing < 0.0 { -1.0 } else { 1.0 };
         let p = &self.player;
         let front = if dir > 0.0 { p.x + p.w + 8.0 } else { p.x - 8.0 };
         let (r0, r1) = (((p.y + 4.0) / TS).floor() as i32, ((p.y + p.h - 4.0) / TS).floor() as i32);
         let c = (front / TS).floor() as i32;
         let feet = p.y + p.h;
-        if self.pip_charge % 3 == 0 {
+        if self.nub_charge % 3 == 0 {
             self.fx(fxk::DUST, front - dir * 40.0, feet - 4.0, fxc::BROWN, 2);
         }
         for r in r0..=r1 {
@@ -252,7 +252,7 @@ impl RealmWorld {
         if !hit {
             return;
         }
-        self.pip_charge = 0;
+        self.nub_charge = 0;
         self.player.vx = -dir * 5.0;
         self.player.vy = -4.0;
         if self.bone_rams > 1 {
@@ -368,12 +368,12 @@ impl RealmWorld {
         if self.realm != RealmId::Fossil {
             return;
         }
-        self.pip_cool = (self.pip_cool - 1).max(0);
-        self.pip_charge_cool = (self.pip_charge_cool - 1).max(0);
+        self.nub_cool = (self.nub_cool - 1).max(0);
+        self.nub_charge_cool = (self.nub_charge_cool - 1).max(0);
         self.pebble_cool = (self.pebble_cool - 1).max(0);
-        // Pip waits outside the houses
-        if self.pip_on && self.home_room_at(self.pcx(), self.pcy()) >= 0 {
-            self.pip_away();
+        // Nub waits outside the houses
+        if self.nub_on && self.home_room_at(self.pcx(), self.pcy()) >= 0 {
+            self.nub_away();
         }
         self.update_charge(events);
         self.update_pebbles(events);
@@ -381,16 +381,16 @@ impl RealmWorld {
     }
 
     pub(crate) fn fossil_reset(&mut self) {
-        self.pip_away();
-        self.pip_cool = 0;
-        self.pip_charge_cool = 0;
+        self.nub_away();
+        self.nub_cool = 0;
+        self.nub_charge_cool = 0;
         self.pebbles.clear();
         self.pebble_cool = 0;
         self.bone_charges = 0;
         self.bone_rams = 0;
     }
 
-    /// Debug 37 (R-41): 0 throws a pebble, 1 hops on or off Pip, 2 charges,
+    /// Debug 37 (R-41): 0 throws a pebble, 1 hops on or off Nub, 2 charges,
     /// 3 Old Bonehorn falls to pieces
     pub fn debug_fossil(&mut self, arg: u32) -> i32 {
         if self.realm != RealmId::Fossil || arg > 3 {
@@ -398,12 +398,12 @@ impl RealmWorld {
         }
         let mut ev = Vec::new();
         self.pebble_cool = 0;
-        self.pip_cool = 0;
-        self.pip_charge_cool = 0;
+        self.nub_cool = 0;
+        self.nub_charge_cool = 0;
         match arg {
             0 => self.pebble_tool(&mut ev, RealmInput::default()),
-            1 => self.pip_tool(&mut ev),
-            2 if self.pip_on => self.charge_tool(&mut ev),
+            1 => self.nub_tool(&mut ev),
+            2 if self.nub_on => self.charge_tool(&mut ev),
             2 => return 0,
             _ => self.daze_foe(&mut ev, DAZE[0], "FELL TO PIECES!", "bone_fall"),
         }

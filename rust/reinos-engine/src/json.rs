@@ -1207,10 +1207,10 @@ impl RealmWorld {
             j.raw("],");
         }
         if self.realm == RealmId::Fossil {
-            j.kb("pipOn", self.pip_on);
-            j.kint("pipCool", self.pip_cool as i64);
-            j.kint("pipCharge", self.pip_charge as i64);
-            j.kint("pipChargeCool", self.pip_charge_cool as i64);
+            j.kb("nubOn", self.nub_on);
+            j.kint("nubCool", self.nub_cool as i64);
+            j.kint("nubCharge", self.nub_charge as i64);
+            j.kint("nubChargeCool", self.nub_charge_cool as i64);
             j.kint("boneDir", if self.bone_dir < 0.0 { -1 } else { 1 });
             j.kint("boneRams", self.bone_rams as i64);
             j.key("pebbles");
@@ -1479,8 +1479,8 @@ impl RealmWorld {
         j.kint("swaps", self.swaps as i64);
         j.kint("scalesTipped", self.scales_tipped as i64);
         j.kint("frankerJams", self.franker_jams as i64);
-        j.kint("pipRides", self.pip_rides as i64);
-        j.kint("pipLeaps", self.pip_leaps as i64);
+        j.kint("nubRides", self.nub_rides as i64);
+        j.kint("nubLeaps", self.nub_leaps as i64);
         j.kint("bouldersSmashed", self.boulders_smashed as i64);
         j.kint("chimesRung", self.chimes_rung as i64);
         j.kint("boneFalls", self.bone_falls as i64);

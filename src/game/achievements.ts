@@ -167,6 +167,15 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'salinero', title: 'Salt Maker', desc: 'Crystallize 20 acid pools with Transmute Flasks' },
   { id: 'burbuja_alquimica', title: 'Effervescent', desc: 'Leap 30 times with the Fizz Boost' },
   { id: 'alambique', title: 'Master Alchemist', desc: 'Defeat the Grand Alembic' },
+  { id: 'punto_derecho', title: 'Purl Diver', desc: 'Knit 200 stitches in Yarnwick' },
+  { id: 'hilo_suelto', title: 'Loose Ends', desc: 'Unravel a wall and pull a thread knob in Yarnwick' },
+  { id: 'rey_ovillo', title: 'The King Unravels', desc: 'Defeat King Tangle' },
+  { id: 'correo_urgente', title: 'Special Delivery', desc: 'Trade places 50 times with your stamp' },
+  { id: 'peso_justo', title: 'Postage Due', desc: 'Tip 3 scales with a parcel' },
+  { id: 'franqueadora', title: 'Return to Sender', desc: 'Defeat the Grand Franker' },
+  { id: 'salto_nub', title: 'Best Friends', desc: 'Leap 40 times off Nub' },
+  { id: 'rompepiedras', title: 'Bulldozer', desc: 'Smash 6 boulders with Nub' },
+  { id: 'viejo_hueso', title: 'Bone to Pick', desc: 'Defeat Old Bonehorn' },
   { id: 'prisma', title: 'Unstoppable Rainbow', desc: 'Run over 10 enemies with the Prism Star' },
   { id: 'fiebre_oro', title: 'Gold Rush', desc: 'Defeat 10 golden enemies' },
   { id: 'gladiador', title: 'Gladiator', desc: 'Beat a Combat Challenge' },
@@ -280,6 +289,11 @@ interface Snapshot {
   prismsLit: number;
   acidCured: number;
   fizzBoosts: number;
+  stitches: number;
+  swaps: number;
+  scalesTipped: number;
+  nubLeaps: number;
+  bouldersSmashed: number;
 }
 
 /** R-11: ¿el jugador está parado sobre un puente de luz encendido? */
@@ -396,6 +410,11 @@ function snap(w: RealmView): Snapshot {
     prismsLit: w.prismsLit ?? 0,
     acidCured: w.acidCured ?? 0,
     fizzBoosts: w.fizzBoosts ?? 0,
+    stitches: w.stitches ?? 0,
+    swaps: w.swaps ?? 0,
+    scalesTipped: w.scalesTipped ?? 0,
+    nubLeaps: w.nubLeaps ?? 0,
+    bouldersSmashed: w.bouldersSmashed ?? 0,
   };
 }
 
@@ -523,6 +542,11 @@ export class AchievementTracker {
     add('prismsLit', now.prismsLit - b.prismsLit);
     add('acidCured', now.acidCured - b.acidCured);
     add('fizzBoosts', now.fizzBoosts - b.fizzBoosts);
+    add('stitches', now.stitches - b.stitches);
+    add('swaps', now.swaps - b.swaps);
+    add('scalesTipped', now.scalesTipped - b.scalesTipped);
+    add('nubLeaps', now.nubLeaps - b.nubLeaps);
+    add('bouldersSmashed', now.bouldersSmashed - b.bouldersSmashed);
     if (now.questDone && !b.questDone) add('quests', 1);
     if (now.bossDown && !b.bossDown) add('bosses', 1);
     this.base = now;
@@ -707,6 +731,15 @@ export class AchievementTracker {
       salinero: stats.acidCured >= 20,
       burbuja_alquimica: stats.fizzBoosts >= 30,
       alambique: w.realm === 'alchemy' && w.guardian?.defeated === true,
+      punto_derecho: stats.stitches >= 200,
+      hilo_suelto: w.realm === 'yarn' && w.unravels >= 1 && w.knobsPulled >= 1,
+      rey_ovillo: w.realm === 'yarn' && w.guardian?.defeated === true,
+      correo_urgente: stats.swaps >= 50,
+      peso_justo: stats.scalesTipped >= 3,
+      franqueadora: w.realm === 'post' && w.guardian?.defeated === true,
+      salto_nub: stats.nubLeaps >= 40,
+      rompepiedras: stats.bouldersSmashed >= 6,
+      viejo_hueso: w.realm === 'fossil' && w.guardian?.defeated === true,
       carbonero: stats.coal >= 4,
       arrollador: w.realm === 'railway' && w.cartRams >= 10,
       expreso: w.realm === 'railway' && w.guardian?.defeated === true,

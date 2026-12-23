@@ -4812,7 +4812,7 @@ fn stamps_swaps_and_scales() {
     let mut w = quiet(39);
     assert_eq!(w.realm, RealmId::Post);
     // Across the glue, and back
-    place_on(&mut w, 88.0 * TS + 16.0, 84.0 * TS);
+    place_on(&mut w, 90.0 * TS + 16.0, 84.0 * TS);
     w.parcels[0].x = 86.0 * TS; // (out of the way: this is the one on this side)
     face(&mut w, 1.0);
     run(&mut w, X, 1);
@@ -4821,10 +4821,10 @@ fn stamps_swaps_and_scales() {
     run(&mut w, Y, 1);
     run(&mut w, 0, 30);
     assert!(w.pcx() > 104.0 * TS && w.player.on_ground, "across");
-    assert!(w.parcels[1].x < 90.0 * TS, "the parcel is where you were");
+    assert!(w.parcels[1].x < 92.0 * TS, "the parcel is where you were");
     run(&mut w, Y, 1);
     run(&mut w, 0, 5);
-    assert!(w.pcx() < 90.0 * TS, "and back");
+    assert!(w.pcx() < 92.0 * TS, "and back");
     // You can stand on a parcel
     let b = w.parcels[1];
     place_on(&mut w, b.x, b.y - 80.0);
@@ -4872,13 +4872,13 @@ fn you_trade_places_with_a_critter_and_it_never_leaves_you_in_a_wall() {
 }
 
 #[test]
-fn pip_carries_you_through_tar_and_boulders_and_takes_a_blow() {
+fn nub_carries_you_through_tar_and_boulders_and_takes_a_blow() {
     let mut w = quiet(40);
     assert_eq!(w.realm, RealmId::Fossil);
     place_on(&mut w, 80.0 * TS, 40.0 * TS);
     run(&mut w, 0, 5);
     run(&mut w, Y, 1);
-    assert!(w.pip_on);
+    assert!(w.nub_on);
     let hp = w.player.hp;
     run(&mut w, R, 220);
     run(&mut w, R | A, 40);
@@ -4890,12 +4890,12 @@ fn pip_carries_you_through_tar_and_boulders_and_takes_a_blow() {
     run(&mut w, 0, 30);
     assert_eq!(w.tile_at(114, 38), tile::AIR);
     assert_eq!(w.boulders_smashed, 1);
-    // A blow only scares Pip
+    // A blow only scares Nub
     let mut ev = Vec::new();
     w.player.invuln = 0;
     w.hurt_player(&mut ev, w.pcx() + 10.0);
-    assert!(!w.pip_on && w.player.hp == hp && w.player.h == 28.0);
-    assert!(w.pip_cool > 100);
+    assert!(!w.nub_on && w.player.hp == hp && w.player.h == 28.0);
+    assert!(w.nub_cool > 100);
     // On foot the tar burns
     let mut w = quiet(40);
     place_on(&mut w, 81.0 * TS, 40.0 * TS);
@@ -4912,11 +4912,11 @@ fn pip_carries_you_through_tar_and_boulders_and_takes_a_blow() {
     assert_eq!(w.tile_at(150, 35), tile::AIR);
     // You load on foot
     run(&mut w, Y, 1);
-    assert!(w.pip_on);
+    assert!(w.nub_on);
     let mut w2 = build_realm_world(40);
     assert!(w2.apply_save(&w.to_save_string()));
-    assert!(!w2.pip_on && w2.player.h == 28.0);
-    assert_eq!((w2.chimes_rung, w2.pip_rides), (1, 1));
+    assert!(!w2.nub_on && w2.player.h == 28.0);
+    assert_eq!((w2.chimes_rung, w2.nub_rides), (1, 1));
 }
 
 /// Plays a whole fight with buttons only and the reflexes of a person (it
@@ -4942,7 +4942,7 @@ fn duel(level: usize, fury: bool, brain: impl Fn(&RealmWorld, &Guardian, bool, u
     let (mut hits, mut hp) = (0, w.player.hp);
     let mut moments: Vec<(u8, u8)> = Vec::new();
     let mut jump = 0;
-    let mut was_pip = false;
+    let mut was_nub = false;
     for f in 0..60 * 150 {
         let g = w.guardian.clone().unwrap();
         if g.defeated {
@@ -4970,13 +4970,13 @@ fn duel(level: usize, fury: bool, brain: impl Fn(&RealmWorld, &Guardian, bool, u
         b = if jump > 1 { b | A } else { b & !A };
         jump = (jump - 1).max(0);
         w.step(RealmInput::from_bits(b), 640.0, 360.0);
-        let blow = w.player.hp < hp || (was_pip && !w.pip_on && w.pip_cool > 60);
+        let blow = w.player.hp < hp || (was_nub && !w.nub_on && w.nub_cool > 60);
         if blow && std::env::var("DUEL").is_ok() {
             let g = w.guardian.as_ref().unwrap();
             println!("  {f}: blow in {}:{} at {:.0} ({:.0} over), shots {}", g.phase, g.state, g.x + g.w * 0.5 - w.pcx(), g.y - w.player.y - w.player.h, w.projectiles.len());
         }
         hits += blow as usize;
-        was_pip = w.pip_on;
+        was_nub = w.nub_on;
         hp = w.player.hp;
         assert!(w.player.death_timer == 0 && w.player.hp > 0, "R-{}: beaten after {} s", level + 1, f / 60);
     }
@@ -5072,7 +5072,7 @@ fn old_bonehorn_falls_to_real_buttons() {
             if g.state == 3 {
                 return go(dx) | if dx.abs() < 110.0 { A } else { 0 };
             }
-            if !w.pip_on && w.pip_cool == 0 && g.state != 2 {
+            if !w.nub_on && w.nub_cool == 0 && g.state != 2 {
                 return if f % 2 == 0 { Y } else { 0 };
             }
             // Out from under the rocks
@@ -5080,12 +5080,12 @@ fn old_bonehorn_falls_to_real_buttons() {
                 return if q.x > w.pcx() { L } else { R };
             }
             match g.state {
-                5 if !w.pip_on => 0,
+                5 if !w.nub_on => 0,
                 5 if dx.abs() > 200.0 => go(dx),
                 5 if (dx > 0.0) != (w.player.facing > 0.0) => go(dx),
                 5 => if f % 2 == 0 { X } else { 0 },
-                // Over it, off Pip's back if it takes one more leap
-                2 if dx.abs() < 170.0 => go(dx) | A | if w.pip_on && !w.player.on_ground && w.player.vy > -4.0 { Y } else { 0 },
+                // Over it, off Nub's back if it takes one more leap
+                2 if dx.abs() < 170.0 => go(dx) | A | if w.nub_on && !w.player.on_ground && w.player.vy > -4.0 { Y } else { 0 },
                 2 => 0,
                 _ => (if dx.abs() < 220.0 { go(-dx) } else { 0 }) | hop,
             }

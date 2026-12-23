@@ -1456,7 +1456,7 @@ impl RealmWorld {
                     if !self.enemies[idx].golden && self.hint_timer == 0 {
                         self.show_hint("It's pure shadow! Light it up with a lantern (X) or a flash (Y)", 220);
                     }
-                } else if stomp || p.dash_timer > 0 || p.slamming || p.drill_up > 0 || self.pip_charge > 0 {
+                } else if stomp || p.dash_timer > 0 || p.slamming || p.drill_up > 0 || self.nub_charge > 0 {
                     let dir = self.player.facing;
                     let dmg = if stomp && e.kind == EnemyKind::Beetle {
                         1
@@ -1804,7 +1804,7 @@ impl RealmWorld {
                 let tip = match g.kind {
                     GuardianKind::KingTangle => "PULL ITS LOOSE END (Y)!",
                     GuardianKind::GrandFranker => "SWAP IT A STAMPED PARCEL (Y)!",
-                    _ => "RAM IT WITH PIP (X) WHEN IT'S STUCK!",
+                    _ => "RAM IT WITH NUB (X) WHEN IT'S STUCK!",
                 };
                 self.text(gx, gy - 14.0, tip, fxc::YELLOW);
                 events.push(RealmEvent::Sfx("goal_locked"));

@@ -36,7 +36,8 @@ pub const ARENA_L: i32 = 128;
 pub const ARENA_R: i32 = 162;
 pub const FRANKER_W: f32 = 72.0;
 pub const FRANKER_H: f32 = 60.0;
-const HOVER_UP: f32 = 8.0 * TS;
+// (low enough to be seen under the life bar, out of reach of a jump)
+const HOVER_UP: f32 = 5.5 * TS;
 const HOVER: u8 = 0;
 /// It has you in its sights: this is where it will come down
 const AIM: u8 = 1;
@@ -330,12 +331,13 @@ impl RealmWorld {
             AIM => {
                 if g.state_timer >= AIM_TIME[ph] {
                     next(&mut g, PRESS);
-                    g.vy = 6.0;
+                    g.vy = 3.0;
                 }
             }
             PRESS => {
                 if g.vy > 0.0 {
-                    g.vy = (g.vy + 1.2).min(15.0);
+                    // (about 20 frames down: time to trade places when it moves)
+                    g.vy += 0.5;
                     g.y += g.vy;
                     let (x0, x1, foot) = (g.x + 4.0, g.x + g.w - 4.0, g.y + g.h);
                     for i in 0..self.parcels.len() {

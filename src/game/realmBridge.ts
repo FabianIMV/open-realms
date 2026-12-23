@@ -440,6 +440,38 @@ interface StepDelta {
   cauldronsLit?: number;
   fizzBoosts?: number;
   alembicDrops?: number;
+  yarnCool?: number;
+  threadTimer?: number;
+  tanglePulls?: number;
+  stampCool?: number;
+  swapCool?: number;
+  nubCool?: number;
+  nubCharge?: number;
+  nubChargeCool?: number;
+  boneRams?: number;
+  stitches?: number;
+  scarves?: number;
+  unravels?: number;
+  knobsPulled?: number;
+  tangleFalls?: number;
+  stampsThrown?: number;
+  swaps?: number;
+  scalesTipped?: number;
+  frankerJams?: number;
+  nubRides?: number;
+  nubLeaps?: number;
+  bouldersSmashed?: number;
+  chimesRung?: number;
+  boneFalls?: number;
+  tangleDir?: number;
+  boneDir?: number;
+  stampedCritter?: number;
+  thread?: number[];
+  parcels?: number[];
+  stampShots?: number[];
+  pebbles?: number[];
+  stampOn?: boolean;
+  nubOn?: boolean;
   wonder?: number[];
   wonderOrbs?: number[];
   wisp?: number[];
@@ -945,6 +977,38 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     cauldronsLit: 0,
     fizzBoosts: 0,
     alembicDrops: 0,
+    yarnCool: 0,
+    threadTimer: 0,
+    tanglePulls: 0,
+    stampCool: 0,
+    swapCool: 0,
+    nubCool: 0,
+    nubCharge: 0,
+    nubChargeCool: 0,
+    boneRams: 0,
+    stitches: 0,
+    scarves: 0,
+    unravels: 0,
+    knobsPulled: 0,
+    tangleFalls: 0,
+    stampsThrown: 0,
+    swaps: 0,
+    scalesTipped: 0,
+    frankerJams: 0,
+    nubRides: 0,
+    nubLeaps: 0,
+    bouldersSmashed: 0,
+    chimesRung: 0,
+    boneFalls: 0,
+    tangleDir: 1,
+    boneDir: 1,
+    stampedCritter: -1,
+    thread: [],
+    parcels: [],
+    stampShots: [],
+    pebbles: [],
+    stampOn: false,
+    nubOn: false,
     wonder: { kind: 0, timer: 0, total: 0 },
     wonderOrbs: [],
     wisp: null,
@@ -1422,6 +1486,38 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.cauldronsLit = d.cauldronsLit ?? 0;
   w.fizzBoosts = d.fizzBoosts ?? 0;
   w.alembicDrops = d.alembicDrops ?? 0;
+  w.yarnCool = d.yarnCool ?? 0;
+  w.threadTimer = d.threadTimer ?? 0;
+  w.tanglePulls = d.tanglePulls ?? 0;
+  w.stampCool = d.stampCool ?? 0;
+  w.swapCool = d.swapCool ?? 0;
+  w.nubCool = d.nubCool ?? 0;
+  w.nubCharge = d.nubCharge ?? 0;
+  w.nubChargeCool = d.nubChargeCool ?? 0;
+  w.boneRams = d.boneRams ?? 0;
+  w.stitches = d.stitches ?? 0;
+  w.scarves = d.scarves ?? 0;
+  w.unravels = d.unravels ?? 0;
+  w.knobsPulled = d.knobsPulled ?? 0;
+  w.tangleFalls = d.tangleFalls ?? 0;
+  w.stampsThrown = d.stampsThrown ?? 0;
+  w.swaps = d.swaps ?? 0;
+  w.scalesTipped = d.scalesTipped ?? 0;
+  w.frankerJams = d.frankerJams ?? 0;
+  w.nubRides = d.nubRides ?? 0;
+  w.nubLeaps = d.nubLeaps ?? 0;
+  w.bouldersSmashed = d.bouldersSmashed ?? 0;
+  w.chimesRung = d.chimesRung ?? 0;
+  w.boneFalls = d.boneFalls ?? 0;
+  w.tangleDir = d.tangleDir ?? 1;
+  w.boneDir = d.boneDir ?? 1;
+  w.stampedCritter = d.stampedCritter ?? -1;
+  w.thread = d.thread ?? [];
+  w.parcels = d.parcels ?? [];
+  w.stampShots = d.stampShots ?? [];
+  w.pebbles = d.pebbles ?? [];
+  w.stampOn = d.stampOn ?? false;
+  w.nubOn = d.nubOn ?? false;
   {
     // 3.41 Wonders
     const wd = d.wonder ?? [];

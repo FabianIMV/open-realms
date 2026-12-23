@@ -638,7 +638,7 @@ pub mod tile {
     /// Ground and rock of the realm
     pub const REALM_TOP: u8 = 233;
     pub const REALM_WALL: u8 = 234;
-    /// Hazard sea of the realm: dye (R-39), glue (R-40), tar (R-41, Pip wades it)
+    /// Hazard sea of the realm: dye (R-39), glue (R-40), tar (R-41, Nub wades it)
     pub const REALM_SEA: u8 = 235;
     /// A lock: the realm's tool turns it into LOCK_LIT and its gate opens for
     /// good. Thread knob (R-39), parcel scale (R-40), bone chime (R-41)
@@ -653,7 +653,7 @@ pub mod tile {
     pub const LOOSE: u8 = 242;
     /// R-40: a mail slot: solid for you, but stamps fly through
     pub const SLOT: u8 = 243;
-    /// R-41: a boulder only Pip's charge can smash
+    /// R-41: a boulder only Nub's charge can smash
     pub const BOULDER: u8 = 244;
     pub const COUNT: u8 = 245;
 }
@@ -1885,7 +1885,7 @@ pub enum GuardianKind {
     /// Trade places with a stamped parcel just before it lands and it jams
     GrandFranker,
     /// Old Bonehorn (R-41): a skeleton that charges until its horns stick in
-    /// the wall; then Pip's charge (X) knocks it to pieces
+    /// the wall; then Nub's charge (X) knocks it to pieces
     Bonehorn,
 }
 
@@ -4185,21 +4185,21 @@ pub struct RealmWorld {
     pub swaps: i32,
     pub scales_tipped: i32,
     pub franker_jams: i32,
-    /// R-41 Fossil Hollow: riding Pip, frames before Pip comes back, Pip's
+    /// R-41 Fossil Hollow: riding Nub, frames before Nub comes back, Nub's
     /// charge and its cooldown, pebbles in the air and Old Bonehorn's facing,
     /// charges of this round and rams it still takes
-    pub pip_on: bool,
-    pub pip_cool: i32,
-    pub pip_charge: i32,
-    pub pip_charge_cool: i32,
+    pub nub_on: bool,
+    pub nub_cool: i32,
+    pub nub_charge: i32,
+    pub nub_charge_cool: i32,
     pub pebbles: Vec<Toss>,
     pub pebble_cool: i32,
     pub bone_dir: f32,
     pub bone_charges: i32,
     pub bone_rams: i32,
     /// R-41 counters (saved under "fosil")
-    pub pip_rides: i32,
-    pub pip_leaps: i32,
+    pub nub_rides: i32,
+    pub nub_leaps: i32,
     pub boulders_smashed: i32,
     pub chimes_rung: i32,
     pub bone_falls: i32,

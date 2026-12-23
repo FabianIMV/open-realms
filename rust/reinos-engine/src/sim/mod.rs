@@ -625,9 +625,9 @@ impl RealmWorld {
             self.release_host(events, true);
             return;
         }
-        // R-41: Pip takes the blow and hides in its egg for a while
-        if self.pip_on {
-            self.pip_spooked(events);
+        // R-41: Nub takes the blow and hides in its egg for a while
+        if self.nub_on {
+            self.nub_spooked(events);
             return;
         }
         if self.assist && !self.assist_half_lost() {
@@ -1112,9 +1112,9 @@ impl RealmWorld {
         if self.possess_kind == manor::HOST_ARMOR {
             max_speed = max_speed.min(manor::ARMOR_SPEED);
         }
-        // R-41: Pip runs faster than you, and wades through the tar
-        if self.pip_on {
-            max_speed = self.pip_speed(input.run);
+        // R-41: Nub runs faster than you, and wades through the tar
+        if self.nub_on {
+            max_speed = self.nub_speed(input.run);
         }
 
         let hooked = self.player.hooked;
@@ -1238,8 +1238,8 @@ impl RealmWorld {
             if self.cart_on {
                 self.cart_drive(dir_x);
             }
-            // R-41: head down, Pip goes straight ahead
-            if self.pip_charge > 0 {
+            // R-41: head down, Nub goes straight ahead
+            if self.nub_charge > 0 {
                 self.player.vx = self.player.facing * fossil::CHARGE_SPEED;
             }
 
@@ -1679,8 +1679,8 @@ impl RealmWorld {
         let center_t = self.tile_at(feet_c, feet_r);
         // R-23: spikes can't hurt a suit of armor
         let iron = self.possess_kind == manor::HOST_ARMOR;
-        // R-41: Pip wades through the tar
-        let wading = self.pip_on && center_t == tile::REALM_SEA;
+        // R-41: Nub wades through the tar
+        let wading = self.nub_on && center_t == tile::REALM_SEA;
         if ((center_t == tile::SPIKES && !iron) || is_hazard_sea(center_t)) && !wading {
             let sx = self.pcx();
             self.pierce_mercy();

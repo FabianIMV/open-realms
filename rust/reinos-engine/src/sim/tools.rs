@@ -363,13 +363,13 @@ impl RealmWorld {
                 }
             }
             RealmId::Fossil => {
-                // On foot X throws a pebble; on Pip it charges. Y: hop on and off
-                if fire_pressed && self.pip_on {
+                // On foot X throws a pebble; on Nub it charges. Y: hop on and off
+                if fire_pressed && self.nub_on {
                     self.charge_tool(events);
                 } else if fire_pressed {
                     self.pebble_tool(events, input);
                 } else if spin_pressed {
-                    self.pip_tool(events);
+                    self.nub_tool(events);
                 }
             }
             RealmId::Fair => {

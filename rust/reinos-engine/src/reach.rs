@@ -28,7 +28,7 @@ const Y: u32 = 128;
 type Script = Vec<(u32, u16)>;
 
 /// Where Rumbo can start a new run from: cell of the feet, how he holds on
-/// (0 standing, 1 honey, 2 geyser, 3 swimming, 4 on a vine or a scarf, 5 on Pip, 6 on a
+/// (0 standing, 1 honey, 2 geyser, 3 swimming, 4 on a vine or a scarf, 5 on Nub, 6 on a
 /// knitted bridge, 40 + k standing with the stamp on parcel k) and whether the geysers are on
 type Key = (i16, i16, u8, bool);
 
@@ -351,7 +351,7 @@ fn place(w: &RealmWorld) -> Option<Key> {
             }
         }
     }
-    if p.on_ground && w.pip_on {
+    if p.on_ground && w.nub_on {
         return Some((c, r, 5, false));
     }
     if p.on_ground {
@@ -557,9 +557,9 @@ pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
                     }
                 }
                 RealmId::Fossil => {
-                    w.pip_on = false;
+                    w.nub_on = false;
                     w.fossil_reset();
-                    w.pip_on = key.2 == 5;
+                    w.nub_on = key.2 == 5;
                 }
                 _ => {}
             }
@@ -573,7 +573,7 @@ pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
             'run: for &(bits, frames) in &script {
                 for _ in 0..frames {
                     w.step(RealmInput::from_bits(bits), 640.0, 360.0);
-                    if w.player.hp < hp || w.player.death_timer > 0 || w.pip_cool > 40 {
+                    if w.player.hp < hp || w.player.death_timer > 0 || w.nub_cool > 40 {
                         hurt = true;
                         break 'run;
                     }

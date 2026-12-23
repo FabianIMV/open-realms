@@ -732,7 +732,7 @@ impl RealmWorld {
         if self.realm == RealmId::Fossil {
             kv(
                 "fosil",
-                [self.pip_rides, self.pip_leaps, self.boulders_smashed, self.chimes_rung, self.bone_falls]
+                [self.nub_rides, self.nub_leaps, self.boulders_smashed, self.chimes_rung, self.bone_falls]
                     .map(|n| n.to_string())
                     .join(","),
             );
@@ -1370,8 +1370,8 @@ impl RealmWorld {
         if let Some(v) = map.get("fosil") {
             let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
             if f.len() == 5 {
-                self.pip_rides = f[0].max(0);
-                self.pip_leaps = f[1].max(0);
+                self.nub_rides = f[0].max(0);
+                self.nub_leaps = f[1].max(0);
                 self.boulders_smashed = f[2].max(0);
                 self.chimes_rung = f[3].max(0);
                 self.bone_falls = f[4].max(0);

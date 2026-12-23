@@ -656,6 +656,39 @@ function tileFrameName(w: RealmView, t: number, c: number, r: number, frame: num
       return 't_cauldron_lit';
     case T.RUNE_GATE:
       return 't_rune_gate';
+    // R-39 to R-41 share these tiles, each realm with its own drawings
+    case T.REALM_TOP:
+      return `t_${w.realm}_top_${v % 2}`;
+    case T.REALM_WALL:
+      // (a shell now and then in the rock of the hollow)
+      if (w.realm === 'fossil' && (c * 7 + r * 13) % 41 === 0) return 't_fossil_wall_shell';
+      return `t_${w.realm}_wall_${w.realm === 'yarn' ? (r % 3 === 0 ? 1 : 0) : v % 2}`;
+    case T.REALM_SEA: {
+      // (under your bridges the dye goes on)
+      const deep = above === T.REALM_SEA || above === T.KNIT;
+      return deep ? `t_${w.realm}_sea_deep` : `t_${w.realm}_sea_${Math.floor(frame / 20 + c) % 2}`;
+    }
+    case T.LOCK:
+      return `t_${w.realm}_lock`;
+    case T.LOCK_LIT:
+      return `t_${w.realm}_lock_lit`;
+    case T.LOCK_GATE:
+      return `t_${w.realm}_gate`;
+    case T.KNIT:
+      return 't_knit';
+    case T.SCARF:
+      return r + 1 < w.rows && w.tiles[(r + 1) * w.cols + c] === T.SCARF ? 't_scarf' : 't_scarf_end';
+    case T.PEG:
+      return 't_peg';
+    case T.LOOSE:
+      return 't_loose';
+    case T.SLOT:
+      return 't_slot';
+    case T.BOULDER: {
+      // Two tiles by two; they always stand on an even row
+      const right = c > 0 && w.tiles[r * w.cols + c - 1] === T.BOULDER ? 1 : 0;
+      return `t_boulder_${right}${r % 2}`;
+    }
     case T.ARM: {
       // R-33: lying flat when its neighbours left or right are arm or hub
       const left = c > 0 ? w.tiles[r * w.cols + c - 1] : T.AIR;
@@ -2584,6 +2617,31 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
     rect(c, 0, 100 + parY + 236, viewW, viewH, '#1e1b4b');
     return;
   }
+  if (w.realm === 'yarn') {
+    const parY = Math.max(-160, Math.min(120, -(w.cameraY - 44 * TS) * 0.3));
+    skyBands(c, viewW, viewH, ['#8fcdf2', '#a9dcf5', '#c6e8f4', '#e6f0ea', '#fbeedd']);
+    layer(c, a, 'bg_yarn_clouds', w.cameraX + w.frame * 0.25, 0.06, 20 + parY * 0.4, 112, viewW);
+    layer(c, a, 'bg_yarn_far', w.cameraX, 0.14, 24 + parY, 240, viewW);
+    rect(c, 0, 24 + parY + 236, viewW, viewH, '#7cc890');
+    return;
+  }
+  if (w.realm === 'post') {
+    // Dusk over the rooftops; from the top floors the town is far below
+    const parY = Math.max(-60, Math.min(220, -(w.cameraY - 76 * TS) * 0.1));
+    skyBands(c, viewW, viewH, ['#3a3370', '#6a4a86', '#a8628a', '#e08a80', '#f7b984']);
+    layer(c, a, 'bg_post_clouds', w.cameraX + w.frame * 0.2, 0.05, 10 + parY * 0.3, 112, viewW);
+    layer(c, a, 'bg_post_far', w.cameraX, 0.12, 30 + parY, 240, viewW);
+    rect(c, 0, 30 + parY + 236, viewW, viewH, '#382a52');
+    return;
+  }
+  if (w.realm === 'fossil') {
+    const parY = Math.max(-160, Math.min(120, -(w.cameraY - 34 * TS) * 0.3));
+    skyBands(c, viewW, viewH, ['#4fb3c8', '#86cdc8', '#c4ddb8', '#f7dea2', '#fcc98a']);
+    layer(c, a, 'bg_fossil_clouds', w.cameraX + w.frame * 0.15, 0.05, 10 + parY * 0.4, 112, viewW);
+    layer(c, a, 'bg_fossil_far', w.cameraX, 0.14, 24 + parY, 240, viewW);
+    rect(c, 0, 24 + parY + 236, viewW, viewH, '#e9b56c');
+    return;
+  }
   if (w.realm === 'alchemy') {
     const parY = Math.max(-220, Math.min(80, -(w.cameraY - 64 * TS) * 0.3));
     if (w.cameraY > 82 * TS) {
@@ -3457,14 +3515,24 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const fCitadelWin = a.frames.get('bg_citadel_window');
   const fCellar = a.frames.get('bg_cellar');
   const fCellarNiche = a.frames.get('bg_cellar_niche');
+  // R-39 to R-41: the rooms of each realm, with a patch, letters or a shell
+  const beyond = BEYOND_ROOMS[w.realm];
+  const fRoom = beyond ? a.frames.get(`bg_${w.realm}`) : undefined;
+  const fRoomAlt = beyond ? a.frames.get(`bg_${w.realm}_alt`) : undefined;
   // Pared de fondo de huecos cerrados, tapones abiertos y pozos (3.11.1)
   const wallMask = backdropMask(w);
   const fWall =
-    w.realm === 'roots' ? fCave : w.realm === 'magnet' ? fMetal : w.realm === 'storm' ? fStone : w.realm === 'ice' ? fIce : w.realm === 'volcano' ? fLavaCave : w.realm === 'mirror' ? fPalace : w.realm === 'bubble' ? fSoap : w.realm === 'lantern' ? fForest : w.realm === 'garden' ? fAnthill : w.realm === 'observatory' ? fStone : w.realm === 'citadel' ? fCitadel : w.realm === 'alchemy' ? fCellar : fWood;
+    w.realm === 'roots' ? fCave : w.realm === 'magnet' ? fMetal : w.realm === 'storm' ? fStone : w.realm === 'ice' ? fIce : w.realm === 'volcano' ? fLavaCave : w.realm === 'mirror' ? fPalace : w.realm === 'bubble' ? fSoap : w.realm === 'lantern' ? fForest : w.realm === 'garden' ? fAnthill : w.realm === 'observatory' ? fStone : w.realm === 'citadel' ? fCitadel : w.realm === 'alchemy' ? fCellar : fRoom ?? fWood;
   const wallSolid = (t: number) => isSolidTile(t) && t !== T.BRAZIER && t !== T.BELL;
   for (let r = r0; r <= r1; r++) {
     for (let cc = c0; cc <= c1; cc++) {
       const tt = w.tiles[r * w.cols + cc];
+      // R-39: a bridge knitted over the dye doesn't make a hole in it
+      if (tt === T.KNIT && r + 1 < w.rows && w.tiles[(r + 1) * w.cols + cc] === T.REALM_SEA) {
+        const sea = a.frames.get(`t_yarn_sea_${Math.floor(w.frame / 20 + cc) % 2}`);
+        if (sea) batch.add(sea, cc * TS, r * TS);
+        continue;
+      }
       // El agua del glaciar es profunda y oscura (bajo el hielo se ve el frío)
       if (w.realm === 'ice' && tt === T.WATER) {
         const deep = r > 0 && w.tiles[(r - 1) * w.cols + cc] === T.WATER;
@@ -3490,7 +3558,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         continue;
       }
       // Los braseros y campanas son objetos: detrás se ve la pared
-      const bgSolid = isSolidTile(tt) && tt !== T.BRAZIER && tt !== T.BELL;
+      const bgSolid = isSolidTile(tt) && tt !== T.BRAZIER && tt !== T.BELL && tt !== T.BOULDER && tt !== T.LOCK_GATE && tt !== T.LOCK;
       if (bgSolid || tt === T.WATER || tt === T.KELP || tt === T.INK_SEA || tt === T.LAVA) continue;
       if (w.realm === 'temple') {
         // R-24: shaded sandstone with painted friezes inside the temple (the
@@ -3602,6 +3670,13 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       if (w.realm === 'fireworks' && r < 80 && fireworksInterior(cc, r)) {
         // R-17: dentro del Almacén, del Polvorín y de la Carpa Mayor, madera
         batch.add(fWood, cc * TS, r * TS);
+        continue;
+      }
+      if (beyond && fRoom && fRoomAlt) {
+        if (wallMask[r * w.cols + cc] || beyond.some(([x0, y0, x1, y1]) => cc >= x0 && cc <= x1 && r >= y0 && r <= y1)) {
+          const alt = w.realm === 'post' ? r % 8 < 3 && cc % 11 < 6 : (cc * 5 + r * 11) % 23 === 0;
+          batch.add(alt ? fRoomAlt : fRoom, cc * TS, r * TS);
+        }
         continue;
       }
       if (wallMask[r * w.cols + cc] && w.realm === 'workshop') {
@@ -4195,7 +4270,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         break;
       case 'quest_item':
         batch.center(
-          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : w.realm === 'fair' ? 'o_quest_hoop' : w.realm === 'flipper' ? 'o_quest_lucky_token' : w.realm === 'highlands' ? 'o_quest_sheepbell' : w.realm === 'theater' ? 'o_quest_script' : w.realm === 'foundry' ? 'o_quest_wrench' : w.realm === 'savanna' ? 'o_quest_bead' : w.realm === 'apiary' ? 'o_quest_jelly' : w.realm === 'caldera' ? 'o_quest_compass' : w.realm === 'citadel' ? 'o_quest_shard' : w.realm === 'alchemy' ? 'o_quest_elixir' : 'o_quest_gear',
+          w.realm === 'roots' ? 'o_quest_ball' : w.realm === 'ink' ? 'o_quest_spyglass' : w.realm === 'storm' ? 'o_quest_kite' : w.realm === 'clock' ? 'o_quest_key' : w.realm === 'music' ? 'o_quest_baton' : w.realm === 'ice' ? 'o_quest_scarf' : w.realm === 'volcano' ? 'o_quest_hammer' : w.realm === 'mirror' ? 'o_quest_lens' : w.realm === 'bubble' ? 'o_quest_blower' : w.realm === 'lantern' ? 'o_quest_paper_lantern' : w.realm === 'garden' ? 'o_quest_watering_can' : w.realm === 'observatory' ? 'o_quest_star_chart' : w.realm === 'workshop' ? 'o_quest_crane_mold' : w.realm === 'dunes' ? 'o_quest_sand_compass' : w.realm === 'dreams' ? 'o_quest_teddy' : w.realm === 'fireworks' ? 'o_quest_sparkler' : w.realm === 'railway' ? 'o_quest_whistle' : w.realm === 'tides' ? 'o_quest_bottle' : w.realm === 'seasons' ? 'o_quest_leaf_kite' : w.realm === 'globe' ? 'o_quest_sled' : w.realm === 'bamboo' ? 'o_quest_kettle' : w.realm === 'manor' ? 'o_quest_locket' : w.realm === 'temple' ? 'o_quest_suncoin' : w.realm === 'reverie' ? 'o_quest_nightlight' : w.realm === 'halls' ? 'o_quest_yoyo' : w.realm === 'cartridge' ? 'o_quest_memory_card' : w.realm === 'plaza' ? 'o_quest_token' : w.realm === 'fair' ? 'o_quest_hoop' : w.realm === 'flipper' ? 'o_quest_lucky_token' : w.realm === 'highlands' ? 'o_quest_sheepbell' : w.realm === 'theater' ? 'o_quest_script' : w.realm === 'foundry' ? 'o_quest_wrench' : w.realm === 'savanna' ? 'o_quest_bead' : w.realm === 'apiary' ? 'o_quest_jelly' : w.realm === 'caldera' ? 'o_quest_compass' : w.realm === 'citadel' ? 'o_quest_shard' : w.realm === 'alchemy' ? 'o_quest_elixir' : w.realm === 'yarn' ? 'o_quest_mitten' : w.realm === 'post' ? 'o_quest_postcard' : w.realm === 'fossil' ? 'o_quest_amber' : 'o_quest_gear',
           pk.x,
           pk.y + bob
         );
@@ -4217,6 +4292,9 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   if (w.realm === 'caldera') drawCaldera(c, w);
   if (w.realm === 'citadel') drawCitadel(c, w);
   if (w.realm === 'alchemy') drawAlchemy(c, batch, w);
+  if (w.realm === 'yarn') drawYarn(c, w);
+  if (w.realm === 'post') drawPost(c, batch, w, viewW);
+  if (w.realm === 'fossil') drawFossil(c, batch, w);
   // Brillos de objetos especiales
   for (const pk of w.pickups) {
     if (pk.taken || !inView(pk.x, pk.y, 40)) continue;
@@ -4571,6 +4649,30 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       case 'mortar_golem':
         fr = flap(10);
         break;
+      case 'pin_hog':
+      case 'stamp_roller':
+      case 'ammonite':
+        // Trots, stops when it sees you, and charges
+        fr = e.state === 1 ? 0 : flap(e.state === 2 ? 4 : 9);
+        break;
+      case 'button_bug':
+      case 'box_hopper':
+      case 'raptorling':
+        // Squats, and stretches in the air
+        fr = e.state === 1 ? 1 : 0;
+        break;
+      case 'wool_moth':
+      case 'letter_owl':
+      case 'pterling':
+        fr = flap(e.kind === 'pterling' ? 14 : 8);
+        break;
+      case 'tube_mouse':
+        fr = e.state === 1 ? 2 : flap(5);
+        break;
+      case 'sock_snake':
+      case 'tar_blob':
+        fr = e.state === 1 ? 0 : flap(10);
+        break;
       case 'meerkat':
         // Scampers, or stands up on its hind legs to look around
         fr = e.state === 1 ? 2 : flap(5);
@@ -4815,6 +4917,15 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       e.kind === 'flask_slime' ||
       e.kind === 'homunculus' ||
       e.kind === 'mortar_golem' ||
+      e.kind === 'pin_hog' ||
+      e.kind === 'button_bug' ||
+      e.kind === 'sock_snake' ||
+      e.kind === 'box_hopper' ||
+      e.kind === 'stamp_roller' ||
+      e.kind === 'tube_mouse' ||
+      e.kind === 'raptorling' ||
+      e.kind === 'ammonite' ||
+      e.kind === 'tar_blob' ||
       (e.kind === 'bumblebee' && e.state === 2)
     ) {
       batch.foot(name, cx, e.y + e.h + 2);
@@ -5402,6 +5513,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         }
       }
     }
+    if (g.kind === 'king_tangle' || g.kind === 'grand_franker' || g.kind === 'bonehorn') drawBeyondFoe(c, font, w, g, t);
     if (g.kind === 'grand_alembic') {
       if (g.state === 3) {
         // R-38: foaming over dizzy: emerald bubbles, stars and stun arc
@@ -5823,6 +5935,12 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
                                     ? `b_prism_gargoyle${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(t / 10) % 2}${w.gargoyleDir < 0 ? '_l' : ''}`
                                     : g.kind === 'grand_alembic'
                                     ? `b_grand_alembic${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : Math.floor(t / 12) % 2}${w.alembicDir < 0 ? '_l' : ''}`
+                                    : g.kind === 'king_tangle'
+                                    ? `b_king_tangle${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 ? 2 : g.state === 6 || g.state === 5 ? Math.floor(t / 4) % 2 : 0}${w.tangleDir < 0 ? '_l' : ''}`
+                                    : g.kind === 'grand_franker'
+                                    ? `b_grand_franker${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 2 ? 2 : Math.floor(t / 9) % 2}`
+                                    : g.kind === 'bonehorn'
+                                    ? `b_bonehorn${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 2 || g.state === 5 ? 2 : Math.floor(t / 12) % 2}${w.boneDir < 0 ? '_l' : ''}`
                                     : g.kind === 'thunder_rhino'
                                     ? `b_thunder_rhino${g.hurtTimer > 0 ? 4 : g.state === 3 ? 3 : g.state === 1 || g.state === 4 ? 2 : Math.floor(t / (g.state === 2 || g.state === 5 ? 4 : 12)) % 2}${w.rhinoDir < 0 ? '_l' : ''}`
                                     : g.kind === 'brass_colossus'
@@ -6223,7 +6341,19 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         // R-18: de pie en la vagoneta, se te ve de la cintura para arriba
         batch.foot(playerFrame(w), pcx, foot - 8, SC * k);
         batch.foot('o_cart', pcx, foot + 2);
-      } else batch.foot(playerFrame(w), pcx, foot + 2 * k, SC * k);
+      } else if (w.nubOn) {
+        // R-41: riding Nub, his legs behind its back
+        const l = p.facing < 0 ? '_l' : '';
+        const run = Math.abs(p.vx) > 0.4 && p.onGround;
+        const nf = w.nubCharge > 0 ? 2 : !p.onGround ? 3 : run ? Math.floor(t / 5) % 2 : 0;
+        const bob = run ? (Math.floor(t / 5) % 2) * 2 : 0;
+        batch.foot(`p_${w.nubCharge > 0 ? 'shoot' : p.onGround ? 'idle0' : 'jump'}${l}`, pcx - p.facing * 5, foot - 18 - bob, SC);
+        batch.foot(`o_nub${nf}${l}`, pcx + p.facing * 4, foot + 2);
+      } else {
+        // R-41: its egg travels on his back (it peeks out when it hides)
+        if (w.realm === 'fossil' && (w.home?.inside ?? -1) < 0) batch.foot(`o_nub_egg${w.nubCool > 0 && t % 12 < 6 ? 1 : 0}`, pcx - p.facing * 13, foot - 8, SC * 0.62);
+        batch.foot(playerFrame(w), pcx, foot + 2 * k, SC * k);
+      }
       // Broca del Super Taladro: arriba (B + ▲) o delante durante el dash
       const spin = Math.floor(t / 2) % 2;
       if (p.drillUp > 0) batch.center(`o_sdrill_up${spin}`, pcx + (t % 2) - 0.5, p.y - 9);
@@ -7035,6 +7165,165 @@ function drawAlchemy(c: SkCanvas, batch: Batch, w: RealmView): void {
   }
 }
 
+/** The rooms of R-39 to R-41 that have a wall behind (first column, first
+ * row, last column, last row) */
+const BEYOND_ROOMS: Partial<Record<RealmView['realm'], Array<[number, number, number, number]>>> = {
+  yarn: [[146, 11, 181, 49], [141, 58, 232, 65], [190, 51, 194, 57], [108, 37, 121, 40], [305, 46, 317, 49]],
+  post: [[80, 23, 190, 83], [94, 20, 100, 22], [240, 55, 300, 83], [243, 52, 249, 54]],
+  fossil: [[106, 50, 214, 57], [160, 41, 164, 49], [110, 36, 128, 39], [197, 39, 207, 39], [306, 36, 326, 39]],
+};
+
+/** R-39: the thread you throw, with a little hook at its end */
+function drawYarn(c: SkCanvas, w: RealmView): void {
+  if (w.threadTimer <= 0 || w.thread.length < 4) return;
+  const [x0, y0, x1, y1] = w.thread;
+  // It goes out, and then comes back taut
+  const k = Math.min(1, (14 - w.threadTimer) / 5);
+  const ex = x0 + (x1 - x0) * Math.max(0.2, k);
+  const ey = y0 + (y1 - y0) * Math.max(0.2, k);
+  for (const [hex, width] of [['#7a2230', 4], ['#ff5d6c', 2]] as Array<[string, number]>) {
+    stroke.setColor(col(hex));
+    stroke.setStrokeWidth(width);
+    c.drawLine(x0, y0, ex, ey, stroke);
+  }
+  circle(c, ex, ey, 4, '#7a2230');
+  circle(c, ex, ey, 2.5, '#fff1dc');
+}
+
+/** R-40: parcels, your stamp in the air and what wears it */
+function drawPost(c: SkCanvas, batch: Batch, w: RealmView, viewW: number): void {
+  const t = w.frame;
+  let mark: [number, number, number] | null = null;
+  for (let i = 0; i + 2 < w.parcels.length; i += 3) {
+    const x = w.parcels[i];
+    const y = w.parcels[i + 1];
+    const on = w.parcels[i + 2] > 0;
+    if (on) mark = [x, y - 14, 19];
+    if (x < w.cameraX - 40 || x > w.cameraX + viewW + 40) continue;
+    batch.foot(on ? 'o_parcel1' : 'o_parcel0', x, y + 2);
+  }
+  if (w.stampedCritter >= 0) {
+    const e = w.enemies.find((v) => v.idx === w.stampedCritter);
+    if (e) {
+      mark = [e.x + e.w / 2, e.y + e.h / 2, 21];
+      batch.center('o_stamp', e.x + e.w / 2, e.y - 10 + Math.sin(t * 0.12) * 2);
+    }
+  }
+  for (let i = 0; i + 1 < w.stampShots.length; i += 2) batch.center('o_stamp', w.stampShots[i], w.stampShots[i + 1]);
+  batch.flush(c);
+  if (!mark) return;
+  // Where you would go: a blue ring and a dotted trail from you to it
+  const [mx, my, mr] = mark;
+  const ready = w.swapCool === 0;
+  ring(c, mx, my, mr + Math.sin(t * 0.15) * 1.5, ready ? '#7fa8ff' : '#94a3b8', 2);
+  const px = w.player.x + w.player.w / 2;
+  const py = w.player.y + w.player.h / 2;
+  const d = Math.hypot(mx - px, my - py);
+  if (d < 50) return;
+  const n = Math.min(24, Math.floor(d / 22));
+  fill.setColor(col('#c7d8ff'));
+  fill.setAlphaf(ready ? 0.5 : 0.2);
+  for (let i = 1; i < n; i++) {
+    const k = (i + ((t / 24) % 1)) / (n + 1);
+    c.drawCircle(px + (mx - px) * k, py + (my - py) * k, 1.8, fill);
+  }
+  fill.setAlphaf(1);
+}
+
+/** R-41: pebbles in the air, and the dust of Nub's charge */
+function drawFossil(c: SkCanvas, batch: Batch, w: RealmView): void {
+  for (let i = 0; i + 1 < w.pebbles.length; i += 2) batch.center('o_pebble', w.pebbles[i], w.pebbles[i + 1]);
+  if (w.pebbles.length) batch.flush(c);
+  if (w.nubOn && w.nubCharge > 0) {
+    const p = w.player;
+    const back = p.facing > 0 ? p.x - 6 : p.x + p.w + 6;
+    for (let k = 0; k < 4; k++) {
+      const s = ((w.frame * 3 + k * 9) % 30) / 30;
+      fill.setColor(col('#f3d9a8'));
+      fill.setAlphaf(0.6 * (1 - s));
+      c.drawCircle(back - p.facing * s * 26, p.y + p.h - 5 - s * 8, 3 + s * 5, fill);
+    }
+    fill.setAlphaf(1);
+  }
+}
+
+/** Guardians of R-39 to R-41: the warning, the opening and the time it stays */
+function drawBeyondFoe(c: SkCanvas, font: SkFont | null | undefined, w: RealmView, g: NonNullable<RealmView['guardian']>, t: number): void {
+  if (g.defeated) return;
+  const gx = g.x + g.w / 2;
+  const bang = (x: number, y: number) => {
+    if (t % 8 < 5) text(c, font, '!', x - 3, y, '#fde047', 1);
+  };
+  if (g.state === 3) {
+    // Knocked over: stars, and the time left to stomp it
+    for (let i = 0; i < 3; i++) {
+      const ang = t * 0.16 + i * 2.1;
+      diamond(c, gx + Math.cos(ang) * 28, g.y + 6 + Math.sin(ang) * 6, 3, '#fde047');
+    }
+    arc(c, gx, g.y - 14, 12, '#fde047', 3, Math.min(1, g.stun / 200) * 360);
+    return;
+  }
+  if (g.kind === 'king_tangle') {
+    if (g.state === 1) {
+      // Its loose end is out: pull it
+      const dir = w.tangleDir < 0 ? -1 : 1;
+      const x0 = gx + dir * (g.w / 2 - 6);
+      const y0 = g.y + g.h - 18;
+      for (const [hex, width] of [['#7a2230', 6], ['#ffe08a', 3]] as Array<[string, number]>) {
+        stroke.setColor(col(hex));
+        stroke.setStrokeWidth(width);
+        let px = x0;
+        let py = y0;
+        for (let i = 1; i <= 7; i++) {
+          const nx = x0 + dir * i * 7;
+          const ny = y0 + Math.sin(i * 0.9 + t * 0.2) * (2 + i * 0.8);
+          c.drawLine(px, py, nx, ny, stroke);
+          px = nx;
+          py = ny;
+        }
+      }
+      ring(c, x0 + dir * 49, y0, 9 + Math.sin(t * 0.25) * 3, '#fde047', 2);
+      bang(gx, g.y - 12);
+    }
+    // The pulls it still takes
+    if (g.state !== 4) for (let k = 0; k < w.tanglePulls; k++) circle(c, gx + (k - (w.tanglePulls - 1) / 2) * 14, g.y + g.h + 10, 4, '#ffe08a');
+  } else if (g.kind === 'grand_franker') {
+    if (g.state === 1 || g.state === 2) {
+      // What it is about to press
+      let y = g.y + g.h;
+      const cc = Math.floor(gx / TS);
+      while (y < g.y + 16 * TS && !isSolidTile(w.tiles[Math.floor(y / TS) * w.cols + cc] ?? T.AIR)) y += TS;
+      y = Math.floor(y / TS) * TS;
+      fill.setColor(col('#d6404a'));
+      fill.setAlphaf(0.16 + (t % 10 < 5 ? 0.1 : 0));
+      c.drawRect(Skia.XYWHRect(g.x + 6, g.y + g.h, g.w - 12, Math.max(0, y - g.y - g.h)), fill);
+      fill.setAlphaf(1);
+      rect(c, g.x + 4, y - 3, g.w - 8, 3, t % 10 < 5 ? '#fde047' : '#d6404a');
+      if (g.state === 1) bang(gx, g.y - 10);
+    }
+  } else if (g.kind === 'bonehorn') {
+    const dir = w.boneDir < 0 ? -1 : 1;
+    if (g.state === 1) {
+      // Pawing the ground: here it comes
+      for (let k = 0; k < 3; k++) {
+        const s = ((t * 2 + k * 10) % 30) / 30;
+        fill.setColor(col('#f3d9a8'));
+        fill.setAlphaf(0.7 * (1 - s));
+        c.drawCircle(gx - dir * (20 + s * 30), g.y + g.h - 6 - s * 10, 4 + s * 5, fill);
+      }
+      fill.setAlphaf(1);
+      bang(gx + dir * 26, g.y - 10);
+    } else if (g.state === 5) {
+      // Horns stuck: ram it from behind
+      const ax = gx - dir * (g.w / 2 + 18 + Math.sin(t * 0.25) * 4);
+      for (let k = 0; k < 8; k++) rect(c, ax + dir * k - 1, g.y + g.h / 2 - (8 - k), 2, (8 - k) * 2, '#d9a4ff');
+      rect(c, Math.min(ax, ax - dir * 12), g.y + g.h / 2 - 3, 12, 6, '#d9a4ff');
+      for (const s of [-1, 1]) if (t % 12 < 7) circle(c, gx + dir * (g.w / 2), g.y + 14 + s * 10, 3, '#e2e8f0');
+    }
+    if (g.state !== 4) for (let k = 0; k < w.boneRams; k++) circle(c, gx + (k - (w.boneRams - 1) / 2) * 14, g.y + g.h + 10, 4, '#d9a4ff');
+  }
+}
+
 function drawWonders(c: SkCanvas, batch: Batch, w: RealmView, viewW: number, viewH: number): void {
   const t = w.frame;
   const x0 = w.cameraX - 40;
@@ -7217,7 +7506,7 @@ export function drawToast(c: SkCanvas, font: SkFont | null | undefined, viewW: n
   text(c, font, toast.desc, x + 40, y + 32, '#e2e8f0', s2);
 }
 
-/** The ponds of R-34 to R-38: first column, the one after the last, and the
+/** The ponds of R-34 to R-41: first column, the one after the last, and the
  * row of the water */
 const PONDS: Partial<Record<RealmView['realm'], Array<[number, number, number]>>> = {
   savanna: [[148, 152, 74], [195, 201, 92]],
@@ -7225,6 +7514,9 @@ const PONDS: Partial<Record<RealmView['realm'], Array<[number, number, number]>>
   caldera: [[2, 7, 40], [209, 213, 108], [322, 328, 44]],
   citadel: [[133, 137, 74], [338, 343, 74]],
   alchemy: [[28, 32, 16], [341, 346, 78]],
+  yarn: [[31, 35, 50], [280, 284, 50]],
+  post: [[26, 30, 84], [200, 204, 84]],
+  fossil: [[31, 35, 40], [279, 283, 40]],
 };
 
 /** Cardúmenes deterministas: sólo se dibujan si caen en agua dentro de la vista. */
@@ -7798,6 +8090,25 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
       const y = ((i * 67 + t * 0.18 - w.cameraY * 0.12) % viewH + viewH) % viewH;
       fill.setAlphaf(0.32 + 0.2 * Math.sin(t * 0.06 + i));
       c.drawCircle(x, y, 1.3 + (i % 2) * 0.5, fill);
+    }
+    fill.setAlphaf(1);
+    return;
+  }
+  if (w.realm === 'yarn' || w.realm === 'post' || w.realm === 'fossil') {
+    // R-39: fluff; R-40: papers that turn as they fall; R-41: warm dust
+    const n = w.realm === 'post' ? 8 : 12;
+    for (let i = 0; i < n; i++) {
+      const sway = Math.sin(t * 0.02 + i * 1.9);
+      const x = ((i * 137 + t * (w.realm === 'fossil' ? 0.7 : 0.25) + sway * 26 - w.cameraX * 0.35) % viewW + viewW) % viewW;
+      const y = ((i * 71 + t * (w.realm === 'yarn' ? 0.12 : w.realm === 'post' ? 0.5 : 0.05) - w.cameraY * 0.2) % viewH + viewH) % viewH;
+      fill.setAlphaf(0.35 + (i % 3) * 0.12);
+      if (w.realm === 'post') {
+        fill.setColor(col('#fff6e6'));
+        c.drawRect(Skia.XYWHRect(x, y, 7 * Math.abs(Math.cos(t * 0.04 + i)) + 1, 5), fill);
+      } else {
+        fill.setColor(col(w.realm === 'fossil' ? '#ffe9bd' : ['#ffffff', '#ffd0dc', '#d9f2dc'][i % 3]));
+        c.drawCircle(x, y, w.realm === 'fossil' ? 1.2 : 2 + (i % 2), fill);
+      }
     }
     fill.setAlphaf(1);
     return;
@@ -8731,6 +9042,33 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
     circle(c, bx - 2, 19, 2, '#a7f3d0');
     if (w.flaskCool > 0) arc(c, bx, 18, 11, '#34d399', 2, (1 - w.flaskCool / 16) * 360);
     text(c, font, w.fizzUsed ? 'FIZZ..' : 'READY', tx + 34, 24, w.fizzUsed ? '#94a3b8' : '#a7f3d0', 0.36);
+  } else if (w.realm === 'yarn') {
+    // A ball of wool, and a circle that fills again after each bridge
+    const bx = tx + 18;
+    circle(c, bx, 18, 8, '#e5484d');
+    for (const k of [-4, 0, 4]) rect(c, bx - 5, 17 + k, 10, 1, '#9f2430');
+    rect(c, bx + 6, 23, 6, 2, '#e5484d');
+    if (w.yarnCool > 0) arc(c, bx, 18, 12, '#ffd2b0', 2, (1 - w.yarnCool / 12) * 360);
+    text(c, font, w.threadTimer > 0 ? 'PULL' : 'KNIT', tx + 36, 24, '#ffd2b0', 0.36);
+  } else if (w.realm === 'post') {
+    // Your stamp: bright when something wears it (Y will trade places)
+    const bx = tx + 18;
+    rect(c, bx - 8, 10, 16, 16, w.stampOn ? '#ffffff' : '#94a3b8');
+    rect(c, bx - 5, 13, 10, 10, w.stampOn ? '#34508c' : '#475569');
+    rect(c, bx, 15, 3, 3, w.stampOn ? '#fde047' : '#94a3b8');
+    const cool = w.stampOn ? w.swapCool / 20 : w.stampCool / 14;
+    if (cool > 0) arc(c, bx, 18, 13, '#7fa8ff', 2, (1 - cool) * 360);
+    text(c, font, w.stampOn ? 'SWAP: Y' : 'STAMP: X', tx + 36, 24, w.stampOn ? '#c7d8ff' : '#94a3b8', 0.32);
+  } else if (w.realm === 'fossil') {
+    // Nub's egg: cracked while you ride it, filling up while it hides
+    const bx = tx + 18;
+    circle(c, bx, 19, 7, '#fff3dc');
+    circle(c, bx, 15, 5, '#fff3dc');
+    for (const [dx, dy] of [[-3, 16], [3, 20], [-2, 22]]) circle(c, bx + dx, dy, 1.6, '#9a5bc4');
+    if (w.nubOn) rect(c, bx - 6, 16, 12, 2, '#3b2414');
+    if (w.nubCool > 0) arc(c, bx, 18, 12, '#d9a4ff', 2, (1 - Math.min(1, w.nubCool / 180)) * 360);
+    else if (w.nubOn && w.nubChargeCool > 0) arc(c, bx, 18, 12, '#f08a3c', 2, (1 - w.nubChargeCool / 34) * 360);
+    text(c, font, w.nubCool > 0 ? 'HIDING' : w.nubOn ? 'RIDING' : 'READY', tx + 36, 24, w.nubCool > 0 ? '#94a3b8' : '#e9c8ff', 0.36);
   } else if (w.realm === 'foundry') {
     // A brass gear that shows its last quarter turn, with the cooldown
     const gxh = tx + 18;

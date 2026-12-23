@@ -2,7 +2,7 @@
 // REINOS ABIERTOS 3.0 — Tipos compartidos (vista del mundo que simula Rust)
 // ============================================================================
 
-export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair' | 'flipper' | 'highlands' | 'theater' | 'foundry' | 'savanna' | 'apiary' | 'caldera' | 'citadel' | 'alchemy';
+export type RealmId = 'roots' | 'ink' | 'magnet' | 'storm' | 'clock' | 'music' | 'ice' | 'volcano' | 'mirror' | 'bubble' | 'lantern' | 'garden' | 'observatory' | 'workshop' | 'dunes' | 'dreams' | 'fireworks' | 'railway' | 'tides' | 'seasons' | 'globe' | 'bamboo' | 'manor' | 'temple' | 'reverie' | 'halls' | 'cartridge' | 'plaza' | 'fair' | 'flipper' | 'highlands' | 'theater' | 'foundry' | 'savanna' | 'apiary' | 'caldera' | 'citadel' | 'alchemy' | 'yarn' | 'post' | 'fossil';
 
 export const LOGICAL_HEIGHT = 360;
 export const REALM_TILE = 32;
@@ -65,6 +65,9 @@ export type BgmTrackId =
   | 'caldera'
   | 'citadel'
   | 'alchemy'
+  | 'yarn'
+  | 'post'
+  | 'fossil'
   | 'power'
   | 'boss';
 
@@ -112,6 +115,9 @@ export const ALL_BGM: BgmTrackId[] = [
   'caldera',
   'citadel',
   'alchemy',
+  'yarn',
+  'post',
+  'fossil',
   'power',
   'boss',
 ];
@@ -432,6 +438,30 @@ export const ALL_SFX = [
   'cauldron_lit',
   'fizz_boost',
   'alembic_foam',
+  'knit',
+  'scarf',
+  'thread',
+  'unravel',
+  'knob',
+  'yarn_roll',
+  'stamp_throw',
+  'stamp_miss',
+  'stamped',
+  'swap',
+  'scale',
+  'parcel_land',
+  'press_warn',
+  'press_jam',
+  'nub_leap',
+  'nub_call',
+  'nub_hide',
+  'nub_charge',
+  'pebble',
+  'pebble_hit',
+  'bone_chime',
+  'boulder_smash',
+  'bone_fall',
+  'bone_rattle',
   'grow',
   'gargoyle',
   'gate_close',
@@ -902,8 +932,25 @@ export const T = {
   CAULDRON: 230,
   CAULDRON_LIT: 231,
   RUNE_GATE: 232,
+  /** R-39 to R-41 share these, each drawn its own way: ground, wall, the
+   * sea that hurts, and locks (a thread knob, a scale, a bone chime) */
+  REALM_TOP: 233,
+  REALM_WALL: 234,
+  REALM_SEA: 235,
+  LOCK: 236,
+  LOCK_LIT: 237,
+  LOCK_GATE: 238,
+  /** R-39 Yarnwick: your stitches, your scarves, pegs and loose-knit walls */
+  KNIT: 239,
+  SCARF: 240,
+  PEG: 241,
+  LOOSE: 242,
+  /** R-40 Postmark Station: stamps fly through, you don't */
+  SLOT: 243,
+  /** R-41 Fossil Hollow: only Nub's charge breaks them */
+  BOULDER: 244,
 } as const;
-export const TILE_COUNT = 233;
+export const TILE_COUNT = 245;
 
 export function isSolidTile(t: number): boolean {
   return !(
@@ -981,7 +1028,11 @@ export function isSolidTile(t: number): boolean {
     t === T.RUBY_OFF ||
     t === T.EMERALD_OFF ||
     t === T.SAPPHIRE_OFF ||
-    t === T.ACID_POOL
+    t === T.ACID_POOL ||
+    t === T.REALM_SEA ||
+    t === T.KNIT ||
+    t === T.SCARF ||
+    t === T.PEG
   );
 }
 
@@ -1141,9 +1192,21 @@ export type EnemyKind =
   | 'homunculus'
   | 'fume_bat'
   | 'mortar_golem'
+  | 'pin_hog'
+  | 'button_bug'
+  | 'wool_moth'
+  | 'sock_snake'
+  | 'box_hopper'
+  | 'letter_owl'
+  | 'stamp_roller'
+  | 'tube_mouse'
+  | 'raptorling'
+  | 'pterling'
+  | 'ammonite'
+  | 'tar_blob'
   | 'hawk';
 
-export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff' | 'jackpot_warden' | 'tempest_kite' | 'grand_marionette' | 'brass_colossus' | 'thunder_rhino' | 'royal_hornet' | 'steam_nautilus' | 'prism_gargoyle' | 'grand_alembic';
+export type GuardianKind = 'king_mole' | 'chroma_kraken' | 'magnet_leviathan' | 'storm_titan' | 'clock_master' | 'maestro' | 'yeti' | 'magma_colossus' | 'glass_harlequin' | 'foam_whale' | 'eclipse_owl' | 'armored_beetle' | 'wandering_comet' | 'paper_monarch' | 'hourglass_scorpion' | 'insomniac' | 'powder_phoenix' | 'iron_express' | 'bellshell_king' | 'elder_stag' | 'gingerbread_golem' | 'jade_mantis' | 'phantom_duke' | 'eon_sphinx' | 'dreaming_set' | 'old_flicker' | 'fragmented_sprite' | 'marble_bust' | 'grand_puff' | 'jackpot_warden' | 'tempest_kite' | 'grand_marionette' | 'brass_colossus' | 'thunder_rhino' | 'royal_hornet' | 'steam_nautilus' | 'prism_gargoyle' | 'grand_alembic' | 'king_tangle' | 'grand_franker' | 'bonehorn';
 
 export type PickupKind =
   | 'orb'
@@ -1283,7 +1346,16 @@ export type DecorKind =
   | 'brazier_stand'
   | 'alchemy_shelf'
   | 'copper_still'
-  | 'book_stack';
+  | 'book_stack'
+  | 'spool_tower'
+  | 'knit_tree'
+  | 'button_flower'
+  | 'mail_post'
+  | 'parcel_pile'
+  | 'pigeon_perch'
+  | 'rib_arch'
+  | 'fern_tree'
+  | 'dino_egg';
 
 export type ProjectileKind = 'paint' | 'pulse' | 'shockwave' | 'boss_orb' | 'rock' | 'star' | 'bolt' | 'seed' | 'gear' | 'note' | 'ice' | 'snowball' | 'magma' | 'light' | 'foam' | 'feather' | 'shard' | 'paper_dart' | 'sand_clump' | 'stinger' | 'nightmare_orb' | 'ember' | 'coal' | 'pearl' | 'acorn' | 'candy' | 'leaf_blade' | 'ghost_flame' | 'static_spark' | 'buzz_spark' | 'glitch_pixel' | 'confetti' | 'tilt_spark';
 
@@ -2151,6 +2223,45 @@ export interface RealmView {
   cauldronsLit: number;
   fizzBoosts: number;
   alembicDrops: number;
+  /** R-39 Yarnwick: the thread on its way (from, to), and King Tangle: where
+   * it faces and the pulls it still takes */
+  yarnCool: number;
+  threadTimer: number;
+  thread: number[];
+  tangleDir: number;
+  tanglePulls: number;
+  /** R-40 Postmark Station: parcels as [center, floor, stamped 0/1]..., the
+   * index of the critter with your stamp (-1: none) and stamps in the air */
+  stampCool: number;
+  swapCool: number;
+  parcels: number[];
+  stampedCritter: number;
+  stampOn: boolean;
+  stampShots: number[];
+  /** R-41 Fossil Hollow: riding Nub, frames it stays in its egg, its charge,
+   * and Old Bonehorn: where it faces and the rams it still takes */
+  nubOn: boolean;
+  nubCool: number;
+  nubCharge: number;
+  nubChargeCool: number;
+  boneDir: number;
+  boneRams: number;
+  pebbles: number[];
+  /** What was done in R-39 to R-41 (achievements) */
+  stitches: number;
+  scarves: number;
+  unravels: number;
+  knobsPulled: number;
+  tangleFalls: number;
+  stampsThrown: number;
+  swaps: number;
+  scalesTipped: number;
+  frankerJams: number;
+  nubRides: number;
+  nubLeaps: number;
+  bouldersSmashed: number;
+  chimesRung: number;
+  boneFalls: number;
   /** 3.41 Wonders (any realm): the wonder going on (kind 0 none, 1 Orb
    * Shower, 2 Moon Hop, 3 Guiding Wisp, 4 Lucky Hour, 5 Wishing Star), its
    * frames left and how long it lasts; the shower orbs, the wisp (with what
@@ -2581,6 +2692,36 @@ export const REALM_METAS: RealmMeta[] = [
     toolY: 'FIZZ',
     accent: '#10b981',
   },
+  {
+    id: 'yarn',
+    code: 'R-39',
+    name: 'YARNWICK',
+    tagline: 'Knit bridges of wool over the dye pools, throw scarves up to the pegs to climb them, and pull threads until walls and kings come undone',
+    guardianName: 'KING TANGLE',
+    toolX: 'KNIT',
+    toolY: 'THREAD',
+    accent: '#e5484d',
+  },
+  {
+    id: 'post',
+    code: 'R-40',
+    name: 'POSTMARK STATION',
+    tagline: 'Stamp a parcel or a critter from afar and trade places with it: over the glue, through the mail slots and up five floors of lost letters',
+    guardianName: 'GRAND FRANKER',
+    toolX: 'STAMP',
+    toolY: 'SWAP',
+    accent: '#4f7fe0',
+  },
+  {
+    id: 'fossil',
+    code: 'R-41',
+    name: 'FOSSIL HOLLOW',
+    tagline: 'Ride Nub, a little horned dinosaur that wades through tar, smashes boulders and leaps sky-high, and go on foot where it does not fit',
+    guardianName: 'OLD BONEHORN',
+    toolX: 'PEBBLE',
+    toolY: 'NUB',
+    accent: '#9a5bc4',
+  },
 ];
 
 export const REALM_COUNT = REALM_METAS.length;
@@ -2714,6 +2855,13 @@ export interface PlayerStats {
   /** 3.48: acid pools crystallized and fizz boosts in R-38 */
   acidCured: number;
   fizzBoosts: number;
+  /** 3.53: stitches knitted in R-39, places traded and scales tipped in R-40,
+   * leaps off Nub and boulders smashed in R-41 */
+  stitches: number;
+  swaps: number;
+  scalesTipped: number;
+  nubLeaps: number;
+  bouldersSmashed: number;
 }
 
 /** 3.19: ficha del Bestiario (la especie está descubierta si tiene ficha) */

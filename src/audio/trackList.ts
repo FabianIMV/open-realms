@@ -56,6 +56,9 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   { id: 'caldera', name: 'Thermal Current', desc: 'R-36: an upbeat island reef groove in D with bubbling arpeggios and a bright marimba lead', icon: '🪸' },
   { id: 'citadel', name: 'Cathedral of Light', desc: 'R-37: a baroque harpsichord toccata in C minor with shimmering stained-glass arpeggios', icon: '💎' },
   { id: 'alchemy', name: 'Bubbling Flasks', desc: 'R-38: a mischievous cellar groove in E minor with staccato flask chimes and a prowling bass', icon: '🧪' },
+  { id: 'yarn', name: 'Knit One, Swing Two', desc: 'R-39: a cosy swinging tune in B flat, where every phrase crosses over the last one like a stitch', icon: '🧶' },
+  { id: 'post', name: 'The Midnight Sorter', desc: 'R-40: a busy little march in G minor, with stamps for a snare and a melody that never misses its train', icon: '📮' },
+  { id: 'fossil', name: 'Nub\'s Gallop', desc: 'R-41: a galloping tune in A with bone xylophone and big lazy dinosaur steps in the bass', icon: '🦕' },
   { id: 'power', name: 'Prism Rush', desc: 'Invincible with the Prism Star!', icon: '🌈' },
   { id: 'boss', name: 'Guardian', desc: 'The battle against the bosses', icon: '🔥' },
 ];

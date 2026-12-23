@@ -309,7 +309,7 @@ impl RealmWorld {
                     "Mail crate! Stamps don't stick to it: only parcels travel • B (Dash) or ▼ in the air takes it back"
                 }
                 RealmId::Fossil => {
-                    "Dig crate! It holds even with Pip on top • B (Dash) or ▼ in the air takes it back"
+                    "Dig crate! It holds even with Nub on top • B (Dash) or ▼ in the air takes it back"
                 }
             };
             self.show_hint(tip, 300);
