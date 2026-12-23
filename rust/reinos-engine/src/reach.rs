@@ -28,7 +28,8 @@ const Y: u32 = 128;
 type Script = Vec<(u32, u16)>;
 
 /// Where Rumbo can start a new run from: cell of the feet, how he holds on
-/// (0 standing, 1 honey, 2 geyser, 3 swimming, 4 on a vine) and whether the geysers are on
+/// (0 standing, 1 honey, 2 geyser, 3 swimming, 4 on a vine or a scarf, 5 on Pip, 6 on a
+/// knitted bridge, 40 + k standing with the stamp on parcel k) and whether the geysers are on
 type Key = (i16, i16, u8, bool);
 
 struct Node {
@@ -37,6 +38,9 @@ struct Node {
     /// Where the moving platforms were, and the one he was on
     ferries: Vec<Ferry>,
     riding: Option<usize>,
+    /// R-39: what was knitted at the time
+    knit: Vec<(i32, i32, u8)>,
+    scarf: Vec<(i32, i32)>,
 }
 
 pub struct Report {
@@ -260,6 +264,65 @@ fn moves(realm: RealmId, mode: u8) -> (Vec<Script>, Vec<Script>) {
                 m.push(vec![(0, 40)]);
             }
         }
+        RealmId::Yarn | RealmId::Post | RealmId::Fossil => {
+            // Down through a plank, up and down a scarf
+            m.push(vec![(8 | A, 4), (8, 20), (0, 40)]);
+            if mode == 4 {
+                m.push(vec![(UP, 40)]);
+                m.push(vec![(8, 30)]);
+                for d in [L, R] {
+                    m.push(vec![(UP, 6), (UP | d, 30)]);
+                }
+            }
+            for d in [L, R] {
+                m.push(vec![(d, 14), (0, 130)]);
+                // A long way down, steering a little
+                m.push(vec![(d | A, 60), (d, 20), (0, 180)]);
+                m.push(vec![(d, 50), (0, 200)]);
+                match realm {
+                    RealmId::Yarn => {
+                        m.push(vec![(d, 1), (X, 1), (d, 50)]);
+                        m.push(vec![(d | A, 20), (d | UP | X, 1), (UP, 60)]);
+                        for up in [0, UP] {
+                            tools.push(vec![(d, 1), (up | Y, 1), (0, 4)]);
+                            tools.push(vec![(d, 1), (A, 14), (A | up | Y, 1), (0, 4)]);
+                        }
+                    }
+                    RealmId::Post => {
+                        m.push(vec![(d, 1), (X, 1), (0, 56)]);
+                        m.push(vec![(d, 1), (A, 14), (A | X, 1), (0, 56)]);
+                        if mode >= 40 {
+                            m.push(vec![(d | A, 16), (d | Y, 1), (d, 60)]);
+                            m.push(vec![(d, 12), (Y, 1), (d, 40)]);
+                        }
+                    }
+                    _ if mode == 5 => {
+                        m.push(vec![(d, 1), (X, 1), (d, 40)]);
+                        // Hop off at the top of the jump, before and after
+                        for n in [10, 18, 24] {
+                            m.push(vec![(d | A, n), (d | Y, 1), (d, 80)]);
+                            m.push(vec![(A, n), (Y, 1), (0, 14), (d, 70)]);
+                        }
+                        m.push(vec![(d | B, 14), (d | B | A, 20), (d | Y, 1), (d, 80)]);
+                    }
+                    _ => {
+                        tools.push(vec![(d, 1), (X, 1), (0, 90)]);
+                        tools.push(vec![(d, 1), (A, 14), (A | X, 1), (0, 90)]);
+                    }
+                }
+            }
+            match realm {
+                RealmId::Yarn => m.push(vec![(UP | X, 1), (UP, 60)]),
+                RealmId::Post => {
+                    m.push(vec![(UP | X, 1), (0, 56)]);
+                    m.push(vec![(Y, 1), (0, 40)]);
+                }
+                _ => {
+                    m.push(vec![(Y, 1), (0, 60)]);
+                    tools.push(vec![(UP | X, 1), (0, 90)]);
+                }
+            }
+        }
         _ => {}
     }
     (m, tools)
@@ -273,7 +336,28 @@ fn place(w: &RealmWorld) -> Option<Key> {
         // (the dash goes through thorns without a scratch)
         return None;
     }
+    if w.realm == RealmId::Post {
+        // Every parcel that is away goes home if you wait: places only count
+        // with all of them there
+        if let Some(b) = w.riding_parcel.map(|i| w.parcels[i]) {
+            if (b.x - b.home_x).abs() > 1.0 || (b.y - b.home_y).abs() > 1.0 {
+                return None;
+            }
+        }
+        if let (true, Stamped::Parcel(k)) = (p.on_ground, w.stamped) {
+            let b = &w.parcels[k];
+            if (b.home_x - w.pcx()).hypot(b.home_y - p.y) < 20.0 * TS {
+                return Some((c, r, 40 + k as u8, w.pressure));
+            }
+        }
+    }
+    if p.on_ground && w.pip_on {
+        return Some((c, r, 5, false));
+    }
     if p.on_ground {
+        if w.tile_at(c as i32, r as i32) == tile::KNIT {
+            return Some((c, r, 6, w.pressure));
+        }
         // The cell that holds him up (at an edge the center may be over air)
         return Some((c, r, 0, w.pressure));
     }
@@ -334,7 +418,7 @@ pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
     let shrine_cells: Vec<(i16, i16)> =
         w.shrines.iter().map(|s| ((s.x / TS) as i16, (s.y / TS) as i16)).collect();
 
-    let mut nodes: Vec<Node> = vec![Node { key: start, player: w.player.clone(), ferries: w.ferries.clone(), riding: w.riding_ferry }];
+    let mut nodes: Vec<Node> = vec![Node { key: start, player: w.player.clone(), ferries: w.ferries.clone(), riding: w.riding_ferry, knit: w.knit.clone(), scarf: w.scarf.clone() }];
     let mut index: HashMap<Key, usize> = HashMap::from([(start, 0)]);
     let mut edges: Vec<HashSet<usize>> = vec![HashSet::new()];
     let mut done_at: Vec<u32> = vec![u32::MAX];
@@ -453,6 +537,32 @@ pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
             w.prev_run = false;
             w.prev_up = false;
             w.tiles.copy_from_slice(&tiles);
+            match w.realm {
+                RealmId::Yarn => {
+                    w.knit.clone_from(&nodes[i].knit);
+                    w.scarf.clone_from(&nodes[i].scarf);
+                    for k in 0..w.knit.len() {
+                        w.set_tile(w.knit[k].0, w.knit[k].1, tile::KNIT);
+                    }
+                    for k in 0..w.scarf.len() {
+                        w.set_tile(w.scarf[k].0, w.scarf[k].1, tile::SCARF);
+                    }
+                    w.yarn_cool = 0;
+                    w.thread_timer = 0;
+                }
+                RealmId::Post => {
+                    w.post_reset();
+                    if key.2 >= 40 {
+                        w.stamped = Stamped::Parcel(key.2 as usize - 40);
+                    }
+                }
+                RealmId::Fossil => {
+                    w.pip_on = false;
+                    w.fossil_reset();
+                    w.pip_on = key.2 == 5;
+                }
+                _ => {}
+            }
             if key.3 {
                 w.set_geysers_now();
             }
@@ -463,7 +573,7 @@ pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
             'run: for &(bits, frames) in &script {
                 for _ in 0..frames {
                     w.step(RealmInput::from_bits(bits), 640.0, 360.0);
-                    if w.player.hp < hp || w.player.death_timer > 0 {
+                    if w.player.hp < hp || w.player.death_timer > 0 || w.pip_cool > 40 {
                         hurt = true;
                         break 'run;
                     }
@@ -485,7 +595,7 @@ pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
                         let j = *index.entry(k).or_insert_with(|| {
                             let mut player = w.player.clone();
                             player.hp = hp;
-                            nodes.push(Node { key: k, player, ferries: w.ferries.clone(), riding: w.riding_ferry });
+                            nodes.push(Node { key: k, player, ferries: w.ferries.clone(), riding: w.riding_ferry, knit: w.knit.clone(), scarf: w.scarf.clone() });
                             edges.push(HashSet::new());
                             done_at.push(u32::MAX);
                             nodes.len() - 1
@@ -512,7 +622,8 @@ pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
                 );
                 if old == new
                     || (early && old != tile::GATE)
-                    || matches!(new, tile::GEYSER_PLUME | tile::SWARM_CALM | tile::SWARM)
+                    || matches!(new, tile::GEYSER_PLUME | tile::SWARM_CALM | tile::SWARM | tile::KNIT | tile::SCARF)
+                    || matches!(old, tile::KNIT | tile::SCARF)
                     || matches!(old, tile::GEYSER_PLUME)
                     || w.rope_regrow.iter().any(|&(c, r0, r1, _)| {
                         k % w.cols == c as usize && (r0..=r1).contains(&((k / w.cols) as i32))
@@ -546,7 +657,7 @@ pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
         }
     }
     let mut traps: Vec<(i16, i16)> =
-        (0..nodes.len()).filter(|&i| !safe[i] && nodes[i].key.2 == 0).map(|i| (nodes[i].key.0, nodes[i].key.1)).collect();
+        (0..nodes.len()).filter(|&i| !safe[i] && !(1..=4).contains(&nodes[i].key.2)).map(|i| (nodes[i].key.0, nodes[i].key.1)).collect();
     traps.sort();
     traps.dedup();
     w.tiles.copy_from_slice(&tiles);
@@ -554,7 +665,7 @@ pub fn explore_from(level: usize, start: Option<(i32, i32)>) -> Report {
         missing: goals.iter().filter(|g| !g.done).map(|g| g.what.clone()).collect(),
         traps,
         places: nodes.len(),
-        stand: nodes.iter().filter(|n| n.key.2 == 0).map(|n| (n.key.0, n.key.1)).collect(),
+        stand: nodes.iter().filter(|n| !(1..=4).contains(&n.key.2)).map(|n| (n.key.0, n.key.1)).collect(),
         world: w,
     }
 }
@@ -594,6 +705,21 @@ fn apiary_reach() {
 #[test]
 fn caldera_reach() {
     check(35);
+}
+
+#[test]
+fn yarn_reach() {
+    check(38);
+}
+
+#[test]
+fn post_reach() {
+    check(39);
+}
+
+#[test]
+fn fossil_reach() {
+    check(40);
 }
 
 /// To look at one of the first five realms by hand (the drill, the double

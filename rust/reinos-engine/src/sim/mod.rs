@@ -43,6 +43,10 @@ pub(crate) mod apiary;
 pub(crate) mod caldera;
 pub(crate) mod citadel;
 pub(crate) mod alchemy;
+pub(crate) mod beyond;
+pub(crate) mod yarn;
+pub(crate) mod post;
+pub(crate) mod fossil;
 pub(crate) mod wonders;
 pub mod home;
 mod ferry;
@@ -352,6 +356,27 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
                 "alchemy"
             }
         }
+        RealmId::Yarn => {
+            if pr > 56 {
+                "caves"
+            } else {
+                "yarn"
+            }
+        }
+        RealmId::Post => {
+            if pr > 84 {
+                "caves"
+            } else {
+                "post"
+            }
+        }
+        RealmId::Fossil => {
+            if pr > 48 {
+                "caves"
+            } else {
+                "fossil"
+            }
+        }
     }
 }
 
@@ -482,6 +507,9 @@ impl RealmWorld {
         self.caldera_reset();
         self.citadel_reset();
         self.alchemy_reset();
+        self.yarn_reset();
+        self.post_reset();
+        self.fossil_reset();
         self.wonders_reset();
         self.player.x = sx - self.player.w * 0.5 + 26.0;
         self.player.y = sy - self.player.h;
@@ -524,6 +552,9 @@ impl RealmWorld {
         self.caldera_reset();
         self.citadel_reset();
         self.alchemy_reset();
+        self.yarn_reset();
+        self.post_reset();
+        self.fossil_reset();
         self.wonders_reset();
         let s = &self.shrines[self.respawn_shrine];
         self.player.x = s.x - self.player.w * 0.5 + 26.0;
@@ -592,6 +623,11 @@ impl RealmWorld {
         // R-23: a possessed critter takes the blow and throws you out
         if self.possess_kind != 0 {
             self.release_host(events, true);
+            return;
+        }
+        // R-41: Pip takes the blow and hides in its egg for a while
+        if self.pip_on {
+            self.pip_spooked(events);
             return;
         }
         if self.assist && !self.assist_half_lost() {
@@ -918,6 +954,9 @@ impl RealmWorld {
         self.update_caldera(&mut events);
         self.update_citadel(&mut events);
         self.update_alchemy(&mut events);
+        self.update_yarn(&mut events);
+        self.update_post(&mut events);
+        self.update_fossil(&mut events);
         self.update_wonders(&mut events);
         self.update_storm(&mut events, view_w);
         self.update_clock(&mut events);
@@ -976,7 +1015,7 @@ impl RealmWorld {
             let mut found = None;
             'outer: for r in t0..=b0 {
                 for c in l..=rr {
-                    if self.tile_at(c, r) == tile::VINE {
+                    if is_climbable(self.tile_at(c, r)) {
                         found = Some(c);
                         break 'outer;
                     }
@@ -990,7 +1029,7 @@ impl RealmWorld {
         let vine_below = {
             let p = &self.player;
             let fr = ((p.y + p.h + 2.0) / TS).floor() as i32;
-            self.tile_at((self.pcx() / TS).floor() as i32, fr) == tile::VINE
+            is_climbable(self.tile_at((self.pcx() / TS).floor() as i32, fr))
         };
         if (on_vine || vine_below)
             && !self.player.climbing
@@ -1072,6 +1111,10 @@ impl RealmWorld {
         // R-23: a suit of armor is slow
         if self.possess_kind == manor::HOST_ARMOR {
             max_speed = max_speed.min(manor::ARMOR_SPEED);
+        }
+        // R-41: Pip runs faster than you, and wades through the tar
+        if self.pip_on {
+            max_speed = self.pip_speed(input.run);
         }
 
         let hooked = self.player.hooked;
@@ -1194,6 +1237,10 @@ impl RealmWorld {
             // R-18: en la vagoneta, ella decide la velocidad
             if self.cart_on {
                 self.cart_drive(dir_x);
+            }
+            // R-41: head down, Pip goes straight ahead
+            if self.pip_charge > 0 {
+                self.player.vx = self.player.facing * fossil::CHARGE_SPEED;
             }
 
             if self.realm == RealmId::Magnet {
@@ -1486,6 +1533,9 @@ impl RealmWorld {
                             && !is_solid(self.tile_at(c, bc - 1))
                             && !is_water(self.tile_at(c, bc - 1))
                             && self.tile_at(c, bc - 1) != tile::QUICKSAND
+                            && self.tile_at(c, bc - 1) != tile::REALM_SEA
+                            && t != tile::BOULDER
+                            && t != tile::LOOSE
                             && t != tile::DUNE
                             && t != tile::DREAM_SOLID
                             && t != tile::WAKE_SOLID
@@ -1528,6 +1578,10 @@ impl RealmWorld {
         // R-29: you stand (and ride) on balloon platforms
         if self.realm == RealmId::Fair {
             self.balloon_land(prev_bottom, input);
+        }
+        // R-40: you stand on the parcels
+        if self.realm == RealmId::Post {
+            self.parcel_land(prev_bottom, input);
         }
         // 3.50: you stand (and ride) on the moving platforms
         if !self.ferries.is_empty() {
@@ -1625,7 +1679,9 @@ impl RealmWorld {
         let center_t = self.tile_at(feet_c, feet_r);
         // R-23: spikes can't hurt a suit of armor
         let iron = self.possess_kind == manor::HOST_ARMOR;
-        if (center_t == tile::SPIKES && !iron) || is_hazard_sea(center_t) {
+        // R-41: Pip wades through the tar
+        let wading = self.pip_on && center_t == tile::REALM_SEA;
+        if ((center_t == tile::SPIKES && !iron) || is_hazard_sea(center_t)) && !wading {
             let sx = self.pcx();
             self.pierce_mercy();
             self.hurt_player(events, sx);

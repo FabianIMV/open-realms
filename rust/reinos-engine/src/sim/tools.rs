@@ -346,6 +346,32 @@ impl RealmWorld {
                     self.fizz_tool(events);
                 }
             }
+            RealmId::Yarn => {
+                // X: knit a bridge (▲+X: throw a scarf up to a peg); Y: pull a thread
+                if fire_pressed {
+                    self.knit_tool(events, input);
+                } else if spin_pressed {
+                    self.pull_tool(events, input);
+                }
+            }
+            RealmId::Post => {
+                // X: throw a stamp; Y: trade places with what wears it
+                if fire_pressed {
+                    self.stamp_tool(events, input);
+                } else if spin_pressed {
+                    self.swap_tool(events);
+                }
+            }
+            RealmId::Fossil => {
+                // On foot X throws a pebble; on Pip it charges. Y: hop on and off
+                if fire_pressed && self.pip_on {
+                    self.charge_tool(events);
+                } else if fire_pressed {
+                    self.pebble_tool(events, input);
+                } else if spin_pressed {
+                    self.pip_tool(events);
+                }
+            }
             RealmId::Fair => {
                 // X: the pump; Y: the valve
                 if fire_pressed {
@@ -1007,6 +1033,18 @@ impl RealmWorld {
             RealmId::Alchemy => {
                 self.fx(fxk::RING, cx, fy, fxc::MINT, 18);
                 self.fx(fxk::SPARKLE, cx, fy, fxc::PURPLE, 12);
+            }
+            RealmId::Yarn => {
+                self.fx(fxk::RING, cx, fy, fxc::PINK, 18);
+                self.fx(fxk::DUST, cx, fy, fxc::CREAM, 12);
+            }
+            RealmId::Post => {
+                self.fx(fxk::RING, cx, fy, fxc::RED, 18);
+                self.fx(fxk::DEBRIS, cx, fy, fxc::CREAM, 12);
+            }
+            RealmId::Fossil => {
+                self.fx(fxk::RING, cx, fy, fxc::ORANGE, 18);
+                self.fx(fxk::DUST, cx, fy, fxc::BROWN, 12);
             }
         }
 

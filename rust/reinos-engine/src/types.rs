@@ -47,10 +47,13 @@ pub enum RealmId {
     Caldera = 35,
     Citadel = 36,
     Alchemy = 37,
+    Yarn = 38,
+    Post = 39,
+    Fossil = 40,
 }
 
-/// Number of realms (R-1 to R-38)
-pub const REALM_COUNT: usize = 38;
+/// Number of realms (R-1 to R-41)
+pub const REALM_COUNT: usize = 41;
 
 impl RealmId {
     pub fn from_index(idx: usize) -> Self {
@@ -92,7 +95,10 @@ impl RealmId {
             34 => RealmId::Apiary,
             35 => RealmId::Caldera,
             36 => RealmId::Citadel,
-            _ => RealmId::Alchemy,
+            37 => RealmId::Alchemy,
+            38 => RealmId::Yarn,
+            39 => RealmId::Post,
+            _ => RealmId::Fossil,
         }
     }
 
@@ -136,6 +142,9 @@ impl RealmId {
             RealmId::Caldera => "caldera",
             RealmId::Citadel => "citadel",
             RealmId::Alchemy => "alchemy",
+            RealmId::Yarn => "yarn",
+            RealmId::Post => "post",
+            RealmId::Fossil => "fossil",
         }
     }
 }
@@ -623,7 +632,30 @@ pub mod tile {
     pub const CAULDRON_LIT: u8 = 231;
     /// Rune-etched cellar gate (R-38): solid; opened for good by its cauldron
     pub const RUNE_GATE: u8 = 232;
-    pub const COUNT: u8 = 233;
+    // 3.53: tiles shared by the realms from R-39 on (the client draws them in
+    // each realm's own way). Reuse them before adding a new id: only a few
+    // are left (the ids are one byte)
+    /// Ground and rock of the realm
+    pub const REALM_TOP: u8 = 233;
+    pub const REALM_WALL: u8 = 234;
+    /// Hazard sea of the realm: dye (R-39), glue (R-40), tar (R-41, Pip wades it)
+    pub const REALM_SEA: u8 = 235;
+    /// A lock: the realm's tool turns it into LOCK_LIT and its gate opens for
+    /// good. Thread knob (R-39), parcel scale (R-40), bone chime (R-41)
+    pub const LOCK: u8 = 236;
+    pub const LOCK_LIT: u8 = 237;
+    pub const LOCK_GATE: u8 = 238;
+    /// R-39: a knitted bridge (one-way) and a scarf you climb. Never saved
+    pub const KNIT: u8 = 239;
+    pub const SCARF: u8 = 240;
+    /// R-39: a peg the scarf hangs from, and a loose-knit wall a pull unravels
+    pub const PEG: u8 = 241;
+    pub const LOOSE: u8 = 242;
+    /// R-40: a mail slot: solid for you, but stamps fly through
+    pub const SLOT: u8 = 243;
+    /// R-41: a boulder only Pip's charge can smash
+    pub const BOULDER: u8 = 244;
+    pub const COUNT: u8 = 245;
 }
 
 pub fn is_solid(t: u8) -> bool {
@@ -642,6 +674,10 @@ pub fn is_solid(t: u8) -> bool {
             | tile::EMERALD_OFF
             | tile::SAPPHIRE_OFF
             | tile::ACID_POOL
+            | tile::REALM_SEA
+            | tile::KNIT
+            | tile::SCARF
+            | tile::PEG
             | tile::VINE
             | tile::WATER
             | tile::KELP
@@ -772,6 +808,8 @@ pub fn is_stable_ground(t: u8) -> bool {
             | tile::CITADEL_STONE
             | tile::CELLAR_STONE
             | tile::CELLAR_FLOOR
+            | tile::REALM_TOP
+            | tile::REALM_WALL
     )
 }
 
@@ -787,6 +825,7 @@ pub fn is_hazard_sea(t: u8) -> bool {
         || t == tile::LAVA
         || t == tile::STATIC
         || t == tile::ACID_POOL
+        || t == tile::REALM_SEA
 }
 
 pub fn is_one_way(t: u8, is_night: bool) -> bool {
@@ -810,7 +849,13 @@ pub fn is_one_way(t: u8, is_night: bool) -> bool {
         || t == tile::SAIL_EAST
         || t == tile::SHADOW
         || t == tile::DECK
+        || t == tile::KNIT
         || (t == tile::NIGHT_PLAT && is_night)
+}
+
+/// What Rumbo climbs with ▲ and ▼: vines, and the scarves of R-39
+pub fn is_climbable(t: u8) -> bool {
+    t == tile::VINE || t == tile::SCARF
 }
 
 pub fn is_water(t: u8) -> bool {
@@ -1241,6 +1286,30 @@ pub enum EnemyKind {
     FumeBat,
     /// Mortar golem (R-38): heavy apothecary pestle-crab (two hits)
     MortarGolem,
+    /// Pin hog (R-39): a pincushion hedgehog that trots and then charges
+    PinHog,
+    /// Button bug (R-39): a ladybird with a coat button for a shell, hops at you
+    ButtonBug,
+    /// Wool moth (R-39): flutters in waves with a thread in its mouth
+    WoolMoth,
+    /// Sock snake (R-39): a lost sock that slithers after you
+    SockSnake,
+    /// Box hopper (R-40): an undelivered box that hops around
+    BoxHopper,
+    /// Letter owl (R-40): flies the night mail and swoops from above
+    LetterOwl,
+    /// Stamp roller (R-40): a heavy ink roller (two hits)
+    StampRoller,
+    /// Tube mouse (R-40): peeks out, then runs with somebody's letter
+    TubeMouse,
+    /// Raptorling (R-41): a hatchling that runs and leaps at you
+    Raptorling,
+    /// Pterling (R-41): glides over the canyon and dives
+    Pterling,
+    /// Ammonite (R-41): rolls at you inside its shell (two hits)
+    Ammonite,
+    /// Tar blob (R-41): a slow bubble of tar that bounces along
+    TarBlob,
 }
 
 impl EnemyKind {
@@ -1289,6 +1358,9 @@ impl EnemyKind {
                 | EnemyKind::GlassMoth
                 | EnemyKind::BellWisp
                 | EnemyKind::FumeBat
+                | EnemyKind::WoolMoth
+                | EnemyKind::LetterOwl
+                | EnemyKind::Pterling
         )
     }
 
@@ -1427,6 +1499,18 @@ impl EnemyKind {
             EnemyKind::Homunculus => "homunculus",
             EnemyKind::FumeBat => "fume_bat",
             EnemyKind::MortarGolem => "mortar_golem",
+            EnemyKind::PinHog => "pin_hog",
+            EnemyKind::ButtonBug => "button_bug",
+            EnemyKind::WoolMoth => "wool_moth",
+            EnemyKind::SockSnake => "sock_snake",
+            EnemyKind::BoxHopper => "box_hopper",
+            EnemyKind::LetterOwl => "letter_owl",
+            EnemyKind::StampRoller => "stamp_roller",
+            EnemyKind::TubeMouse => "tube_mouse",
+            EnemyKind::Raptorling => "raptorling",
+            EnemyKind::Pterling => "pterling",
+            EnemyKind::Ammonite => "ammonite",
+            EnemyKind::TarBlob => "tar_blob",
         }
     }
 
@@ -1560,6 +1644,18 @@ impl EnemyKind {
             EnemyKind::Homunculus => (22.0, 24.0, 1),
             EnemyKind::FumeBat => (26.0, 18.0, 1),
             EnemyKind::MortarGolem => (28.0, 24.0, 2),
+            EnemyKind::PinHog => (28.0, 20.0, 2),
+            EnemyKind::ButtonBug => (24.0, 18.0, 1),
+            EnemyKind::WoolMoth => (26.0, 20.0, 1),
+            EnemyKind::SockSnake => (28.0, 18.0, 1),
+            EnemyKind::BoxHopper => (24.0, 22.0, 1),
+            EnemyKind::LetterOwl => (28.0, 22.0, 1),
+            EnemyKind::StampRoller => (28.0, 24.0, 2),
+            EnemyKind::TubeMouse => (20.0, 20.0, 1),
+            EnemyKind::Raptorling => (24.0, 24.0, 1),
+            EnemyKind::Pterling => (30.0, 20.0, 1),
+            EnemyKind::Ammonite => (26.0, 24.0, 2),
+            EnemyKind::TarBlob => (24.0, 20.0, 1),
         }
     }
 
@@ -1781,6 +1877,16 @@ pub enum GuardianKind {
     /// brews. Toss a Transmute Flask (X) into its bubbling dome so it foams
     /// over dizzy onto the flagstones, open to stomps
     GrandAlembic,
+    /// King Tangle (R-39): a giant ball of wool. It rolls from wall to wall
+    /// until its loose end comes out; pull it (Y) and it falls apart, open to
+    /// stomps until it winds itself up again
+    KingTangle,
+    /// Grand Franker (R-40): a flying franking press that comes down on you.
+    /// Trade places with a stamped parcel just before it lands and it jams
+    GrandFranker,
+    /// Old Bonehorn (R-41): a skeleton that charges until its horns stick in
+    /// the wall; then Pip's charge (X) knocks it to pieces
+    Bonehorn,
 }
 
 impl GuardianKind {
@@ -1824,6 +1930,9 @@ impl GuardianKind {
             GuardianKind::SteamNautilus => "steam_nautilus",
             GuardianKind::PrismGargoyle => "prism_gargoyle",
             GuardianKind::GrandAlembic => "grand_alembic",
+            GuardianKind::KingTangle => "king_tangle",
+            GuardianKind::GrandFranker => "grand_franker",
+            GuardianKind::Bonehorn => "bonehorn",
         }
     }
 }
@@ -2321,6 +2430,18 @@ pub enum DecorKind {
     AlchemyShelf,
     CopperStill,
     BookStack,
+    /// Giant spool, knitted tree and button flower of Yarnwick (R-39)
+    SpoolTower,
+    KnitTree,
+    ButtonFlower,
+    /// Letter box, pile of parcels and pigeon perch of Postmark Station (R-40)
+    MailPost,
+    ParcelPile,
+    PigeonPerch,
+    /// Rib arch, tree fern and dinosaur egg of Fossil Hollow (R-41)
+    RibArch,
+    FernTree,
+    DinoEgg,
 }
 
 impl DecorKind {
@@ -2441,6 +2562,15 @@ impl DecorKind {
             DecorKind::AlchemyShelf => "alchemy_shelf",
             DecorKind::CopperStill => "copper_still",
             DecorKind::BookStack => "book_stack",
+            DecorKind::SpoolTower => "spool_tower",
+            DecorKind::KnitTree => "knit_tree",
+            DecorKind::ButtonFlower => "button_flower",
+            DecorKind::MailPost => "mail_post",
+            DecorKind::ParcelPile => "parcel_pile",
+            DecorKind::PigeonPerch => "pigeon_perch",
+            DecorKind::RibArch => "rib_arch",
+            DecorKind::FernTree => "fern_tree",
+            DecorKind::DinoEgg => "dino_egg",
         }
     }
 }
@@ -2771,6 +2901,39 @@ pub struct PrismRay {
 /// R-38: an arcing transmutation flask (X)
 #[derive(Clone, Copy, Debug)]
 pub struct AlchemyFlask {
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub life: i32,
+}
+
+/// R-40: a parcel you can stand on and trade places with once it wears your
+/// stamp. `x` is its center and `y` the floor under it
+#[derive(Clone, Copy, Debug)]
+pub struct Parcel {
+    pub x: f32,
+    pub y: f32,
+    pub vy: f32,
+    pub home_x: f32,
+    pub home_y: f32,
+    /// It fell into the glue or got flattened: frames until it is back home
+    pub lost: i32,
+    /// Frames it has been away from its shelf
+    pub away: i32,
+}
+
+/// R-40: what your stamp is stuck to
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Stamped {
+    Nothing,
+    Parcel(usize),
+    Critter(usize),
+}
+
+/// R-40 (stamps) and R-41 (pebbles): something small you throw
+#[derive(Clone, Copy, Debug)]
+pub struct Toss {
     pub x: f32,
     pub y: f32,
     pub vx: f32,
@@ -3990,6 +4153,56 @@ pub struct RealmWorld {
     pub cauldrons_lit: i32,
     pub fizz_boosts: i32,
     pub alembic_drops: i32,
+    /// R-39 Yarnwick: knitted cells with what was there before (the oldest one
+    /// unravels first), the scarf's cells, cooldown, the thread of the last
+    /// pull (from, to and frames left), and King Tangle's facing, pulls it
+    /// still takes and walls it has hit in this roll
+    pub knit: Vec<(i32, i32, u8)>,
+    pub scarf: Vec<(i32, i32)>,
+    pub yarn_cool: i32,
+    pub thread: [f32; 4],
+    pub thread_timer: i32,
+    pub tangle_dir: f32,
+    pub tangle_pulls: i32,
+    pub tangle_bumps: i32,
+    /// R-39 counters (saved under "ovillo")
+    pub stitches: i32,
+    pub scarves: i32,
+    pub unravels: i32,
+    pub knobs_pulled: i32,
+    pub tangle_falls: i32,
+    /// R-40 Postmark Station: parcels, the one you stand on, stamps in the
+    /// air, what wears your stamp, cooldowns and where the Grand Franker aims
+    pub parcels: Vec<Parcel>,
+    pub riding_parcel: Option<usize>,
+    pub stamp_shots: Vec<Toss>,
+    pub stamped: Stamped,
+    pub stamp_cool: i32,
+    pub swap_cool: i32,
+    pub franker_presses: i32,
+    /// R-40 counters (saved under "correo")
+    pub stamps_thrown: i32,
+    pub swaps: i32,
+    pub scales_tipped: i32,
+    pub franker_jams: i32,
+    /// R-41 Fossil Hollow: riding Pip, frames before Pip comes back, Pip's
+    /// charge and its cooldown, pebbles in the air and Old Bonehorn's facing,
+    /// charges of this round and rams it still takes
+    pub pip_on: bool,
+    pub pip_cool: i32,
+    pub pip_charge: i32,
+    pub pip_charge_cool: i32,
+    pub pebbles: Vec<Toss>,
+    pub pebble_cool: i32,
+    pub bone_dir: f32,
+    pub bone_charges: i32,
+    pub bone_rams: i32,
+    /// R-41 counters (saved under "fosil")
+    pub pip_rides: i32,
+    pub pip_leaps: i32,
+    pub boulders_smashed: i32,
+    pub chimes_rung: i32,
+    pub bone_falls: i32,
     /// 3.41 Wonders (every realm): the wonder going on (0 none) and its
     /// frames left, the frames before the next one can start, how far you
     /// walked since the last one (and your x last frame), the orbs of an

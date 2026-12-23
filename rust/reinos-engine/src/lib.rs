@@ -36,9 +36,9 @@ fn worlds() -> &'static Mutex<HashMap<u32, RealmWorld>> {
     WORLDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub const VERSION: &str = "reinos-abiertos-rust 3.52.0";
+pub const VERSION: &str = "reinos-abiertos-rust 3.53.0";
 #[cfg(not(target_arch = "wasm32"))]
-static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.52.0\0";
+static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.53.0\0";
 
 fn create(level_index: u32) -> u32 {
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
@@ -416,6 +416,18 @@ pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
                         return 1;
                     }
                     return w.start_wonder(&mut ev, arg as u8) as u32;
+                }
+                35 => {
+                    // 3.53 (R-39): drives Yarnwick
+                    return w.debug_yarn(arg) as u32;
+                }
+                36 => {
+                    // 3.53 (R-40): drives Postmark Station
+                    return w.debug_post(arg) as u32;
+                }
+                37 => {
+                    // 3.53 (R-41): drives Fossil Hollow
+                    return w.debug_fossil(arg) as u32;
                 }
                 34 => {
                     // 3.48 (R-38): drives the Alchemist's Cellar

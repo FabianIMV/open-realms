@@ -330,6 +330,13 @@ impl RealmWorld {
                 tiles[i] = under;
             }
         }
+        // R-39: knitted bridges and scarves unravel: they aren't saved
+        for &(c, r, under) in &self.knit {
+            tiles[r as usize * self.cols + c as usize] = under;
+        }
+        for &(c, r) in &self.scarf {
+            tiles[r as usize * self.cols + c as usize] = tile::AIR;
+        }
         for &(c, r, _) in &self.fuse_burnt {
             let i = r as usize * self.cols + c as usize;
             if i < tiles.len() && tiles[i] == tile::AIR {
@@ -701,6 +708,33 @@ impl RealmWorld {
                     "{},{},{},{},{}",
                     self.flasks_thrown, self.acid_cured, self.cauldrons_lit, self.fizz_boosts, self.alembic_drops
                 ),
+            );
+        }
+        // R-39 Yarnwick (3.53)
+        if self.realm == RealmId::Yarn {
+            kv(
+                "ovillo",
+                [self.stitches, self.scarves, self.unravels, self.knobs_pulled, self.tangle_falls]
+                    .map(|n| n.to_string())
+                    .join(","),
+            );
+        }
+        // R-40 Postmark Station (3.53)
+        if self.realm == RealmId::Post {
+            kv(
+                "correo",
+                [self.stamps_thrown, self.swaps, self.scales_tipped, self.franker_jams]
+                    .map(|n| n.to_string())
+                    .join(","),
+            );
+        }
+        // R-41 Fossil Hollow (3.53)
+        if self.realm == RealmId::Fossil {
+            kv(
+                "fosil",
+                [self.pip_rides, self.pip_leaps, self.boulders_smashed, self.chimes_rung, self.bone_falls]
+                    .map(|n| n.to_string())
+                    .join(","),
             );
         }
         kv(
@@ -1309,6 +1343,38 @@ impl RealmWorld {
                 self.cauldrons_lit = f[2].max(0);
                 self.fizz_boosts = f[3].max(0);
                 self.alembic_drops = f[4].max(0);
+            }
+        }
+        // R-39 Yarnwick (3.53): optional
+        if let Some(v) = map.get("ovillo") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 5 {
+                self.stitches = f[0].max(0);
+                self.scarves = f[1].max(0);
+                self.unravels = f[2].max(0);
+                self.knobs_pulled = f[3].max(0);
+                self.tangle_falls = f[4].max(0);
+            }
+        }
+        // R-40 Postmark Station (3.53): optional
+        if let Some(v) = map.get("correo") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 4 {
+                self.stamps_thrown = f[0].max(0);
+                self.swaps = f[1].max(0);
+                self.scales_tipped = f[2].max(0);
+                self.franker_jams = f[3].max(0);
+            }
+        }
+        // R-41 Fossil Hollow (3.53): optional
+        if let Some(v) = map.get("fosil") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 5 {
+                self.pip_rides = f[0].max(0);
+                self.pip_leaps = f[1].max(0);
+                self.boulders_smashed = f[2].max(0);
+                self.chimes_rung = f[3].max(0);
+                self.bone_falls = f[4].max(0);
             }
         }
         // Wonders (3.41): optional, older saves don't have it

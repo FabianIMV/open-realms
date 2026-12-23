@@ -43,6 +43,10 @@ mod apiary;
 mod caldera;
 mod citadel;
 mod alchemy;
+mod beyond;
+mod yarn;
+mod post;
+mod fossil;
 
 use crate::types::*;
 
@@ -626,6 +630,44 @@ pub fn empty_world(realm: RealmId, cols: usize, rows: usize) -> RealmWorld {
         cauldrons_lit: 0,
         fizz_boosts: 0,
         alembic_drops: 0,
+        knit: Vec::new(),
+        scarf: Vec::new(),
+        yarn_cool: 0,
+        thread: [0.0; 4],
+        thread_timer: 0,
+        tangle_dir: -1.0,
+        tangle_pulls: 0,
+        tangle_bumps: 0,
+        stitches: 0,
+        scarves: 0,
+        unravels: 0,
+        knobs_pulled: 0,
+        tangle_falls: 0,
+        parcels: Vec::new(),
+        riding_parcel: None,
+        stamp_shots: Vec::new(),
+        stamped: Stamped::Nothing,
+        stamp_cool: 0,
+        swap_cool: 0,
+        franker_presses: 0,
+        stamps_thrown: 0,
+        swaps: 0,
+        scales_tipped: 0,
+        franker_jams: 0,
+        pip_on: false,
+        pip_cool: 0,
+        pip_charge: 0,
+        pip_charge_cool: 0,
+        pebbles: Vec::new(),
+        pebble_cool: 0,
+        bone_dir: -1.0,
+        bone_charges: 0,
+        bone_rams: 0,
+        pip_rides: 0,
+        pip_leaps: 0,
+        boulders_smashed: 0,
+        chimes_rung: 0,
+        bone_falls: 0,
         wonder: 0,
         wonder_timer: 0,
         wonder_wait: crate::sim::wonders::FIRST_WAIT,
@@ -1516,7 +1558,10 @@ pub fn build_realm_world(level_index: usize) -> RealmWorld {
         34 => apiary::build(),
         35 => caldera::build(),
         36 => citadel::build(),
-        _ => alchemy::build(),
+        37 => alchemy::build(),
+        38 => yarn::build(),
+        39 => post::build(),
+        _ => fossil::build(),
     };
     w.level_index = level_index;
     // Vetas, Minera y Cueva de Vetas (3.11): se agregan al final para que los

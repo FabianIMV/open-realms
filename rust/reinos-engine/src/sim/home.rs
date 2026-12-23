@@ -42,7 +42,7 @@ pub fn room_col(i: usize) -> i32 {
 
 /// The name of house `i` of a realm (shown in the hints)
 pub fn house_name(level: usize, i: usize) -> &'static str {
-    const NAMES: [&str; 38] = [
+    const NAMES: [&str; 41] = [
         "YOUR HOUSE",
         "INKWELL COTTAGE",
         "LODESTONE COTTAGE",
@@ -81,6 +81,9 @@ pub fn house_name(level: usize, i: usize) -> &'static str {
         "REEF SHACK",
         "BELFRY NOOK",
         "CELLAR STUDY",
+        "KNITTED NOOK",
+        "SORTING ATTIC",
+        "FERN HUT",
     ];
     match (level, i) {
         (0, 1) => "GUEST COTTAGE",
@@ -93,7 +96,7 @@ pub fn house_name(level: usize, i: usize) -> &'static str {
 /// them): (wallpaper, floor), indexes into `WALLPAPERS` and `FLOORS`. The
 /// pattern book still offers only what is unlocked.
 pub fn starter_look(level: usize) -> (u8, u8) {
-    const LOOK: [(u8, u8); 38] = [
+    const LOOK: [(u8, u8); 41] = [
         (0, 0), // R-1 Root Village (unchanged)
         (0, 1), // R-2 ink: cream stripes, checker tiles
         (2, 1), // R-3 magnet: sky dots, checker tiles
@@ -132,6 +135,9 @@ pub fn starter_look(level: usize) -> (u8, u8) {
         (2, 3), // R-36 caldera: sky dots, marble
         (3, 3), // R-37 citadel: rose damask, marble
         (4, 1), // R-38 alchemy: starry night, checker tiles
+        (3, 2), // R-39 yarn: rose damask, woven straw
+        (0, 0), // R-40 post: cream stripes, oak
+        (1, 2), // R-41 fossil: meadow leaves, woven straw
     ];
     LOOK.get(level).copied().unwrap_or((0, 0))
 }

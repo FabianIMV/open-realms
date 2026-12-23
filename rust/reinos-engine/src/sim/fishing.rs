@@ -124,6 +124,9 @@ impl RealmWorld {
             RealmId::Caldera => "A CORAL PARROTFISH!",
             RealmId::Citadel => "A STAINED-GLASS CARP!",
             RealmId::Alchemy => "A PHOSPHOR GUPPY!",
+            RealmId::Yarn => "A WOOLLY PERCH!",
+            RealmId::Post => "AN ENVELOPE RAY!",
+            RealmId::Fossil => "A COELACANTH!",
         };
         let (label, orbs, color): (&'static str, i32, u8) = if roll < 52 {
             (common, 3, fxc::SKY)

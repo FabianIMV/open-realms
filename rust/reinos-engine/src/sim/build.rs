@@ -54,7 +54,10 @@ impl RealmWorld {
             | RealmId::Apiary
             | RealmId::Caldera
             | RealmId::Citadel
-            | RealmId::Alchemy => tile::BUILT,
+            | RealmId::Alchemy
+            | RealmId::Yarn
+            | RealmId::Post
+            | RealmId::Fossil => tile::BUILT,
             RealmId::Magnet => {
                 if self.player.polarity == 1 {
                     tile::MAGNET_BLUE
@@ -177,7 +180,10 @@ impl RealmWorld {
             | RealmId::Apiary
             | RealmId::Caldera
             | RealmId::Citadel
-            | RealmId::Alchemy => fxc::ORANGE,
+            | RealmId::Alchemy
+            | RealmId::Yarn
+            | RealmId::Post
+            | RealmId::Fossil => fxc::ORANGE,
             RealmId::Magnet => {
                 if t == tile::MAGNET_RED {
                     fxc::RED
@@ -295,6 +301,15 @@ impl RealmWorld {
                 }
                 RealmId::Alchemy => {
                     "Apothecary crate! Solid stone and wood, immune to flasks • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Yarn => {
+                    "Sewing box! Firm enough to knit from • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Post => {
+                    "Mail crate! Stamps don't stick to it: only parcels travel • B (Dash) or ▼ in the air takes it back"
+                }
+                RealmId::Fossil => {
+                    "Dig crate! It holds even with Pip on top • B (Dash) or ▼ in the air takes it back"
                 }
             };
             self.show_hint(tip, 300);

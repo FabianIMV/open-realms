@@ -82,6 +82,9 @@ fn realm_veins(realm: RealmId) -> RealmVeins {
         RealmId::Caldera => ("MINER CORALINE", "I'm Coraline, a miner. Under the caldera there are veins of sea-glass and warm volcanic pearl."),
         RealmId::Citadel => ("MINER PRISMA", "I'm Prisma, a miner. Under the citadel there are veins of stained quartz that shine in three colors."),
         RealmId::Alchemy => ("MINER SALTPETER", "I'm Saltpeter, a miner. Under the cellar there are veins of glowing crystal salt from old experiments."),
+        RealmId::Yarn => ("MINER THIMBLE", "I'm Thimble, a miner. Under Yarnwick there are veins of old buttons: pearl, brass and one that winks."),
+        RealmId::Post => ("MINER WAX", "I'm Wax, a miner. Under the station there are veins of red sealing wax, and letters nobody ever claimed."),
+        RealmId::Fossil => ("MINER TRILO", "I'm Trilo, a miner. Under the hollow there are amber veins. Mind the bones: some of them get up."),
     };
     RealmVeins {
         miner,
@@ -121,6 +124,8 @@ pub fn plain(t: u8) -> bool {
             | tile::CITADEL_STONE
             | tile::CELLAR_STONE
             | tile::CELLAR_FLOOR
+            | tile::REALM_TOP
+            | tile::REALM_WALL
     )
 }
 
@@ -189,6 +194,10 @@ fn walkable_eventually(t: u8) -> bool {
                 | tile::PRISM_LOCK
                 | tile::RUNE_GATE
                 | tile::CAULDRON
+                | tile::LOCK
+                | tile::LOCK_GATE
+                | tile::LOOSE
+                | tile::BOULDER
         )
 }
 
