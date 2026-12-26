@@ -3687,6 +3687,70 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.34
       );
+    // ---- The strange things of R-25 and R-26 (3.54) ----
+    case 'oddity':
+      // A music box that plays its little phrase the wrong way round
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.4, freqStart: midiFreq(83), gain: 0.16, decay: true },
+          { wave: 'triangle', startSec: 0.13, durSec: 0.4, freqStart: midiFreq(79), gain: 0.16, decay: true },
+          { wave: 'triangle', startSec: 0.26, durSec: 0.4, freqStart: midiFreq(80), gain: 0.16, decay: true },
+          { wave: 'triangle', startSec: 0.39, durSec: 0.7, freqStart: midiFreq(86), freqEnd: midiFreq(85), gain: 0.18, decay: true },
+        ],
+        1.12
+      );
+    case 'wrong_door':
+      // A latch, a creak that goes up and a door closing somewhere else
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.04, freqStart: 3200, gain: 0.12, decay: true },
+          { wave: 'pulse25', startSec: 0.04, durSec: 0.26, freqStart: 170, freqEnd: 420, gain: 0.07, decay: true },
+          { wave: 'triangle', startSec: 0.34, durSec: 0.2, freqStart: 130, freqEnd: 60, gain: 0.3, decay: true },
+          { wave: 'noise', startSec: 0.34, durSec: 0.08, freqStart: 900, gain: 0.12, decay: true },
+        ],
+        0.58
+      );
+    case 'deep_in':
+      // Sinking: everything slides down
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.9, freqStart: midiFreq(72), freqEnd: midiFreq(36), gain: 0.26, decay: true },
+          { wave: 'triangle', startSec: 0.1, durSec: 0.9, freqStart: midiFreq(79), freqEnd: midiFreq(42), gain: 0.14, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.7, freqStart: 1600, freqEnd: 200, gain: 0.06, decay: true },
+        ],
+        1.05
+      );
+    case 'deep_out':
+      // The jolt: a gasp and a spring
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.12, freqStart: 700, freqEnd: 5000, gain: 0.14, decay: false },
+          { wave: 'triangle', startSec: 0.08, durSec: 0.35, freqStart: midiFreq(43), freqEnd: midiFreq(84), gain: 0.28, decay: true },
+          { wave: 'pulse12', startSec: 0.2, durSec: 0.25, freqStart: midiFreq(84), freqEnd: midiFreq(91), gain: 0.05, decay: true },
+        ],
+        0.5
+      );
+    case 'slip':
+      // Through the wallpaper: a scratch that skips
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 5000, freqEnd: 2500, gain: 0.12, decay: false },
+          { wave: 'noise', startSec: 0.07, durSec: 0.05, freqStart: 2500, freqEnd: 1200, gain: 0.12, decay: false },
+          { wave: 'noise', startSec: 0.14, durSec: 0.08, freqStart: 1200, freqEnd: 300, gain: 0.14, decay: true },
+          { wave: 'pulse50', startSec: 0.04, durSec: 0.18, freqStart: 90, freqEnd: 45, gain: 0.12, decay: true },
+        ],
+        0.26
+      );
+    case 'tenant':
+      // Someone upstairs, clearing their throat very politely
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.5, freqStart: midiFreq(38), freqEnd: midiFreq(37), gain: 0.3, decay: true },
+          { wave: 'triangle', startSec: 0.55, durSec: 0.8, freqStart: midiFreq(35), freqEnd: midiFreq(33), gain: 0.3, decay: true },
+          { wave: 'pulse12', startSec: 0.55, durSec: 0.6, freqStart: midiFreq(81), freqEnd: midiFreq(80), gain: 0.02, decay: true },
+        ],
+        1.4
+      );
     // ---- R-39 Yarnwick, R-40 Postmark Station and R-41 Fossil Hollow (3.53) ----
     case 'knit':
       return renderToneEvents(

@@ -2299,6 +2299,25 @@ for (let i = 0; i < REALM_COUNT; i++) {
     spark = sfx(evs, 'telly_static') || w.projectiles.some((p) => p.kind === 'static_spark');
   }
   check(spark, 'R-25: a floatie telly spits static');
+  // 3.54: hold X to dream deeper, wake up with a jolt; lone doors lead elsewhere
+  eyes(false);
+  put(40, 74);
+  idle(20);
+  let deepEv: GameEvent[] = [];
+  for (let f = 0; f < 40; f++) deepEv.push(...stepRealmSession(s, input({ fire: true }), 700, 360));
+  check(w.deep > 0 && w.eyesClosed && deepEv.some((e) => e.type === 'sfx' && e.id === 'deep_in'), `R-25: hold X and you sink into the deep dream (${w.deep})`);
+  idle(120);
+  check(count(T.DREAM_FAINT) === 0 && count(T.WAKE_FAINT) === 0 && w.music === 'liminal' && BGM.has('liminal'), `R-25: both layers are solid down there, and You Have Been Here Before plays (${w.music})`);
+  deepEv = press({ fire: true });
+  check(w.deep === 0 && !w.eyesClosed && w.player.vy < -5 && deepEv.some((e) => e.type === 'sfx' && e.id === 'deep_out'), `R-25: the jolt wakes you up and throws you high (${w.player.vy})`);
+  put(50, 74);
+  idle(20);
+  check(w.oddDoor, 'R-25: the lone door shows its sign');
+  const doorEv = press({ up: true });
+  idle(20);
+  check(foot() === 41 && doorEv.some((e) => e.type === 'sfx' && e.id === 'wrong_door'), `R-25: it leads to the street that hangs (row ${foot()})`);
+  check((w.oddSeen & 0b111) === 0b111, `R-25: three oddities found (${w.oddSeen.toString(2)})`);
+  eyes(false);
   // The Dreaming Set: a dream can't touch it; drop on it from the walkway of dreams
   Engine.pe_debug(s.handle, 3, 0);
   put(318, 74);
@@ -2418,6 +2437,31 @@ for (let i = 0; i < REALM_COUNT; i++) {
   lights(true);
   idle(30);
   check(Math.abs(chair.x - cx0) > 20, `R-26: in the dark it rolls after you (${Math.round(chair.x - cx0)})`);
+  lights(false);
+  // 3.54: slip through a ceiling, take a wrong door, and the Tenant walks
+  // only while you look away
+  stand(110, 63);
+  stepRealmSession(s, input({ up: true }), 700, 360);
+  evs = press({ up: true, spin: true });
+  idle(20);
+  check(sfx(evs, 'slip') && foot() === 51 && (w.oddSeen & 0b11) === 0b11, `R-26: ▲ + Y slips through the ceiling into the indoor meadow (row ${foot()}, ${w.oddSeen.toString(2)})`);
+  stand(85, 51);
+  check(w.oddDoor, 'R-26: its door shows the sign');
+  evs = press({ up: true });
+  idle(20);
+  check(sfx(evs, 'wrong_door') && foot() === 74 && Math.abs(col() - 252) <= 1, `R-26: and it leads to the Stockroom (${col()}, ${foot()})`);
+  stand(24, 74);
+  Engine.pe_debug(s.handle, 21, 2);
+  walk(true, 4);
+  for (let f = 0; f < 60 && !w.tenant; f++) idle(1);
+  const tx0 = w.tenant?.x ?? 0;
+  idle(40);
+  const tx1 = w.tenant?.x ?? 0;
+  check(tx0 > 0 && tx1 > tx0 + 20, `R-26: in the dark the Tenant walks up behind you (${tx0} -> ${tx1})`);
+  walk(false, 2);
+  const tx2 = w.tenant?.x ?? 0;
+  idle(40);
+  check(w.tenant != null && Math.abs(w.tenant.x - tx2) < 3, `R-26: look at him and he stands still (${tx2} -> ${w.tenant?.x})`);
   lights(false);
   // Old Flicker: nothing reaches it on its rail; in the dark it falls
   Engine.pe_debug(s.handle, 3, 0);

@@ -173,6 +173,10 @@ impl RealmWorld {
             events.extend([RealmEvent::Sfx("seam_open"), RealmEvent::Haptic("medium")]);
             return;
         }
+        // 3.54: with a wall in front of you, you slip through it
+        if self.slip_tool(events, false, false) {
+            return;
+        }
         let c = (self.pcx() / TS).floor() as i32;
         let r = ((self.player.y + self.player.h * 0.4) / TS).floor() as i32;
         let dir: i8 = if self.player.facing < 0.0 { -1 } else { 1 };

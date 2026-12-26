@@ -31,6 +31,7 @@ pub(crate) mod manor;
 pub(crate) mod temple;
 pub(crate) mod reverie;
 pub(crate) mod halls;
+pub(crate) mod odd;
 pub(crate) mod cartridge;
 pub(crate) mod plaza;
 pub(crate) mod fair;
@@ -262,14 +263,18 @@ pub fn music_for(w: &RealmWorld) -> &'static str {
             }
         }
         RealmId::Reverie => {
-            if pr > 87 {
+            if w.odd_place() {
+                "liminal"
+            } else if pr > 87 {
                 "caves"
             } else {
                 "reverie"
             }
         }
         RealmId::Halls => {
-            if pr > 74 && pr <= 87 {
+            if w.odd_place() {
+                "liminal"
+            } else if pr > 74 && pr <= 87 {
                 "caves"
             } else {
                 "halls"
@@ -495,6 +500,7 @@ impl RealmWorld {
         self.manor_reset();
         self.reverie_wake();
         self.halls_reset();
+        self.odd_reset();
         self.cartridge_reset();
         self.plaza_reset();
         self.fair_reset();
@@ -540,6 +546,7 @@ impl RealmWorld {
         self.manor_reset();
         self.reverie_wake();
         self.halls_reset();
+        self.odd_reset();
         self.cartridge_reset();
         self.plaza_reset();
         self.fair_reset();
@@ -909,6 +916,10 @@ impl RealmWorld {
             self.enter_portal(&mut events);
             return events;
         }
+        // 3.54: the wrong doors of R-25 and R-26
+        if up_pressed && self.talk_npc < 0 && !(run_pressed || input.fire || input.spin || input.build) {
+            self.open_odd_door(&mut events);
+        }
 
         self.collect(&mut events);
         self.update_chests(&mut events);
@@ -941,6 +952,7 @@ impl RealmWorld {
         self.update_temple(&mut events);
         self.update_reverie(&mut events);
         self.update_halls(&mut events);
+        self.update_odd(&mut events);
         self.update_cartridge(&mut events);
         self.update_plaza(&mut events);
         self.update_fair(&mut events);

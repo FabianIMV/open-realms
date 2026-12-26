@@ -527,6 +527,11 @@ impl RealmWorld {
                 ),
             );
         }
+        // R-25 and R-26 (3.54): oddities found, wrong doors, slips and deep
+        // dreams. The deep dream and the Tenant aren't saved: you wake up.
+        if self.is_odd() && self.odd_seen | (self.wrong_doors + self.slips + self.deep_dreams) as u32 != 0 {
+            kv("raro", format!("{},{},{},{}", self.odd_seen, self.wrong_doors, self.slips, self.deep_dreams));
+        }
         // R-25 (3.34): blinks, trips through the memory door, dream critters
         // beaten and times the Dreaming Set was dropped on. Your eyes and the
         // door aren't saved: you always load awake, with no door planted.
@@ -1389,6 +1394,16 @@ impl RealmWorld {
         if let Some(v) = map.get("portapapeles") {
             if let Ok(k) = v.trim().parse::<u8>() {
                 self.clipboard = if k <= 3 { k } else { 0 };
+            }
+        }
+        // 3.54: optional, older saves don't have it
+        if let Some(v) = map.get("raro") {
+            let f: Vec<i32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if f.len() == 4 && self.is_odd() {
+                self.odd_seen = (f[0].max(0) as u32) & ((1 << crate::sim::odd::ODDITIES) - 1);
+                self.wrong_doors = f[1].max(0);
+                self.slips = f[2].max(0);
+                self.deep_dreams = f[3].max(0);
             }
         }
         if let Some(v) = map.get("ensueno") {

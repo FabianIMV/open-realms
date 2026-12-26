@@ -3836,6 +3836,26 @@ pub struct RealmWorld {
     pub door_r: i32,
     /// R-25: where the Dreaming Set drifts and faces (not saved)
     pub set_dir: f32,
+    /// 3.54 (R-25 and R-26, `sim/odd.rs`): bits of the oddities found, trips
+    /// through wrong doors, slips through walls and deep dreams
+    pub odd_seen: u32,
+    pub wrong_doors: i32,
+    pub slips: i32,
+    pub deep_dreams: i32,
+    /// R-25: frames left in the deep dream, and frames X has been held since
+    /// your eyes closed (-1: not held)
+    pub deep: i32,
+    pub deep_hold: i32,
+    /// R-25: times the hole put you back at the top. R-26: times the last
+    /// door of the shy hallway kept its distance
+    pub hole_trips: i32,
+    pub shy_trips: i32,
+    /// R-26: frames left of the blur of a slip
+    pub slip_time: i32,
+    /// R-26: frames in the dark, and where the Tenant stands
+    pub tenant_time: i32,
+    pub tenant_x: Option<f32>,
+    pub tenant_y: f32,
     /// R-25: blinks, trips through your door, dream critters beaten and
     /// times you dropped onto the Dreaming Set
     pub blinks: i32,
