@@ -193,6 +193,29 @@ fn reachable(w: &RealmWorld) -> Vec<bool> {
                 }
             }
         }
+        // R-25 and R-26 (3.54): a wrong door leads to two others, and in the
+        // halls you slip through ceilings up to SLIP_MAX thick (`sim/odd.rs`
+        // plays both for real)
+        let mut jumps: Vec<(i32, i32)> = Vec::new();
+        let doors: &[crate::sim::odd::OddDoor] = match w.realm {
+            RealmId::Reverie => &crate::sim::odd::REVERIE_DOORS,
+            RealmId::Halls => &crate::sim::odd::HALLS_DOORS,
+            _ => &[],
+        };
+        for d in doors.iter().filter(|d| (d.c, d.r - 1) == (c, r)) {
+            jumps.extend([d.next, d.back].map(|i| (doors[i].c, doors[i].r - 1)));
+        }
+        if w.realm == RealmId::Halls && is_solid(tile_at(c, r - 1)) {
+            let thick = (2..=crate::sim::odd::SLIP_MAX + 1).find(|&k| !is_solid(tile_at(c, r - k)));
+            jumps.extend(thick.map(|k| (c, r - k)));
+        }
+        for (jc, jr) in jumps {
+            let i = jr as usize * w.cols + jc as usize;
+            if !seen[i] {
+                seen[i] = true;
+                q.push_back((jc, jr));
+            }
+        }
         for (dc, dr) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             let (nc, nr) = (c + dc, r + dr);
             if nc < 0 || nr < 0 || nc >= w.cols as i32 || nr >= w.rows as i32 {

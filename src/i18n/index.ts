@@ -72,6 +72,7 @@ type Template = [RegExp, (m: RegExpExecArray) => string];
 /** Texts with numbers or names inside (`format!` in the engine). Names are translated too. */
 const ES_TEMPLATES: Template[] = [
   [/^Game loaded • last shrine: (.+)$/, (m) => `Partida cargada • último santuario: ${tr(m[1])}`],
+  [/^ODDITY (\d+)\/8 • (.+)$/, (m) => `RAREZA ${m[1]}/8 • ${tr(m[2])}`],
   [/^WAVE (\d+)\/(\d+)$/, (m) => `OLEADA ${m[1]}/${m[2]}`],
   [/^WAVE (\d+)!$/, (m) => `¡OLEADA ${m[1]}!`],
   [/^-(\d+) ORBS!$/, (m) => `¡-${m[1]} ORBES!`],

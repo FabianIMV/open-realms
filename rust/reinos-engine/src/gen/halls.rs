@@ -13,6 +13,7 @@
 
 use super::Gen;
 use crate::sim::halls::{ARENA_FLOOR, ARENA_L, ARENA_R, FLICKER_H, FLICKER_W, LOOP_L, LOOP_PAD, LOOP_PERIOD, LOOP_R, RAIL_ROW};
+use crate::sim::odd::{HALLS_DOORS, SHY_C0, SHY_C1, SHY_FLOOR, SHY_TOP};
 use crate::types::*;
 
 const COLS: usize = 380;
@@ -38,7 +39,7 @@ fn tube(g: &mut Gen, c: i32, ceil: i32) {
 
 pub fn build() -> RealmWorld {
     let mut g = Gen::new(RealmId::Halls, COLS, ROWS, 2_626_262);
-    g.w.hint = "Break Room • X switches the lights off and on • Y draws with chalk".to_string();
+    g.w.hint = "Break Room • X lights • Y chalk, or slip through walls (with ▲ ▼ too) • ▲ opens doors".to_string();
 
     let w = COLS as i32 - 2;
     // Everything is wall; the rooms are carved out of it. Carpet on the
@@ -145,6 +146,30 @@ pub fn build() -> RealmWorld {
     room(&mut g, 310, 356, RAIL_ROW, G);
     room(&mut g, 357, 378, 64, G);
 
+    // ------------------------------------------------------------------
+    // 9. 3.54: the rooms between the rooms. No stairs lead to them: you slip
+    //    through the walls (Y) or take a wrong door (▲)
+    // ------------------------------------------------------------------
+    // A meadow indoors, right over the Looping Hallway
+    room(&mut g, 82, 122, 46, 51);
+    g.rect(82, 51, 41, 1, tile::GRASS);
+    g.rect(82, 52, 41, 2, tile::DIRT);
+    // The office on the ceiling, over the Pool Rooms
+    room(&mut g, 188, 236, 46, 51);
+    g.rect(188, 51, 49, 1, tile::CARPET);
+    // The meeting, over the Stockroom
+    room(&mut g, 262, 298, 40, 49);
+    g.rect(262, 49, 37, 1, tile::CARPET);
+    // The shy hallway, on top of everything (only a door leads there)
+    room(&mut g, SHY_C0, SHY_C1, SHY_TOP, SHY_FLOOR);
+    g.rect(SHY_C0, SHY_FLOOR, SHY_C1 - SHY_C0 + 1, 1, tile::CARPET);
+    // The even smaller room, over the Wallpaper Hall
+    room(&mut g, 50, 55, 62, 64);
+    g.rect(50, 64, 6, 1, tile::CARPET);
+    // The break room, again, under the Break Room
+    room(&mut g, 5, 28, 79, 86);
+    g.rect(5, 86, 24, 1, tile::CARPET);
+
     g.compute_surface();
 
     // ------------------------------------------------------------------
@@ -198,6 +223,8 @@ pub fn build() -> RealmWorld {
             "The filing cabinets shuffle towards you in the dark. Stand where you want one and wait. Lights on, and it stays put.",
             "And take this chalk. Y on a seam in the wallpaper draws a door, and the door opens. In the dark, the honest exit signs glow over them.",
             "Old Flicker hangs in the Grand Room. Cut its power with the switch and it comes crashing down. Then stomp it, quick!",
+            "Some walls here aren't very sure of themselves. Press Y against one, or ▲ + Y under a ceiling, and you slip right through.",
+            "And if someone tall with a lampshade shows up in the dark... keep looking at him. He only walks when you don't.",
         ],
         &[],
     );
@@ -267,6 +294,17 @@ pub fn build() -> RealmWorld {
     g.decor(DecorKind::WaterCooler, 352, G);
     g.decor(DecorKind::ExitSign, 365, 67);
     g.decor(DecorKind::OfficePlant, 377, G);
+
+    // 3.54: the doors of the rooms between the rooms, and every door of the
+    // shy hallway but the last (they repeat like the ones downstairs)
+    for d in HALLS_DOORS.iter().filter(|d| d.r < 55 || d.r > 80 || d.c == 54) {
+        g.decor(DecorKind::WallDoor, d.c, d.r);
+    }
+    let mut c = 96;
+    while c < 165 {
+        g.decor(DecorKind::WallDoor, c, SHY_FLOOR);
+        c += LOOP_PERIOD;
+    }
 
     // 2 ring trials
     g.trial(

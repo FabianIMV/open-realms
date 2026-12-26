@@ -36,9 +36,9 @@ fn worlds() -> &'static Mutex<HashMap<u32, RealmWorld>> {
     WORLDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub const VERSION: &str = "reinos-abiertos-rust 3.53.0";
+pub const VERSION: &str = "reinos-abiertos-rust 3.54.0";
 #[cfg(not(target_arch = "wasm32"))]
-static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.53.0\0";
+static VERSION_CSTR: &[u8] = b"reinos-abiertos-rust 3.54.0\0";
 
 fn create(level_index: u32) -> u32 {
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
@@ -498,8 +498,12 @@ pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
                     // 3.35 (R-26): switches the lights off or on at once
                     if w.realm == types::RealmId::Halls {
                         let mut ev = Vec::new();
-                        w.set_lights(&mut ev, arg == 1, false);
+                        w.set_lights(&mut ev, arg >= 1, false);
                         w.switch_cool = 0;
+                        if arg == 2 {
+                            // 3.54: the Tenant is about to show up
+                            w.tenant_time = sim::odd::TENANT_WAIT;
+                        }
                         return 1;
                     }
                 }
@@ -507,8 +511,12 @@ pub extern "C" fn pe_debug(handle: u32, cmd: u32, arg: u32) -> u32 {
                     // 3.34 (R-25): opens or closes your eyes at once
                     if w.realm == types::RealmId::Reverie {
                         let mut ev = Vec::new();
-                        w.set_eyes(&mut ev, arg == 1, false);
+                        w.set_eyes(&mut ev, arg >= 1, false);
                         w.blink_cool = 0;
+                        if arg == 2 {
+                            // 3.54: straight into the deep dream
+                            w.sink_deeper(&mut ev);
+                        }
                         return 1;
                     }
                 }

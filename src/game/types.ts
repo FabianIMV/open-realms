@@ -68,6 +68,7 @@ export type BgmTrackId =
   | 'yarn'
   | 'post'
   | 'fossil'
+  | 'liminal'
   | 'power'
   | 'boss';
 
@@ -118,6 +119,7 @@ export const ALL_BGM: BgmTrackId[] = [
   'yarn',
   'post',
   'fossil',
+  'liminal',
   'power',
   'boss',
 ];
@@ -438,6 +440,12 @@ export const ALL_SFX = [
   'cauldron_lit',
   'fizz_boost',
   'alembic_foam',
+  'oddity',
+  'wrong_door',
+  'deep_in',
+  'deep_out',
+  'slip',
+  'tenant',
   'knit',
   'scarf',
   'thread',
@@ -2003,6 +2011,17 @@ export interface RealmView {
   ancientTrees: number;
   crittersAged: number;
   sphinxFalls: number;
+  /** 3.54 (R-25 and R-26): bits of the oddities found, whether ▲ opens the
+   * door you stand at, frames left in the deep dream, frames X has been held
+   * since your eyes closed (-1: not held), frames left of the blur of a slip,
+   * times the shy door kept its distance and where the Tenant stands */
+  oddSeen: number;
+  oddDoor: boolean;
+  deep: number;
+  deepHold: number;
+  slipTime: number;
+  shyTrips: number;
+  tenant: { x: number; y: number } | null;
   /** R-25: your eyes (closed = the dream layer is solid), the cooldowns of
    * the blink (X) and the memory door (Y), where the door stands (-1 = not
    * planted) and where the Dreaming Set drifts */

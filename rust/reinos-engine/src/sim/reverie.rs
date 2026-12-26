@@ -66,7 +66,10 @@ impl RealmWorld {
             return false;
         }
         let k = self.enemies[idx].kind;
-        if self.eyes_closed {
+        if self.deep > 0 {
+            // 3.54: nobody follows you into the dream under the dream
+            is_waking_critter(k) || is_dream_critter(k)
+        } else if self.eyes_closed {
             is_waking_critter(k)
         } else {
             is_dream_critter(k)
@@ -80,6 +83,7 @@ impl RealmWorld {
             return;
         }
         self.eyes_closed = closed;
+        self.deep = 0;
         self.blink_pending.clear();
         // (turns solid from, to) and (turns faint from, to)
         let (solid_from, solid_to, faint_from, faint_to) = if closed {
@@ -120,9 +124,15 @@ impl RealmWorld {
             return;
         }
         self.blink_cool = BLINK_COOL;
+        self.blinks += 1;
+        if self.deep > 0 {
+            self.deep_wake(events);
+            return;
+        }
         let closed = !self.eyes_closed;
         self.set_eyes(events, closed, true);
-        self.blinks += 1;
+        // 3.54: keep X pressed and you sink deeper (`update_deep`)
+        self.deep_hold = if closed { 0 } else { -1 };
     }
 
     /// Wakes you up without a sound (respawn and fast travel)
@@ -450,16 +460,14 @@ impl RealmWorld {
         }
         // Cells waiting for you to step out of them
         if !self.blink_pending.is_empty() {
-            let (from, to) = if self.eyes_closed {
-                (tile::DREAM_FAINT, tile::DREAM_SOLID)
-            } else {
-                (tile::WAKE_FAINT, tile::WAKE_SOLID)
-            };
+            let (closed, deep) = (self.eyes_closed, self.deep > 0);
             let pending = std::mem::take(&mut self.blink_pending);
             for idx in pending {
-                if self.tiles[idx] != from {
-                    continue;
-                }
+                let to = match self.tiles[idx] {
+                    tile::DREAM_FAINT if closed => tile::DREAM_SOLID,
+                    tile::WAKE_FAINT if !closed || deep => tile::WAKE_SOLID,
+                    _ => continue,
+                };
                 if self.player_overlaps_cell(idx) {
                     self.blink_pending.push(idx);
                     continue;

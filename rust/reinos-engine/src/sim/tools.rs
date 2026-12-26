@@ -258,8 +258,11 @@ impl RealmWorld {
                 // X: the light switch; Y: the chalk
                 if fire_pressed {
                     self.switch_tool(events);
-                } else if spin_pressed {
-                    self.chalk_tool(events);
+                } else if spin_pressed && self.chalk_cool == 0 {
+                    // With ▲, ▼ or a wall ahead you slip through it (3.54)
+                    if !((input.up || input.down) && self.slip_tool(events, input.up, input.down)) {
+                        self.chalk_tool(events);
+                    }
                 }
             }
             RealmId::Cartridge => {

@@ -824,6 +824,19 @@ impl RealmWorld {
             j.kint("ageCool", self.age_cool as i64);
             j.kint("sphinxDir", if self.sphinx_dir < 0.0 { -1 } else { 1 });
         }
+        if self.is_odd() {
+            // 3.54: how strange things are right now
+            j.kint("oddSeen", self.odd_seen as i64);
+            j.kb("oddDoor", self.odd_door_at().is_some() && self.talk_npc < 0);
+            j.kint("deep", self.deep as i64);
+            j.kint("deepHold", self.deep_hold as i64);
+            j.kint("slipTime", self.slip_time as i64);
+            j.kint("shyTrips", self.shy_trips as i64);
+            if let Some(x) = self.tenant_x {
+                j.kf("tenantX", x);
+                j.kf("tenantY", self.tenant_y);
+            }
+        }
         if self.realm == RealmId::Reverie {
             j.kb("eyesClosed", self.eyes_closed);
             j.kint("blinkCool", self.blink_cool as i64);

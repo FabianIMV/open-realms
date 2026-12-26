@@ -11,6 +11,7 @@
 // ============================================================================
 
 use super::Gen;
+use crate::sim::odd::{HOLE_END, HOLE_L, HOLE_R, HOLE_TOP, REVERIE_DOORS};
 use crate::sim::reverie::{ARENA_FLOOR, ARENA_L, ARENA_R, SET_H, SET_W, SET_Y, WALK_L, WALK_R, WALK_ROW};
 use crate::types::*;
 
@@ -28,7 +29,7 @@ fn steps(g: &mut Gen, cells: &[(i32, i32)]) {
 
 pub fn build() -> RealmWorld {
     let mut g = Gen::new(RealmId::Reverie, COLS, ROWS, 2_525_252);
-    g.w.hint = "Lilac Village • X blinks (dream / awake) • Y plants your memory door".to_string();
+    g.w.hint = "Lilac Village • X blinks (hold it: dream deeper) • Y memory door • ▲ opens lone doors".to_string();
 
     let w = COLS as i32 - 2;
     // Ground: grass, earth and stone
@@ -113,6 +114,26 @@ pub fn build() -> RealmWorld {
     g.compute_surface();
 
     // ------------------------------------------------------------------
+    // 9. 3.54: what floats over the realm (after `compute_surface`: down on
+    //    the ground nothing changes). A street hanging upside down over a
+    //    road of clouds, a pool with nothing under it, a windowless block
+    //    around the hole that keeps going and a meadow with two moons
+    // ------------------------------------------------------------------
+    g.rect(82, 33, 45, 2, tile::DIRT);
+    g.rect(82, 35, 45, 1, tile::GRASS);
+    g.rect(82, 41, 45, 1, tile::CLOUD);
+    g.rect(172, 47, 25, 1, tile::CHECKER);
+    g.rect(172, 40, 1, 7, tile::CHECKER);
+    g.rect(196, 40, 6, 1, tile::CHECKER);
+    g.rect(196, 41, 1, 6, tile::CHECKER);
+    g.rect(173, 41, 23, 6, tile::WATER);
+    g.rect(HOLE_L - 10, HOLE_TOP, 26, HOLE_END - HOLE_TOP, tile::CHECKER);
+    g.rect(HOLE_L, HOLE_TOP, HOLE_R - HOLE_L + 1, HOLE_END - HOLE_TOP, tile::AIR);
+    g.rect(296, 22, 38, 1, tile::GRASS);
+    g.rect(299, 23, 32, 1, tile::DIRT);
+    g.rect(305, 24, 20, 1, tile::DIRT);
+
+    // ------------------------------------------------------------------
     // Shrines, portal, Combat Challenge and guardian
     // ------------------------------------------------------------------
     g.shrine(7, G, "LILAC VILLAGE", tile::GRASS);
@@ -163,6 +184,7 @@ pub fn build() -> RealmWorld {
             "Open your eyes and the waking things come back: hedges, balconies, the floating tellies and the duckies.",
             "Y plants a memory door where you stand. Press Y anywhere else and you step right back through it.",
             "The Dreaming Set hums in the far meadow. It only notices the waking world... so climb the dream over it, then open your eyes.",
+            "One more thing. Keep X held and you dream of dreaming. If you see a door standing all alone, press ▲. It won't lead where it should.",
         ],
         &[],
     );
@@ -220,6 +242,14 @@ pub fn build() -> RealmWorld {
     g.decor(DecorKind::LoneDoor, 290, G);
     g.decor(DecorKind::GiantFlower, 347, G);
     g.decor(DecorKind::SwingSet, 360, G);
+
+    // 3.54: the doors of the new places (▲ opens every lone door)
+    for d in REVERIE_DOORS.iter().filter(|d| d.r < 47) {
+        g.decor(DecorKind::LoneDoor, d.c, d.r);
+    }
+    g.decor(DecorKind::SwingSet, 312, 22);
+    g.decor(DecorKind::GiantFlower, 322, 22);
+    g.decor(DecorKind::GiantFlower, 328, 22);
 
     // 2 ring trials
     g.trial(

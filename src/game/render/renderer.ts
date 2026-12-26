@@ -23,6 +23,7 @@ import { fragmentsCollected } from '../realmBridge';
 import { isSolidTile, LIGHT_RADIUS, PAINT, POMPA, REALM_TILE, T, type GuardianView, type RealmView } from '../types';
 import { bgShader, getRenderAssets, outfitImage, type RenderAssets, type SpriteFrame } from './assets';
 import { backdropMask } from './backdrop';
+import { drawDeepDream, drawOddDoorSign, drawOddPlaces, drawOddSky, drawOddSun, drawOddWalls, drawSkyWords, drawSlip, drawTenant, oddLean, oddLine } from './odd';
 import { getMinimap } from './minimap';
 import { HOME_SPRITES } from '../sprites/homeArt';
 import { HOME_BACKDROP, HOUSE_THEMES } from '../sprites/houseThemes';
@@ -185,6 +186,13 @@ class Batch {
     if (!f) return;
     this.srcs.push(f.src);
     this.xf.push(Skia.RSXform(scale, 0, Math.round(x), Math.round(y)));
+  }
+
+  /** The same sprite turned upside down, in the same place */
+  turn(f: SpriteFrame | undefined, x: number, y: number, scale = SC): void {
+    if (!f) return;
+    this.srcs.push(f.src);
+    this.xf.push(Skia.RSXform(-scale, 0, Math.round(x) + f.w * scale, Math.round(y) + f.h * scale));
   }
 
   /** Sprite anclado por el centro inferior (pies). */
@@ -2464,7 +2472,7 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
       viewW,
       viewH,
       w.eyesClosed
-        ? ['#a5b4fc', '#b7a9f8', '#c4b5fd', '#d8b4fe', '#e9b8f5', '#f5c2e7', '#fbcfe8']
+        ? ['#8f8df0', '#a48bee', '#b893ee', '#cd9cec', '#e2a5e6', '#f2b2de', '#fbcfe8']
         : ['#bae6fd', '#c7e3fb', '#d6dcfa', '#e3d4f8', '#efcdf2', '#f8c8e6', '#fbd5e9'],
     );
     // Daytime stars that twinkle softly even in the sunshine
@@ -2480,42 +2488,9 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
       c.drawRect(Skia.XYWHRect(x - 3, y - 0.5, 7, 1), fill);
     }
     fill.setAlphaf(1);
-    // The sun with a gentle face: it closes its eyes when you do
-    {
-      const sx = viewW * 0.76;
-      const sy = 96 + parY * 0.2;
-      fill.setColor(col('#fff7d6'));
-      fill.setAlphaf(0.22 + Math.sin(t * 0.03) * 0.05);
-      c.drawCircle(sx, sy, 74, fill);
-      fill.setAlphaf(0.35);
-      c.drawCircle(sx, sy, 56, fill);
-      fill.setAlphaf(1);
-      circle(c, sx, sy, 42, '#fff3b0');
-      circle(c, sx, sy, 37, '#fde68a');
-      // Rosy cheeks
-      fill.setColor(col('#f9a8d4'));
-      fill.setAlphaf(0.7);
-      c.drawCircle(sx - 20, sy + 8, 6, fill);
-      c.drawCircle(sx + 20, sy + 8, 6, fill);
-      fill.setAlphaf(1);
-      stroke.setColor(col('#b45309'));
-      stroke.setStrokeWidth(2.5);
-      const blinkNow = w.eyesClosed || t % 400 < 10;
-      for (const ex of [sx - 13, sx + 13]) {
-        if (blinkNow) {
-          // Closed: a soft sleepy curve
-          c.drawLine(ex - 5, sy - 4, ex, sy - 1, stroke);
-          c.drawLine(ex, sy - 1, ex + 5, sy - 4, stroke);
-        } else {
-          circle(c, ex, sy - 4, 3.2, '#92400e');
-          circle(c, ex + 1, sy - 5, 1, '#ffffff');
-        }
-      }
-      // A small smile
-      c.drawLine(sx - 6, sy + 10, sx - 2, sy + 13, stroke);
-      c.drawLine(sx - 2, sy + 13, sx + 2, sy + 13, stroke);
-      c.drawLine(sx + 2, sy + 13, sx + 6, sy + 10, stroke);
-    }
+    // The sun sleeps while you're awake and looks at you while you dream
+    // (blink enough and it never looks away again)
+    drawOddSun(c, w, viewW, parY);
     layer(c, a, 'bg_reverie_clouds', w.cameraX + t * 0.35, 0.05, 30 + parY * 0.2, 112, viewW, SC, 0.95);
     // A far television drifts slowly through the sky, its screen full of
     // soft pastel static
@@ -2537,6 +2512,8 @@ function drawBackground(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: numbe
       c.drawLine(tx - 3, ty - 13, tx - 10, ty - 24, stroke);
       c.drawLine(tx + 3, ty - 13, tx + 9, ty - 24, stroke);
     }
+    // 3.54: eyes that open when yours close, fish and, far up, two moons
+    drawOddSky(c, a, w, viewW, viewH, parY);
     // Two butterflies flutter across now and then
     {
       const k = (t % 900) / 900;
@@ -3456,6 +3433,12 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   const cy0 = w.cameraY;
 
   drawBackground(c, a, w, viewW, viewH);
+  if (w.realm === 'reverie') drawSkyWords(w, viewW, (s, x, y, hex, k) => {
+    textPaint.setAlphaf(1);
+    c.save();
+    text(c, font, s, x, y, hex, k, false);
+    c.restore();
+  });
 
   const shakeX = w.shake > 0 ? Math.round(Math.sin(t * 1.9) * w.shake) : 0;
   const shakeY = w.shake > 0 ? Math.round(Math.cos(t * 2.3) * w.shake * 0.6) : 0;
@@ -3474,6 +3457,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   } else {
     globeLean.angle = 0;
   }
+  // R-25: down in the deep dream the world rocks and breathes
+  oddLean(c, w, viewW, viewH);
   c.translate(-Math.round(cx0) + shakeX, -Math.round(cy0) + shakeY);
 
   const c0 = Math.max(0, Math.floor(cx0 / TS) - 1);
@@ -3575,9 +3560,10 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         // R-26: yellow wallpaper (with a skirting board along the floor),
         // white tiles in the Pool Rooms, bare concrete in the Stockroom and
         // the Garage and under the carpet
-        if (r > 74) batch.add(fStone, cc * TS, r * TS);
+        const again = r >= 79 && r <= 85 && cc >= 5 && cc <= 28;
+        if (r > 74 && !again) batch.add(fStone, cc * TS, r * TS);
         else if (cc >= 168 && cc <= 253 && r >= 58) batch.add(fPoolWall, cc * TS, r * TS);
-        else if (cc >= 254 && cc <= 309) batch.add(fConcrete, cc * TS, r * TS);
+        else if (cc >= 254 && cc <= 309 && r >= 56) batch.add(fConcrete, cc * TS, r * TS);
         else {
           const floor = r + 1 < w.rows && isSolidTile(w.tiles[(r + 1) * w.cols + cc]);
           batch.add(floor ? fHallSkirt : fHallPaper, cc * TS, r * TS);
@@ -3621,7 +3607,7 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
         // R-25: the Nap Room, the wishing well and the slide tower's hidden
         // room have soft starry wallpaper; below the meadow, stone (the
         // floating ledges and towers have open sky behind them)
-        const nap = (cc >= 204 && cc <= 227 && r >= 80 && r <= 85) || (cc >= 207 && cc <= 216 && r >= 75 && r <= 79) || (cc >= 135 && cc <= 138 && r >= 70 && r <= 73);
+        const nap = (cc >= 204 && cc <= 227 && r >= 80 && r <= 85) || (cc >= 207 && cc <= 216 && r >= 75 && r <= 79) || (cc >= 135 && cc <= 138 && r >= 70 && r <= 73) || (cc >= 236 && cc <= 241 && r >= 8 && r <= 51);
         if (nap) batch.add(fNapWall, cc * TS, r * TS);
         else if (r > 74 || wallMask[r * w.cols + cc]) batch.add(fStone, cc * TS, r * TS);
         continue;
@@ -3808,6 +3794,9 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     }
   }
 
+  // 3.54: what's wrong with the walls of R-25 and R-26
+  if (w.realm === 'reverie' || w.realm === 'halls') drawOddWalls(c, a, batch, w, viewW, viewH);
+
   // 3. Decoración detrás de todo (3.33: the houses in the realm's own colors)
   for (const d of w.decor) {
     if (!inView(d.x, d.y - 60, 200)) continue;
@@ -3916,6 +3905,9 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       fill.setAlphaf(1);
     }
   }
+  if (w.realm === 'reverie' || w.realm === 'halls') {
+    drawOddPlaces(c, a, batch, w, viewW, viewH, (s, x, y, hex, k) => text(c, font, s, x - textWidth(font, s, k) / 2, y, hex, k, false));
+  }
   // R-26: the exit signs that tell the truth glow in the dark; the ones
   // that lie glow while the lights are on. Chalk marks on the walls
   if (w.realm === 'halls') {
@@ -4016,6 +4008,11 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
       if (!name) continue;
       const x = cc * TS;
       const y = r * TS;
+      if (w.realm === 'reverie' && r >= 33 && r <= 35 && tt === T.GRASS) {
+        // R-25: the street that hangs has its grass underneath (3.54)
+        batch.turn(a.frames.get(name), x, y);
+        continue;
+      }
       batch.add(a.frames.get(name), x, y);
       if (isSolidTile(tt) && tt !== T.GLASS && tt !== T.CRUMBLE && tt !== T.BRAZIER && tt !== T.BELL) {
         const up = r > 0 ? w.tiles[idx - w.cols] : T.AIR;
@@ -6992,6 +6989,11 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
   // 13. Ambiente, clima e iluminación (espacio de pantalla); no rain or
   // night inside a house (3.32)
   if (!(w.home && w.home.inside >= 0)) drawAtmosphere(c, w, viewW, viewH);
+  if (w.realm === 'halls') {
+    drawTenant(c, a, batch, w);
+    drawSlip(c, w, viewW, viewH);
+  }
+  if (w.realm === 'reverie') drawDeepDream(c, w, viewW, viewH);
 
   // Burbujas de diálogo de aldeanos: encima del clima y la oscuridad para que
   // la lluvia, la nieve o las notas no tapen las letras
@@ -7008,6 +7010,8 @@ export function drawRealm(c: SkCanvas, w: RealmView, viewW: number, viewH: numbe
     drawPortalSign(c, w, font);
     c.restore();
   }
+
+  if (w.oddDoor) drawOddDoorSign(c, w);
 
   // Compañera luciérnaga (Imán de Orbes): brilla incluso en la oscuridad
   if (w.upgrades.orbMagnet) drawCompanion(c, w);
@@ -7694,6 +7698,11 @@ function drawNpcBubble(c: SkCanvas, w: RealmView, font: SkFont | null | undefine
       lines = wrap(font, strip(tl(w.quest.offer)), 230, s);
       lines.push('▲ accept quest');
     }
+  } else if (oddLine(w)) {
+    // R-25 dreaming, R-26 in the dark: they say other things
+    lines = wrap(font, oddLine(w), 230, s);
+    accent = '#f0abfc';
+    lines.push('▲ ...');
   } else {
     lines = wrap(font, n.lines[n.line % n.lines.length] ?? '', 230, s);
     lines.push(`▲ ${n.line + 1}/${n.lines.length}`);
@@ -7996,7 +8005,7 @@ function drawAtmosphere(c: SkCanvas, w: RealmView, viewW: number, viewH: number)
     return;
   }
   if (w.realm === 'halls') {
-    if (prow > 75) return;
+    if (prow > 75 && !(prow >= 79 && px + w.cameraX < 29 * TS)) return;
     if (w.lightsOff) {
       drawHallsDark(c, w, viewW, viewH, px, py);
       return;
@@ -8994,7 +9003,10 @@ function drawHud(c: SkCanvas, a: RenderAssets, w: RealmView, viewW: number, view
       circle(c, ex, 18, 2.2, '#4c1d95');
       rect(c, ex + 1, 15, 2, 2, '#ffffff');
     }
-    if (w.blinkCool > 0) arc(c, ex, 18, 12, '#94a3b8', 2, (1 - w.blinkCool / 14) * 360);
+    // 3.54: the ring fills while you hold X, and empties in the deep dream
+    if (w.deep > 0) arc(c, ex, 18, 13, '#e879f9', 3, (w.deep / 600) * 360);
+    else if (w.deepHold > 4) arc(c, ex, 18, 13, '#e879f9', 3, (w.deepHold / 30) * 360);
+    else if (w.blinkCool > 0) arc(c, ex, 18, 12, '#94a3b8', 2, (1 - w.blinkCool / 14) * 360);
     const dx = tx + 40;
     const planted = w.doorC >= 0;
     rect(c, dx - 6, 8, 12, 20, planted ? '#a78bfa' : '#64748b');

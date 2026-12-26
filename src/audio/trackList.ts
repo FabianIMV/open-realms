@@ -59,6 +59,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   { id: 'yarn', name: 'Knit One, Swing Two', desc: 'R-39: a cosy swinging tune in B flat, where every phrase crosses over the last one like a stitch', icon: '🧶' },
   { id: 'post', name: 'The Midnight Sorter', desc: 'R-40: a busy little march in G minor, with stamps for a snare and a melody that never misses its train', icon: '📮' },
   { id: 'fossil', name: 'Nub\'s Gallop', desc: 'R-41: a galloping tune in A with bone xylophone and big lazy dinosaur steps in the bass', icon: '🦕' },
+  { id: 'liminal', name: 'You Have Been Here Before', desc: 'The strangest corners of R-25 and R-26: a music box winding down that forgets how it goes', icon: '🚪' },
   { id: 'power', name: 'Prism Rush', desc: 'Invincible with the Prism Star!', icon: '🌈' },
   { id: 'boss', name: 'Guardian', desc: 'The battle against the bosses', icon: '🔥' },
 ];

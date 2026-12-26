@@ -1193,6 +1193,35 @@ function hallsSong(): Song {
 }
 
 /**
+ * 3.54 The strange places of R-25 and R-26: "You Have Been Here Before". A
+ * music box winding down at 58 bpm over two chords that never agree (C major
+ * seventh and G sharp major seventh). The tune bends out of pitch, stops in
+ * the middle of a phrase and starts again as if nobody had noticed; under it
+ * there is only a slow, deep breath of bass.
+ */
+function liminalSong(): Song {
+  const ch = ['Cmaj7', 'G#maj7', 'Cmaj7', 'G#maj7', 'Am', 'Fm', 'Cmaj7', 'Cmaj7'];
+  const lead = bars(
+    'E5 . . . G5 . . . B5 . . . . . . .',
+    'D#5 . . . G5 . . . . . . . - . . .',
+    'E5 . . . G5 . . . B5 . . . C6 . . .',
+    'G5 . . . . . . . - . . . . . . .',
+    'C6 . . . B5 . . . A5 . . . E5 . . .',
+    'G#5 . . . . . . . F5 . . . . . . .',
+    'E5 . . . G5 . . . - . . . . . . .',
+    '- . . . . . . . B5 . . . . . - .'
+  );
+  return {
+    bpm: 58,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_SOFT, duty: 0.125, gain: 0.12, attack: 0.002, decay: 0.5, sustain: 0.25, release: 0.4, vibrato: 0.9, vibratoRate: 1.3, echo: 0.6 }, steps: lead },
+    harmony: { inst: { ...PAD, gain: 0.05, vibrato: 0.5, vibratoRate: 0.7 }, steps: arp(ch, '0 . . . . . . . 1 . . . . . . .', 3) },
+    bass: { inst: { ...BASS_LONG, gain: 0.22 }, steps: bassLine(ch, 'R . . . . . . . . . . . - . . .') },
+    drums: { steps: drumLoop('. . . . . . . . . . . . . . . .', 8, 'K . . . . . . . . . . . . . . .'), gain: 0.02 },
+  };
+}
+
+/**
  * R-27 Corrupted Cartridge: "Bitrot Waltz", E minor in 3/4 at 144 bpm. A
  * thin chiptune waltz played off a dusty cartridge: the lead wobbles out of
  * tune and bends into its notes, it skips (a note stutters, a bar gets stuck
@@ -1826,6 +1855,7 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   yarn: yarnSong,
   post: postSong,
   fossil: fossilSong,
+  liminal: liminalSong,
   power: powerSong,
   boss: bossSong,
 };

@@ -179,7 +179,9 @@ impl RealmWorld {
 
     /// Moon Hop: how much of the usual gravity you feel now
     pub fn wonder_gravity(&self) -> f32 {
-        if self.wonder == W_MOON {
+        if self.deep > 0 {
+            super::odd::DEEP_GRAVITY
+        } else if self.wonder == W_MOON {
             MOON_GRAVITY
         } else {
             1.0

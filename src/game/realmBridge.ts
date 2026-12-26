@@ -288,6 +288,14 @@ interface StepDelta {
   ancientTrees?: number;
   crittersAged?: number;
   sphinxFalls?: number;
+  oddSeen?: number;
+  oddDoor?: boolean;
+  deep?: number;
+  deepHold?: number;
+  slipTime?: number;
+  shyTrips?: number;
+  tenantX?: number;
+  tenantY?: number;
   eyesClosed?: boolean;
   blinkCool?: number;
   doorCool?: number;
@@ -825,6 +833,13 @@ function buildView(snap: Snapshot, backend: 'native' | 'js'): RealmView {
     ancientTrees: 0,
     crittersAged: 0,
     sphinxFalls: 0,
+    oddSeen: 0,
+    oddDoor: false,
+    deep: 0,
+    deepHold: -1,
+    slipTime: 0,
+    shyTrips: 0,
+    tenant: null,
     eyesClosed: false,
     blinkCool: 0,
     doorCool: 0,
@@ -1281,6 +1296,13 @@ export function applyDelta(w: RealmView, d: StepDelta): void {
   w.ancientTrees = d.ancientTrees ?? 0;
   w.crittersAged = d.crittersAged ?? 0;
   w.sphinxFalls = d.sphinxFalls ?? 0;
+  w.oddSeen = d.oddSeen ?? 0;
+  w.oddDoor = d.oddDoor ?? false;
+  w.deep = d.deep ?? 0;
+  w.deepHold = d.deepHold ?? -1;
+  w.slipTime = d.slipTime ?? 0;
+  w.shyTrips = d.shyTrips ?? 0;
+  w.tenant = d.tenantX != null && d.tenantY != null ? { x: d.tenantX, y: d.tenantY } : null;
   w.eyesClosed = d.eyesClosed ?? false;
   w.blinkCool = d.blinkCool ?? 0;
   w.doorCool = d.doorCool ?? 0;

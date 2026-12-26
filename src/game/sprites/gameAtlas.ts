@@ -43,6 +43,7 @@ import { buildCitadelArt } from './citadelArt';
 import { buildAlchemyArt } from './alchemyArt';
 import { buildYarnArt } from './yarnArt';
 import { buildPostArt } from './postArt';
+import { buildOddArt } from './oddArt';
 import { buildFossilArt } from './fossilArt';
 import { buildRematchArt } from './rematchArt';
 import { buildPowerArt } from './powerArt';
@@ -68,7 +69,7 @@ export function buildGameAtlas(): AtlasData {
   for (const [name, rows] of Object.entries(STORM_BOSSES)) b.addMirrored('b_' + name, fromAscii(rows));
   for (const [name, rows] of Object.entries(STORM_NPCS)) b.addMirrored('n_' + name, fromAscii(rows));
   for (const [name, rows] of Object.entries(STORM_OBJECTS)) b.add('o_' + name, fromAscii(rows));
-  for (const sp of [...buildClockArt(), ...buildMusicArt(), ...buildIceArt(), ...buildVolcanoArt(), ...buildMirrorArt(), ...buildBubbleArt(), ...buildLanternArt(), ...buildGardenArt(), ...buildObservatoryArt(), ...buildWorkshopArt(), ...buildDunesArt(), ...buildDreamsArt(), ...buildFireworksArt(), ...buildRailwayArt(), ...buildTidesArt(), ...buildSeasonsArt(), ...buildGlobeArt(), ...buildBambooArt(), ...buildManorArt(), ...buildTempleArt(), ...buildReverieArt(), ...buildHallsArt(), ...buildCartridgeArt(), ...buildPlazaArt(), ...buildFairArt(), ...buildFlipperArt(), ...buildHighlandsArt(), ...buildTheaterArt(), ...buildFoundryArt(), ...buildSavannaArt(), ...buildApiaryArt(), ...buildCalderaArt(), ...buildCitadelArt(), ...buildAlchemyArt(), ...buildYarnArt(), ...buildPostArt(), ...buildFossilArt(), ...buildRematchArt(), ...buildPowerArt(), ...buildHomeArt()]) {
+  for (const sp of [...buildClockArt(), ...buildMusicArt(), ...buildIceArt(), ...buildVolcanoArt(), ...buildMirrorArt(), ...buildBubbleArt(), ...buildLanternArt(), ...buildGardenArt(), ...buildObservatoryArt(), ...buildWorkshopArt(), ...buildDunesArt(), ...buildDreamsArt(), ...buildFireworksArt(), ...buildRailwayArt(), ...buildTidesArt(), ...buildSeasonsArt(), ...buildGlobeArt(), ...buildBambooArt(), ...buildManorArt(), ...buildTempleArt(), ...buildReverieArt(), ...buildHallsArt(), ...buildCartridgeArt(), ...buildPlazaArt(), ...buildFairArt(), ...buildFlipperArt(), ...buildHighlandsArt(), ...buildTheaterArt(), ...buildFoundryArt(), ...buildSavannaArt(), ...buildApiaryArt(), ...buildCalderaArt(), ...buildCitadelArt(), ...buildAlchemyArt(), ...buildYarnArt(), ...buildPostArt(), ...buildFossilArt(), ...buildOddArt(), ...buildRematchArt(), ...buildPowerArt(), ...buildHomeArt()]) {
     if (sp.mirror) b.addMirrored(sp.name, sp.pc);
     else b.add(sp.name, sp.pc);
   }
