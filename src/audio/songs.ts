@@ -1643,6 +1643,116 @@ function alchemySong(): Song {
   };
 }
 
+/**
+ * R-39 Yarnwick: "Knit One, Swing Two", a cosy swinging tune in B flat at
+ * 104 bpm. Two short phrases cross over and under each other like stitches,
+ * over a strolling bass.
+ */
+function yarnSong(): Song {
+  const W = 16;
+  const ch = ['Bb', 'Gm', 'Eb', 'F', 'Bb', 'Dm', 'Eb', 'F7', 'Gm', 'Dm', 'Eb', 'Bb', 'Cm', 'F7', 'Eb', 'Bb'];
+  const lead = barsOf(
+    W,
+    'D5 . . F5 . . D5 . Bb4 . . D5 F5 . . .',
+    'G5 . . F5 . . D5 . Bb4 . . . D5 . . .',
+    'Eb5 . . G5 . . Eb5 . Bb4 . . Eb5 G5 . . .',
+    'F5 . . . A5 . . F5 C5 . . . - . . .',
+    'F5 . . Bb5 . . F5 . D5 . . F5 Bb5 . . .',
+    'A5 . . F5 . . D5 . A4 . . . D5 . . .',
+    'G5 . . Bb5 . . G5 . Eb5 . . G5 Bb5 . . .',
+    'A5 . . . G5 . . Eb5 C5 . . . - . . .',
+    'Bb5 . . A5 . . G5 . D5 . . G5 Bb5 . . .',
+    'A5 . . F5 . . D5 . F5 . . . A5 . . .',
+    'G5 . . Eb5 . . G5 . Bb5 . . . C6 . . .',
+    'D6 . . Bb5 . . F5 . D5 . . . - . . .',
+    'Eb5 . . G5 . . C6 . G5 . . Eb5 C5 . . .',
+    'F5 . . A5 . . C6 . Eb6 . . C6 A5 . . .',
+    'Bb5 . . G5 . . Eb5 . G5 . . F5 Eb5 . . .',
+    'D5 . . F5 . . Bb5 . . . . . - . . .'
+  );
+  return {
+    bpm: 104,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_SOFT, gain: 0.15, duty: 0.5, vibrato: 0.15 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.06, duty: 0.25 }, steps: arp(ch, '. . 0 . 2 . . 1 . . 2 . 0+ . . 1', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . . . 3 . . . 5 . . . 3 . . .', 2, W) },
+    drums: { steps: drumLoop('K . . H S . . H K . . H S . . H', 16, 'K . . H S . . H K . K . S . S S'), gain: 0.05 },
+  };
+}
+
+/**
+ * R-40 Postmark Station: "The Midnight Sorter", a busy little march in G minor
+ * at 132 bpm. Quick repeated notes fall like stamps on a pile of letters, and
+ * the second half opens up like the sky over the roof.
+ */
+function postSong(): Song {
+  const W = 16;
+  const ch = ['Gm', 'Cm', 'D7', 'Gm', 'Eb', 'Bb', 'Cm', 'D7', 'Bb', 'F', 'Gm', 'Eb', 'Cm', 'Gm', 'D7', 'Gm'];
+  const lead = barsOf(
+    W,
+    'G4 G4 . Bb4 D5 . Bb4 . G5 . . . D5 . . .',
+    'C5 C5 . Eb5 G5 . Eb5 . C6 . . . G5 . . .',
+    'D5 D5 . F#5 A5 . F#5 . C6 . A5 . F#5 . D5 .',
+    'G5 . . . Bb5 . A5 . G5 . . . - . . .',
+    'Eb5 Eb5 . G5 Bb5 . G5 . Eb6 . . . Bb5 . . .',
+    'D5 D5 . F5 Bb5 . F5 . D6 . . . Bb5 . . .',
+    'C6 . Bb5 . G5 . Eb5 . C5 . Eb5 . G5 . C6 .',
+    'A5 . . . F#5 . . . D5 . . . - . . .',
+    'D6 . . . . . Bb5 . F5 . . . Bb5 . D6 .',
+    'C6 . . . . . A5 . F5 . . . A5 . C6 .',
+    'Bb5 . . . . . G5 . D5 . . . G5 . Bb5 .',
+    'G5 . . . Bb5 . . . Eb6 . . . D6 . C6 .',
+    'C6 C6 . Bb5 G5 . Eb5 . G5 . . . C6 . . .',
+    'Bb5 Bb5 . A5 G5 . D5 . G5 . . . Bb5 . . .',
+    'A5 A5 . G5 F#5 . D5 . A5 . C6 . F#5 . A5 .',
+    'G5 . D5 . Bb4 . D5 . G5 . . . - . . .'
+  );
+  return {
+    bpm: 132,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD, gain: 0.14, duty: 0.25, vibrato: 0.15 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.06, duty: 0.125 }, steps: arp(ch, '. . 0 2 . . 1 2 . . 0 2 . 1 0+ .', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . . . 5 . . . R . . . 5 . 8 .', 2, W) },
+    drums: { steps: drumLoop('K . S S K . S . K . S S K . S H', 16, 'K . S S K . S S K S S S K S S S'), gain: 0.05 },
+  };
+}
+
+/**
+ * R-41 Fossil Hollow: "Nub's Gallop", a galloping tune in A at 126 bpm. A bone
+ * xylophone rides over an oom-pah of big, happy dinosaur steps.
+ */
+function fossilSong(): Song {
+  const W = 16;
+  const ch = ['A', 'A', 'D', 'E', 'A', 'F#m', 'D', 'E', 'F#m', 'C#m', 'D', 'A', 'Bm', 'E', 'D', 'A'];
+  const lead = barsOf(
+    W,
+    'A4 . C#5 E5 . . C#5 E5 A5 . . . E5 . . .',
+    'A5 . A5 G#5 . . F#5 E5 C#5 . . . E5 . . .',
+    'F#5 . F#5 A5 . . F#5 A5 D6 . . . A5 . . .',
+    'B5 . G#5 E5 . . G#5 B5 E5 . . . - . . .',
+    'E5 . A5 C#6 . . A5 C#6 E6 . . . C#6 . . .',
+    'C#6 . A5 F#5 . . A5 F#5 C#5 . . . F#5 . . .',
+    'D5 . F#5 A5 . . F#5 A5 D6 . . . F#6 . . .',
+    'E6 . D6 B5 . . G#5 B5 E5 . . . - . . .',
+    'F#5 . . . A5 . . . C#6 . . . B5 . A5 .',
+    'G#5 . . . E5 . . . C#5 . . . E5 . G#5 .',
+    'A5 . . . F#5 . . . D5 . . . F#5 . A5 .',
+    'C#6 . . . E6 . . . A5 . . . - . . .',
+    'D6 . B5 F#5 . . B5 D6 F#6 . . . D6 . . .',
+    'E6 . B5 G#5 . . B5 E6 G#5 . . . B5 . . .',
+    'A5 . F#5 D5 . . F#5 A5 D6 . . . F#5 . . .',
+    'E5 . A5 C#6 . . E6 . A5 . . . - . . .'
+  );
+  return {
+    bpm: 126,
+    stepsPerBeat: 4,
+    lead: { inst: { ...LEAD_BRIGHT, gain: 0.15, duty: 0.5, sustain: 0.25, decay: 0.14, slide: 0 }, steps: lead },
+    harmony: { inst: { ...ARP, gain: 0.06, duty: 0.25 }, steps: arp(ch, '. . 0 2 . . 1 2 . . 0 2 . . 1 2', 4, W) },
+    bass: { inst: BASS, steps: bassLine(ch, 'R . . . 5 . . . R . . R 5 . . .', 2, W) },
+    drums: { steps: drumLoop('K . H H S . H H K . H H S . H H', 16, 'K . H H S . H H T T . T T . S S'), gain: 0.055 },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // ESTRELLA PRISMA — "Carrera Prisma" (la menor, 168 bpm: diez segundos a toda
 // velocidad; el arpegio sube como un arcoíris y el bajo salta de octava)
@@ -1713,6 +1823,9 @@ const BUILDERS: Record<BgmTrackId, () => Song> = {
   caldera: calderaSong,
   citadel: citadelSong,
   alchemy: alchemySong,
+  yarn: yarnSong,
+  post: postSong,
+  fossil: fossilSong,
   power: powerSong,
   boss: bossSong,
 };

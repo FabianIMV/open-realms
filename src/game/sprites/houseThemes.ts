@@ -57,6 +57,9 @@ export const HOUSE_THEMES: Record<string, HouseTheme> = {
   caldera: { wall: '#e0f2fe', roof: '#fb7185', door: '#0e7490', sky: '#67e8f9', land: '#06b6d4', backdrop: '#082032' },
   citadel: { wall: '#e2e8f0', roof: '#9f1239', door: '#4f46e5', sky: '#4c1d95', land: '#64748b', backdrop: '#120b24' },
   alchemy: { wall: '#d6d3d1', roof: '#059669', door: '#7c3aed', sky: '#1e1b4b', land: '#34d399', backdrop: '#0b141a' },
+  yarn: { wall: '#fff1dc', roof: '#e5484d', door: '#2bb3a3', sky: '#a9dcf5', land: '#6cc070', backdrop: '#24122a' },
+  post: { wall: '#fdf3df', roof: '#34508c', door: '#d6404a', sky: '#f2b48a', land: '#b1503f', backdrop: '#1a1220' },
+  fossil: { wall: '#f1e7cf', roof: '#4fae5a', door: '#9a5bc4', sky: '#f9d49a', land: '#dc9a5c', backdrop: '#24161e' },
   fair: { wall: '#fff7ed', roof: '#ef4444', door: '#2563eb', sky: '#7e22ce', land: '#c08457', backdrop: '#1e1b5c' },
 };
 

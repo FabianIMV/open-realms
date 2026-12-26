@@ -1241,6 +1241,21 @@ impl RealmWorld {
                     EnemyKind::Homunculus => self.homunculus_step(idx, dx),
                     EnemyKind::FumeBat => self.fume_bat_step(idx),
                     EnemyKind::MortarGolem => self.mortar_golem_step(idx),
+                    // R-39: Yarnwick
+                    EnemyKind::PinHog => self.warthog_step(events, idx, dx, dy),
+                    EnemyKind::ButtonBug => self.bouncer_step(idx, dx, dy, 90, -7.4, 2.2),
+                    EnemyKind::WoolMoth => self.fume_bat_step(idx),
+                    EnemyKind::SockSnake => self.homunculus_step(idx, dx),
+                    // R-40: Postmark Station
+                    EnemyKind::BoxHopper => self.bouncer_step(idx, dx, dy, 60, -6.0, 1.8),
+                    EnemyKind::LetterOwl => self.hornbill_step(idx, dx, dy),
+                    EnemyKind::StampRoller => self.mortar_golem_step(idx),
+                    EnemyKind::TubeMouse => self.meerkat_step(idx, dx, dy),
+                    // R-41: Fossil Hollow
+                    EnemyKind::Raptorling => self.raptorling_step(idx, dx, dy),
+                    EnemyKind::Pterling => self.hornbill_step(idx, dx, dy),
+                    EnemyKind::Ammonite => self.warthog_step(events, idx, dx, dy),
+                    EnemyKind::TarBlob => self.flask_slime_step(idx),
                     EnemyKind::PaperFrog => {
                         // Rana de Papel: se agacha y salta hacia ti cada tanto
                         {
@@ -1441,7 +1456,7 @@ impl RealmWorld {
                     if !self.enemies[idx].golden && self.hint_timer == 0 {
                         self.show_hint("It's pure shadow! Light it up with a lantern (X) or a flash (Y)", 220);
                     }
-                } else if stomp || p.dash_timer > 0 || p.slamming || p.drill_up > 0 {
+                } else if stomp || p.dash_timer > 0 || p.slamming || p.drill_up > 0 || self.nub_charge > 0 {
                     let dir = self.player.facing;
                     let dmg = if stomp && e.kind == EnemyKind::Beetle {
                         1
@@ -1783,6 +1798,19 @@ impl RealmWorld {
                 return;
             }
             // One stomp per daze: the blow gets it back on its feet
+            g.stun = if amount >= 2 { g.stun.min(26) } else { (g.stun - 60).max(1) };
+        } else if matches!(g.kind, GuardianKind::KingTangle | GuardianKind::GrandFranker | GuardianKind::Bonehorn) {
+            if g.stun <= 0 {
+                let tip = match g.kind {
+                    GuardianKind::KingTangle => "PULL ITS LOOSE END (Y)!",
+                    GuardianKind::GrandFranker => "SWAP IT A STAMPED PARCEL (Y)!",
+                    _ => "RAM IT WITH NUB (X) WHEN IT'S STUCK!",
+                };
+                self.text(gx, gy - 14.0, tip, fxc::YELLOW);
+                events.push(RealmEvent::Sfx("goal_locked"));
+                return;
+            }
+            // One stomp per daze, like R-38
             g.stun = if amount >= 2 { g.stun.min(26) } else { (g.stun - 60).max(1) };
         } else if g.kind == GuardianKind::JackpotWarden {
             // R-30: only a jackpot (all three chest targets dimmed by steel
@@ -2355,6 +2383,9 @@ impl RealmWorld {
                 GuardianKind::PrismGargoyle => {
                     // R-37: moves in update_citadel (cycles stained glass, sits dazed)
                 }
+                GuardianKind::KingTangle | GuardianKind::GrandFranker | GuardianKind::Bonehorn => {
+                    // R-39 to R-41: they move in update_yarn, update_post and update_fossil
+                }
                 GuardianKind::GrandAlembic => {
                     // R-38: moves in update_alchemy (strides, splashes, foams over)
                 }
@@ -2587,6 +2618,7 @@ impl RealmWorld {
                 || (g.kind == GuardianKind::SteamNautilus && (g.stun > 0 || g.state == super::caldera::NAUT_AWAY))
                 || (g.kind == GuardianKind::PrismGargoyle && (g.stun > 0 || g.state == super::citadel::REFORM))
                 || (g.kind == GuardianKind::GrandAlembic && (g.stun > 0 || g.state == super::alchemy::RECOVER))
+                || super::beyond::guardian_harmless(g)
                 || (g.kind == GuardianKind::OldFlicker && (g.stun > 0 || g.state == super::halls::FL_RISE))
                 || (g.kind == GuardianKind::MarbleBust
                     && (g.state == super::plaza::BUST_FALL || g.state == super::plaza::BUST_SURFACE));

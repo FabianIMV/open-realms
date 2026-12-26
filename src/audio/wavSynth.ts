@@ -3687,5 +3687,236 @@ export function synthesizeSfxWav(id: SfxId): Uint8Array {
         ],
         0.34
       );
+    // ---- R-39 Yarnwick, R-40 Postmark Station and R-41 Fossil Hollow (3.53) ----
+    case 'knit':
+      return renderToneEvents(
+        [
+          { wave: 'pulse25', startSec: 0.0, durSec: 0.05, freqStart: midiFreq(79), gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.035, durSec: 0.05, freqStart: midiFreq(83), gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.07, durSec: 0.05, freqStart: midiFreq(86), gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.105, durSec: 0.05, freqStart: midiFreq(88), gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.14, durSec: 0.05, freqStart: midiFreq(91), gain: 0.09, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 5200, gain: 0.05, decay: true },
+        ],
+        0.24
+      );
+    case 'scarf':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.2, freqStart: 300, freqEnd: 900, gain: 0.2, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.16, freqStart: 1800, freqEnd: 4200, gain: 0.07, decay: true },
+        ],
+        0.24
+      );
+    case 'thread':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.1, freqStart: 1100, freqEnd: 520, gain: 0.14, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 6000, gain: 0.06, decay: true },
+        ],
+        0.14
+      );
+    case 'unravel':
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0.0, durSec: 0.06, freqStart: midiFreq(88), gain: 0.1, decay: true },
+          { wave: 'pulse12', startSec: 0.04, durSec: 0.06, freqStart: midiFreq(84), gain: 0.1, decay: true },
+          { wave: 'pulse12', startSec: 0.08, durSec: 0.06, freqStart: midiFreq(81), gain: 0.1, decay: true },
+          { wave: 'pulse12', startSec: 0.12, durSec: 0.06, freqStart: midiFreq(77), gain: 0.1, decay: true },
+          { wave: 'pulse12', startSec: 0.16, durSec: 0.06, freqStart: midiFreq(74), gain: 0.1, decay: true },
+          { wave: 'pulse12', startSec: 0.2, durSec: 0.06, freqStart: midiFreq(70), gain: 0.1, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.28, freqStart: 2600, freqEnd: 900, gain: 0.1, decay: true },
+        ],
+        0.36
+      );
+    case 'knob':
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0, durSec: 0.04, freqStart: 520, gain: 0.1, decay: true },
+          { wave: 'triangle', startSec: 0.05, durSec: 0.2, freqStart: midiFreq(72), gain: 0.18, decay: true },
+          { wave: 'triangle', startSec: 0.12, durSec: 0.2, freqStart: midiFreq(79), gain: 0.18, decay: true },
+          { wave: 'triangle', startSec: 0.19, durSec: 0.2, freqStart: midiFreq(84), gain: 0.18, decay: true },
+        ],
+        0.42
+      );
+    case 'yarn_roll':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.3, freqStart: 150, freqEnd: 90, gain: 0.24, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.26, freqStart: 700, freqEnd: 400, gain: 0.1, decay: true },
+        ],
+        0.34
+      );
+    case 'stamp_throw':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.08, freqStart: 3600, freqEnd: 6400, gain: 0.1, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.09, freqStart: 620, freqEnd: 980, gain: 0.14, decay: true },
+        ],
+        0.13
+      );
+    case 'stamp_miss':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 1500, gain: 0.12, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.08, freqStart: 240, freqEnd: 150, gain: 0.14, decay: true },
+        ],
+        0.12
+      );
+    case 'stamped':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.1, freqStart: 170, freqEnd: 80, gain: 0.3, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.05, freqStart: 2400, gain: 0.18, decay: true },
+          { wave: 'pulse25', startSec: 0.05, durSec: 0.1, freqStart: midiFreq(84), gain: 0.09, decay: true },
+        ],
+        0.2
+      );
+    case 'swap':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.13, freqStart: 420, freqEnd: 1240, gain: 0.2, decay: true },
+          { wave: 'triangle', startSec: 0.08, durSec: 0.15, freqStart: 1240, freqEnd: 520, gain: 0.18, decay: true },
+          { wave: 'pulse12', startSec: 0.02, durSec: 0.16, freqStart: midiFreq(76), freqEnd: midiFreq(88), gain: 0.07, decay: true },
+        ],
+        0.28
+      );
+    case 'scale':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.12, freqStart: 130, freqEnd: 90, gain: 0.26, decay: true },
+          { wave: 'pulse25', startSec: 0.08, durSec: 0.16, freqStart: midiFreq(76), gain: 0.1, decay: true },
+          { wave: 'pulse25', startSec: 0.15, durSec: 0.16, freqStart: midiFreq(81), gain: 0.1, decay: true },
+          { wave: 'pulse25', startSec: 0.22, durSec: 0.16, freqStart: midiFreq(88), gain: 0.1, decay: true },
+        ],
+        0.42
+      );
+    case 'parcel_land':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.07, freqStart: 900, freqEnd: 400, gain: 0.2, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.1, freqStart: 150, freqEnd: 85, gain: 0.26, decay: true },
+        ],
+        0.14
+      );
+    case 'press_warn':
+      return renderToneEvents(
+        [
+          { wave: 'pulse50', startSec: 0.0, durSec: 0.08, freqStart: midiFreq(64), gain: 0.13, decay: true },
+          { wave: 'pulse50', startSec: 0.13, durSec: 0.08, freqStart: midiFreq(64), gain: 0.13, decay: true },
+          { wave: 'pulse25', startSec: 0.0, durSec: 0.08, freqStart: midiFreq(70), gain: 0.09, decay: true },
+          { wave: 'pulse25', startSec: 0.13, durSec: 0.08, freqStart: midiFreq(70), gain: 0.09, decay: true },
+        ],
+        0.28
+      );
+    case 'press_jam':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.18, freqStart: 1900, freqEnd: 500, gain: 0.26, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.26, freqStart: 190, freqEnd: 60, gain: 0.28, decay: true },
+          { wave: 'pulse12', startSec: 0.1, durSec: 0.1, freqStart: midiFreq(79), gain: 0.1, decay: true },
+          { wave: 'pulse12', startSec: 0.18, durSec: 0.1, freqStart: midiFreq(74), gain: 0.1, decay: true },
+          { wave: 'pulse12', startSec: 0.26, durSec: 0.1, freqStart: midiFreq(70), gain: 0.1, decay: true },
+        ],
+        0.42
+      );
+    case 'nub_leap':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.22, freqStart: 240, freqEnd: 980, gain: 0.26, decay: true },
+          { wave: 'pulse25', startSec: 0.02, durSec: 0.1, freqStart: midiFreq(79), freqEnd: midiFreq(86), gain: 0.08, decay: true },
+        ],
+        0.26
+      );
+    case 'nub_call':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.09, freqStart: 520, freqEnd: 760, gain: 0.22, decay: true },
+          { wave: 'triangle', startSec: 0.11, durSec: 0.15, freqStart: 700, freqEnd: 1020, gain: 0.24, decay: true },
+        ],
+        0.3
+      );
+    case 'nub_hide':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.16, freqStart: 820, freqEnd: 360, gain: 0.22, decay: true },
+          { wave: 'noise', startSec: 0.14, durSec: 0.05, freqStart: 2600, gain: 0.14, decay: true },
+          { wave: 'triangle', startSec: 0.16, durSec: 0.08, freqStart: 200, gain: 0.2, decay: true },
+        ],
+        0.28
+      );
+    case 'nub_charge':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.22, freqStart: 800, freqEnd: 1800, gain: 0.18, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.22, freqStart: 120, freqEnd: 240, gain: 0.26, decay: true },
+        ],
+        0.28
+      );
+    case 'pebble':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0, durSec: 0.08, freqStart: 500, freqEnd: 820, gain: 0.15, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.03, freqStart: 3200, gain: 0.06, decay: true },
+        ],
+        0.11
+      );
+    case 'pebble_hit':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.04, freqStart: 2800, gain: 0.14, decay: true },
+          { wave: 'pulse12', startSec: 0, durSec: 0.04, freqStart: 980, gain: 0.09, decay: true },
+        ],
+        0.08
+      );
+    case 'bone_chime':
+      return renderToneEvents(
+        [
+          { wave: 'triangle', startSec: 0.0, durSec: 0.3, freqStart: midiFreq(81), gain: 0.15, decay: true },
+          { wave: 'triangle', startSec: 0.06, durSec: 0.3, freqStart: midiFreq(86), gain: 0.15, decay: true },
+          { wave: 'triangle', startSec: 0.12, durSec: 0.3, freqStart: midiFreq(90), gain: 0.15, decay: true },
+          { wave: 'triangle', startSec: 0.18, durSec: 0.3, freqStart: midiFreq(93), gain: 0.15, decay: true },
+          { wave: 'triangle', startSec: 0.24, durSec: 0.3, freqStart: midiFreq(98), gain: 0.15, decay: true },
+          { wave: 'pulse12', startSec: 0.0, durSec: 0.05, freqStart: midiFreq(81), gain: 0.07, decay: true },
+          { wave: 'pulse12', startSec: 0.06, durSec: 0.05, freqStart: midiFreq(86), gain: 0.07, decay: true },
+          { wave: 'pulse12', startSec: 0.12, durSec: 0.05, freqStart: midiFreq(90), gain: 0.07, decay: true },
+        ],
+        0.6
+      );
+    case 'boulder_smash':
+      return renderToneEvents(
+        [
+          { wave: 'noise', startSec: 0, durSec: 0.28, freqStart: 1500, freqEnd: 260, gain: 0.32, decay: true },
+          { wave: 'triangle', startSec: 0, durSec: 0.24, freqStart: 130, freqEnd: 45, gain: 0.3, decay: true },
+        ],
+        0.34
+      );
+    case 'bone_fall':
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0.0, durSec: 0.05, freqStart: midiFreq(84), gain: 0.13, decay: true },
+          { wave: 'pulse12', startSec: 0.055, durSec: 0.05, freqStart: midiFreq(79), gain: 0.13, decay: true },
+          { wave: 'pulse12', startSec: 0.11, durSec: 0.05, freqStart: midiFreq(86), gain: 0.13, decay: true },
+          { wave: 'pulse12', startSec: 0.165, durSec: 0.05, freqStart: midiFreq(76), gain: 0.13, decay: true },
+          { wave: 'pulse12', startSec: 0.22, durSec: 0.05, freqStart: midiFreq(81), gain: 0.13, decay: true },
+          { wave: 'pulse12', startSec: 0.275, durSec: 0.05, freqStart: midiFreq(72), gain: 0.13, decay: true },
+          { wave: 'pulse12', startSec: 0.33, durSec: 0.05, freqStart: midiFreq(69), gain: 0.13, decay: true },
+          { wave: 'noise', startSec: 0.05, durSec: 0.3, freqStart: 1700, freqEnd: 600, gain: 0.12, decay: true },
+        ],
+        0.48
+      );
+    case 'bone_rattle':
+      return renderToneEvents(
+        [
+          { wave: 'pulse12', startSec: 0.0, durSec: 0.03, freqStart: midiFreq(74), gain: 0.12, decay: true },
+          { wave: 'pulse12', startSec: 0.04, durSec: 0.03, freqStart: midiFreq(79), gain: 0.12, decay: true },
+          { wave: 'pulse12', startSec: 0.08, durSec: 0.03, freqStart: midiFreq(74), gain: 0.12, decay: true },
+          { wave: 'pulse12', startSec: 0.12, durSec: 0.03, freqStart: midiFreq(79), gain: 0.12, decay: true },
+          { wave: 'pulse12', startSec: 0.16, durSec: 0.03, freqStart: midiFreq(74), gain: 0.12, decay: true },
+          { wave: 'pulse12', startSec: 0.2, durSec: 0.03, freqStart: midiFreq(79), gain: 0.12, decay: true },
+          { wave: 'noise', startSec: 0, durSec: 0.2, freqStart: 2400, gain: 0.05, decay: true },
+        ],
+        0.28
+      );
   }
 }

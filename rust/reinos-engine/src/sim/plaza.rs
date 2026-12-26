@@ -133,7 +133,7 @@ pub fn runs_up(t: u8, flipped: bool) -> bool {
 
 impl RealmWorld {
     /// No solid cell inside this box
-    pub(super) fn box_free(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
+    pub(crate) fn box_free(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
         let (c0, c1) = (((x + 1.0) / TS).floor() as i32, ((x + w - 1.0) / TS).floor() as i32);
         let (r0, r1) = (((y + 1.0) / TS).floor() as i32, ((y + h - 1.0) / TS).floor() as i32);
         (c0..=c1).all(|c| (r0..=r1).all(|r| !self.solid_at(c, r)))

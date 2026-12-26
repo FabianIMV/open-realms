@@ -158,6 +158,20 @@ export const WORLDS: WorldDef[] = [
       { id: 'alchemy', top: 't_cellar_floor_0', soil: 't_cellar_stone' },
     ],
   },
+  {
+    id: 'beyond',
+    name: 'BEYOND THE MAP',
+    line: 'Wool, lost letters and a little dinosaur, where the map had run out of paper',
+    color: '#c084fc',
+    sky: ['#3a2a78', '#f0a8b8'],
+    back: 'bg_yarn_far',
+    decor: ['d_spool_tower', 'd_mail_post', 'd_parcel_pile', 'd_fern_tree'],
+    realms: [
+      { id: 'yarn', top: 't_yarn_top_0', soil: 't_yarn_wall_0' },
+      { id: 'post', top: 't_post_top_0', soil: 't_post_wall_0' },
+      { id: 'fossil', top: 't_fossil_top_0', soil: 't_fossil_wall_0' },
+    ],
+  },
 ];
 
 /** Realm indexes (0 = R-1) of a world */

@@ -3,6 +3,7 @@
 // ============================================================================
 
 import { hash2, hex, mix, PixelCanvas, shade, type RGBA } from './pixels';
+import { buildBeyondTiles } from './beyondTiles';
 import { GIFT_COLORS as GIFT_TILE_COLORS } from './globeArt';
 
 const S = 16;
@@ -4220,6 +4221,8 @@ export function buildTileArt(): TileArt[] {
     rg2.rect(0, 7, S, 2, hex('#34d399'));
     add('t_rune_gate', rg2);
   }
+  // R-39 to R-41: BEYOND THE MAP
+  buildBeyondTiles(add);
   // ---------------------------------------------------------------------------
   // Vetas (3.11): roca blanda con estratos diagonales que el Super Taladro, el
   // pisotón y el dash rompen. Cada reino tiene sus colores; las vetas de gemas
@@ -4265,6 +4268,9 @@ export function buildTileArt(): TileArt[] {
     ['caldera', '#5fb8cc', '#155e75', '#a5f3fc', '#fb7185'],
     ['citadel', '#94a3b8', '#475569', '#e2e8f0', '#f43f5e'],
     ['alchemy', '#5a6b82', '#1e293b', '#a7f3d0', '#34d399'],
+    ['yarn', '#e0905c', '#8c4a30', '#ffd0a4', '#2bb3a3'],
+    ['post', '#d9b98a', '#7a5a38', '#fff0cf', '#4f7fe0'],
+    ['fossil', '#f0cf94', '#a07038', '#fff3d2', '#f2a52b'],
   ];
   const gemAt = (pc: PixelCanvas, cx: number, cy: number, gem: RGBA) => {
     for (let dy = -2; dy <= 2; dy++) {

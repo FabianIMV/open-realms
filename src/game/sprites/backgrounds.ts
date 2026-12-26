@@ -2,7 +2,7 @@
 // Capas de fondo parallax generadas por código (pixel-art en tiras repetibles).
 // ============================================================================
 
-import { hash2, hex, mix, PixelCanvas, type RGBA } from './pixels';
+import { hash2, hex, mix, PixelCanvas, shade, type RGBA } from './pixels';
 
 export interface BgLayer {
   name: string;
@@ -47,6 +47,14 @@ function treeLine(pc: PixelCanvas, seed: number, base: number, c: RGBA, light: R
   pc.rect(0, base, pc.w, pc.h - base, c);
 }
 
+/** Like `ridge`, but its two ends meet, so the layer repeats without a step */
+function ridgeLoop(w: number, seed: number, base: number, amp: number, freq: number): number[] {
+  return Array.from({ length: w }, (_, x) => {
+    const t = (x / w) * Math.PI * 2;
+    return Math.round(base + Math.sin(t * freq + seed) * amp + Math.sin(t * (freq * 2 + 1) + seed * 1.7) * amp * 0.45 + Math.sin(t * freq * 5 + seed * 0.3) * amp * 0.18);
+  });
+}
+
 function cloudStrip(w: number, h: number, seed: number, c: RGBA, shade: RGBA): PixelCanvas {
   const pc = new PixelCanvas(w, h);
   for (let i = 0; i < 7; i++) {
@@ -54,9 +62,10 @@ function cloudStrip(w: number, h: number, seed: number, c: RGBA, shade: RGBA): P
     const cy = 10 + hash2(i, 2, seed) * (h - 24);
     const n = 3 + Math.floor(hash2(i, 3, seed) * 3);
     for (let k = 0; k < n; k++) {
-      pc.disc(cx + k * 7 - n * 3, cy - (k % 2) * 3, 6 + (k % 2) * 2, c);
+      // (a cloud over the edge goes on at the other side: the strip repeats)
+      for (const dx of [-w, 0, w]) pc.disc(cx + dx + k * 7 - n * 3, cy - (k % 2) * 3, 6 + (k % 2) * 2, c);
     }
-    for (let k = 0; k < n * 7; k++) pc.set(Math.round(cx - n * 3 + k - 3), Math.round(cy + 6), shade);
+    for (let k = 0; k < n * 7; k++) pc.set((Math.round(cx - n * 3 + k - 3) + w) % w, Math.round(cy + 6), shade);
   }
   return pc;
 }
@@ -1349,6 +1358,126 @@ export function buildBackgrounds(): BgLayer[] {
     far.rect(0, 22, W, 3, hex('#b45309'));
     far.rect(0, 22, W, 1, hex('#fbbf24'));
     out.push({ name: 'bg_alchemy_far', pc: far });
+  }
+  // R-39 Yarnwick: hills of knitting, each with its own stripes, balls of wool
+  // resting on them and giant needles stuck in the wool
+  {
+    const far = new PixelCanvas(W, 120);
+    const back = ridgeLoop(W, 1.7, 56, 12, 2);
+    const mid = ridgeLoop(W, 4.4, 80, 9, 3);
+    const near = ridgeLoop(W, 2.2, 101, 5, 2);
+    const knitHill = (h: number[], a: string, b: string): void => {
+      for (let x = 0; x < W; x++) {
+        for (let y = h[x]; y < 120; y++) {
+          const d = y - h[x];
+          const c = hex(Math.floor(d / 9) % 2 ? b : a);
+          const k = x % 4;
+          const v = (d + (k < 2 ? 4 - k : k + 1)) % 4;
+          far.set(x, y, d < 2 ? mix(c, hex('#ffffff'), 0.4) : v === 0 ? shade(c, 0.88) : c);
+        }
+      }
+    };
+    knitHill(back, '#c9b6ea', '#bba4e2');
+    for (const [x, len] of [[48, 34], [58, 28], [186, 32], [206, 28]] as Array<[number, number]>) {
+      const y = back[x];
+      for (let k = 0; k < len; k++) far.rect(x + Math.floor(k / 5) * (x % 4 === 0 ? 1 : -1), y - k, 2, 1, hex('#e6cfa8'));
+      far.disc(x + Math.floor(len / 5) * (x % 4 === 0 ? 1 : -1), y - len, 3, hex('#d9688a'));
+    }
+    knitHill(mid, '#f5b8b0', '#f0a49e');
+    for (const [x, r, c] of [[24, 13, '#e5686d'], [118, 17, '#4fb8ac'], [214, 12, '#f0c04a']] as Array<[number, number, string]>) {
+      const y = mid[x] - r + 5;
+      far.disc(x, y, r, shade(hex(c), 0.86));
+      far.disc(x - 1, y - 1, r - 1, hex(c));
+      for (let a = -r + 3; a < r - 1; a += 4) {
+        for (let k = -r; k <= r; k++) {
+          const yy = a + Math.round((k * k) / (r * 2.4));
+          if (k * k + yy * yy < (r - 1) * (r - 1)) far.set(x + k, y + yy, shade(hex(c), 0.78));
+        }
+      }
+    }
+    knitHill(near, '#8fd6a0', '#7cc890');
+    out.push({ name: 'bg_yarn_far', pc: far });
+    out.push({ name: 'bg_yarn_clouds', pc: cloudStrip(W, 56, 2039, hex('#fffaf2', 235), hex('#f3d9e6', 210)) });
+  }
+  // R-40 Postmark Station: the rooftops of a town at dusk, windows lit, a
+  // clock tower, and pigeons on their way
+  {
+    const far = new PixelCanvas(W, 120);
+    for (let row = 0; row < 2; row++) {
+      const wall = hex(row ? '#4a3a66' : '#7a5a86');
+      const roof = hex(row ? '#382a52' : '#684a78');
+      let x = row ? -6 : -14;
+      for (let i = 0; x < W; i++) {
+        const w = 16 + Math.floor(hash2(i, row, 2043) * 16);
+        const h = (row ? 26 : 50) + Math.floor(hash2(i, row, 2047) * 22);
+        const y = 120 - h;
+        far.rect(x, y, w, h, wall);
+        const pitch = 5 + (i % 3) * 2;
+        for (let k = 0; k < pitch; k++) far.rect(x - 1 + Math.floor((k * w) / (pitch * 2)), y - k, w + 2 - Math.floor((k * w) / pitch), 1, roof);
+        if (i % 2) far.rect(x + w - 6, y - pitch - 3, 3, pitch + 2, roof);
+        for (let wy = y + 5; wy < 116; wy += 8) {
+          for (let wx = x + 3; wx < x + w - 4; wx += 6) {
+            const n = hash2(wx + 50, wy, 2053 + row);
+            far.rect(wx, wy, 3, 4, n > 0.55 ? hex(n > 0.8 ? '#ffe08a' : '#ffbe6b') : roof);
+          }
+        }
+        x += w + (i % 4 === 3 ? 3 : 0);
+      }
+      if (row === 0) {
+        far.rect(120, 24, 18, 96, hex('#6a4c7c'));
+        for (let k = 0; k < 14; k++) far.rect(119 + Math.floor(k * 0.7), 23 - k, 20 - Math.floor(k * 1.4), 1, hex('#4c3560'));
+        far.disc(129, 36, 7, hex('#ffe9b8'));
+        far.line(129, 36, 129, 31, hex('#4c3560'));
+        far.line(129, 36, 132, 38, hex('#4c3560'));
+      }
+    }
+    for (const [x, y] of [[30, 16], [42, 11], [54, 20], [176, 12], [190, 18], [214, 9]]) {
+      far.line(x - 3, y - 2, x, y, hex('#fff3df'));
+      far.line(x, y, x + 3, y - 2, hex('#fff3df'));
+    }
+    out.push({ name: 'bg_post_far', pc: far });
+    out.push({ name: 'bg_post_clouds', pc: cloudStrip(W, 56, 2057, hex('#ffd9b8', 210), hex('#e79aa0', 190)) });
+  }
+  // R-41 Fossil Hollow: striped mesas, a smoking volcano, a great skeleton
+  // half buried in the sand and ferns in front
+  {
+    const far = new PixelCanvas(W, 120);
+    const strata = ['#f0b878', '#e8a566', '#dd9358', '#e8a566'];
+    for (let x = 0; x < W; x++) {
+      const d = Math.abs(x - 62);
+      const y = d < 7 ? 26 : 26 + Math.round((d - 7) * 1.15);
+      for (let k = y; k < 120; k++) far.set(x, k, hex(d < 7 && k < 30 ? '#ff8a4c' : k < y + 3 ? '#a8708a' : '#95607c'));
+    }
+    for (const [x, y, r] of [[62, 18, 5], [67, 11, 6], [74, 5, 5]]) far.disc(x, y, r, hex('#d9b8c4', 200));
+    const mesas = ridgeLoop(W, 5.1, 58, 18, 2);
+    for (let x = 0; x < W; x++) {
+      // (in front of the volcano they always reach its slopes)
+      const top = Math.min(Math.abs(x - 62) < 46 ? 72 : 120, Math.round(mesas[x] / 12) * 12);
+      for (let y = top; y < 120; y++) far.set(x, y, y < top + 2 ? hex('#ffd9a0') : hex(strata[Math.floor(y / 5) % 4]));
+    }
+    // The skeleton: spine, ribs, neck and head
+    const bone = hex('#fff6e2');
+    const dim = hex('#d9c49c');
+    for (let k = 0; k <= 60; k++) far.rect(130 + k, 82 - Math.round(Math.sin((k / 60) * Math.PI) * 13), 1, 3, k % 5 === 4 ? dim : bone);
+    for (let k = 0; k < 7; k++) {
+      const x = 140 + k * 6;
+      const y = 84 - Math.round(Math.sin((x - 130) / 60 * Math.PI) * 13);
+      for (let j = 0; j < 20; j++) far.rect(x + Math.round(Math.sin(j / 7) * 3), y + j, 2, 1, j % 6 === 5 ? dim : bone);
+    }
+    for (let k = 0; k < 26; k++) far.rect(190 + Math.floor(k / 2), 81 - k, 3, 1, k % 5 === 4 ? dim : bone);
+    far.disc(206, 54, 6, bone);
+    far.rect(208, 53, 12, 5, bone);
+    far.rect(208, 57, 11, 1, dim);
+    far.disc(206, 53, 1, hex('#95607c'));
+    const sand = ridgeLoop(W, 3.3, 96, 5, 3);
+    fillRidge(far, sand, hex('#f7cf8c'), hex('#e9b56c'));
+    for (let i = 0; i < 9; i++) {
+      const x = Math.floor((i / 9) * W + 8 + hash2(i, 5, 2063) * 14);
+      const y = sand[Math.min(W - 1, x)] + 1;
+      for (const [dx, h] of [[-7, 3], [-5, 7], [-2, 10], [2, 10], [5, 7], [7, 3]]) far.line(x, y, x + dx, y - h, hex(dx < 0 ? '#5fa860' : '#4a9152'));
+    }
+    out.push({ name: 'bg_fossil_far', pc: far });
+    out.push({ name: 'bg_fossil_clouds', pc: cloudStrip(W, 56, 2069, hex('#fff3df', 225), hex('#f5cfa4', 200)) });
   }
   // R-33 Gearwork Foundry: a long brick hall with furnace mouths glowing
   // orange, pipes along the walls and chains hanging from the girders

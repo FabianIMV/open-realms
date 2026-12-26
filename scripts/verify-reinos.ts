@@ -87,11 +87,11 @@ function fightGuardian(s: ReturnType<typeof createRealmSession>, bot: (air: numb
 const SFX = new Set<string>(ALL_SFX);
 const BGM = new Set<string>(ALL_BGM);
 
-console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.51 (${jsEngine.version()}) ===`);
+console.log(`=== VERIFICACIÓN REINOS ABIERTOS 3.53 (${jsEngine.version()}) ===`);
 
 check(jsEngine.version().startsWith('reinos-abiertos-rust '), `el motor se llama reinos-abiertos-rust (${jsEngine.version()})`);
 
-check(REALM_COUNT === 38, '38 reinos');
+check(REALM_COUNT === 41, '41 reinos');
 for (let i = 0; i < REALM_COUNT; i++) {
   const s = createRealmSession(i, jsEngine);
   const w = s.world;
@@ -3865,6 +3865,82 @@ function duel(s: ReturnType<typeof createRealmSession>, brain: (v: DuelView, dan
   }
 }
 
+// R-39 to R-41 (3.53): Beyond the Map. X, Y and the guardian's opening of each
+// one with real buttons (the whole duels are played in `cargo test`)
+for (const r of [
+  { i: 38, id: 'yarn', code: 'R-39', name: 'YARNWICK', foe: 'king_tangle', foeName: 'KING TANGLE', beasts: ['pin_hog', 'button_bug', 'wool_moth', 'sock_snake'], tiles: [T.PEG, T.LOOSE], sfx: ['knit', 'scarf', 'thread', 'unravel', 'knob', 'yarn_roll'] },
+  { i: 39, id: 'post', code: 'R-40', name: 'POSTMARK STATION', foe: 'grand_franker', foeName: 'GRAND FRANKER', beasts: ['box_hopper', 'letter_owl', 'stamp_roller', 'tube_mouse'], tiles: [T.SLOT], sfx: ['stamp_throw', 'stamped', 'swap', 'scale', 'parcel_land', 'press_warn', 'press_jam'] },
+  { i: 40, id: 'fossil', code: 'R-41', name: 'FOSSIL HOLLOW', foe: 'bonehorn', foeName: 'OLD BONEHORN', beasts: ['raptorling', 'pterling', 'ammonite', 'tar_blob'], tiles: [T.BOULDER], sfx: ['nub_leap', 'nub_call', 'nub_hide', 'nub_charge', 'pebble', 'bone_chime', 'boulder_smash', 'bone_fall', 'bone_rattle'] },
+]) {
+  const s = createRealmSession(r.i, jsEngine);
+  const w = s.world;
+  const meta = REALM_METAS[r.i];
+  check(meta.id === r.id && meta.code === r.code && meta.name === r.name && w.realm === r.id, `${r.code}: name and code`);
+  check(meta.guardianName === r.foeName && w.guardian?.kind === r.foe, `${r.code}: guardian`);
+  stepRealmSession(s, input(), 700, 360);
+  const has = (t: number) => w.tiles.indexOf(t) >= 0;
+  check([T.REALM_TOP, T.REALM_WALL, T.REALM_SEA, T.LOCK, T.LOCK_GATE, ...r.tiles].every(has), `${r.code}: its tiles are on the map`);
+  check(BGM.has(r.id) && r.sfx.every((id) => (ALL_SFX as readonly string[]).includes(id)), `${r.code}: music and sounds`);
+  const put = (col: number, row: number) => {
+    Engine.pe_debug(s.handle, 5, (col << 16) | row);
+    for (let f = 0; f < 12; f++) stepRealmSession(s, input(), 700, 360);
+  };
+  const press = (keys: Parameters<typeof input>[0], wait: number): GameEvent[] => {
+    const evs = stepRealmSession(s, input(keys), 700, 360);
+    for (let f = 0; f < wait; f++) evs.push(...stepRealmSession(s, input(), 700, 360));
+    return evs;
+  };
+  const heard = (evs: GameEvent[], id: string) => evs.some((e) => e.type === 'sfx' && e.id === id);
+  if (r.id === 'yarn') {
+    put(83, 50);
+    press({ right: true }, 2);
+    const evs = press({ fire: true }, 60);
+    check(heard(evs, 'knit') && w.tiles.filter((t) => t === T.KNIT).length === 5 && w.stitches === 5, 'R-39: X knits a bridge of five stitches');
+    put(145, 50);
+    const knob = press({ up: true, spin: true }, 20);
+    check(heard(knob, 'knob') && w.knobsPulled === 1 && w.tiles[47 * w.cols + 146] !== T.LOCK_GATE, 'R-39: ▲ + Y pulls the thread knob and the tower opens');
+  } else if (r.id === 'post') {
+    put(90, 84);
+    press({ right: true }, 2);
+    const evs = press({ fire: true }, 70);
+    check(heard(evs, 'stamped') && w.stampOn, 'R-40: X sticks a stamp to the parcel over the glue');
+    const x0 = w.player.x;
+    const swap = press({ spin: true }, 10);
+    check(heard(swap, 'swap') && w.swaps === 1 && w.player.x > x0 + 10 * REALM_TILE, 'R-40: Y trades places with it, across the glue');
+  } else {
+    put(80, 40);
+    const evs = press({ spin: true }, 10);
+    check(w.nubOn && (heard(evs, 'nub_call') || heard(evs, 'nub_leap')), 'R-41: Y calls Nub and you ride it');
+    const smash: GameEvent[] = [];
+    put(106, 40);
+    for (let k = 0; k < 4 && w.bouldersSmashed === 0; k++) {
+      smash.push(...stepRealmSession(s, input({ right: true, fire: true }), 700, 360));
+      for (let f = 0; f < 45; f++) smash.push(...stepRealmSession(s, input({ right: true }), 700, 360));
+    }
+    check(heard(smash, 'boulder_smash') && w.bouldersSmashed >= 1, "R-41: Nub's charge (X) smashes a boulder");
+  }
+  // (the view only holds the critters near you: visit the whole ground)
+  const seen = new Set<string>();
+  for (let col = 60; col <= 230; col += 10) {
+    Engine.pe_debug(s.handle, 5, (col << 16) | (r.id === 'yarn' ? 50 : r.id === 'post' ? 84 : 40));
+    for (let f = 0; f < 3; f++) stepRealmSession(s, input(), 700, 360);
+    for (const e of w.enemies) seen.add(e.kind);
+  }
+  check(r.beasts.every((k) => seen.has(k)), `${r.code}: its four critters live there (${r.beasts.filter((k) => !seen.has(k)).join(', ') || 'all seen'})`);
+  // The guardian knocked over (debug 35 to 37) takes one stomp
+  const [arena, floor] = r.id === 'yarn' ? [245, 53] : r.id === 'post' ? [140, 20] : [245, 43];
+  Engine.pe_debug(s.handle, 3, 0);
+  put(arena, floor);
+  check(Engine.pe_debug(s.handle, r.i - 3, 3) === 1, `${r.code}: debug ${r.i - 3} knocks ${r.foeName} over`);
+  for (let f = 0; f < 15; f++) stepRealmSession(s, input(), 700, 360);
+  const g = w.guardian!;
+  const hp0 = g.hp;
+  Engine.pe_debug(s.handle, 5, (Math.floor((g.x + g.w / 2) / REALM_TILE) << 16) | (Math.floor(g.y / REALM_TILE) - 2));
+  for (let f = 0; f < 40; f++) stepRealmSession(s, input(), 700, 360);
+  check(w.guardian!.hp === hp0 - 2, `${r.code}: one stomp hurts ${r.foeName} while it is down (${w.guardian!.hp}/${hp0})`);
+  destroyRealmSession(s);
+}
+
 // Wonders (3.41): every now and then something wonderful happens in any
 // realm (pe_debug 27 starts one at once): an Orb Shower, Moon Hop, a
 // Guiding Wisp, Lucky Hour or a Wishing Star. None of it is saved
@@ -4854,7 +4930,7 @@ console.log('\n[World map, first steps and ending]');
   check(recommendedRealm(prog([0, 1, 2], { lastRealmIndex: 9 }), saved(0, 1, 2)) === 3, 'Recommended realm: a beaten realm with a saved game still counts as beaten');
   check(recommendedRealm(prog([0, 1], { lastRealmIndex: 1 }), saved(0, 1)) === 1 && nextOnJourney(prog([0, 1], { lastRealmIndex: 1 }), saved(0, 1)) === 2, 'Recommended realm: a beaten one can be continued, with the next one beside it');
   check(nextOnJourney(prog([0], { lastRealmIndex: 4 }), saved(4)) === -1, 'Recommended realm: no second button while it is not beaten');
-  check(nextOnJourney(prog([0, 5, 37], { lastRealmIndex: 37 }), saved(37)) === 1, 'Recommended realm: after the last realm, the next one is the first left behind');
+  check(nextOnJourney(prog([0, 5, REALM_COUNT - 1], { lastRealmIndex: REALM_COUNT - 1 }), saved(REALM_COUNT - 1)) === 1, 'Recommended realm: after the last realm, the next one is the first left behind');
   check(recommendedRealm(prog(all, { lastRealmIndex: 12 }), saved()) === 12 && nextOnJourney(prog(all, { lastRealmIndex: 12 }), saved()) === -1, 'Recommended realm: with all beaten, the last one played');
   check(
     [0, 1, 2, 3].map((i) => realmAction(prog([0, 1]), saved(1, 2), i)).join() === '👑 BEATEN,👑 CONTINUE,▶ CONTINUE,▶ PLAY',

@@ -1151,6 +1151,80 @@ impl RealmWorld {
             }
             j.raw("],");
         }
+        // R-39 to R-41 (3.53)
+        if self.realm == RealmId::Yarn {
+            j.kint("yarnCool", self.yarn_cool as i64);
+            j.kint("threadTimer", self.thread_timer as i64);
+            j.key("thread");
+            j.ch('[');
+            for (k, v) in self.thread.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(*v);
+            }
+            j.raw("],");
+            j.kint("tangleDir", if self.tangle_dir < 0.0 { -1 } else { 1 });
+            j.kint("tanglePulls", self.tangle_pulls as i64);
+        }
+        if self.realm == RealmId::Post {
+            j.kint("stampCool", self.stamp_cool as i64);
+            j.kint("swapCool", self.swap_cool as i64);
+            // Center, floor and whether it wears your stamp
+            j.key("parcels");
+            j.ch('[');
+            let mut first = true;
+            for (i, p) in self.parcels.iter().enumerate() {
+                if p.lost > 0 {
+                    continue;
+                }
+                if !first {
+                    j.ch(',');
+                }
+                first = false;
+                j.f1(p.x);
+                j.ch(',');
+                j.f1(p.y);
+                j.ch(',');
+                j.int((self.stamped == Stamped::Parcel(i)) as i64);
+            }
+            j.raw("],");
+            j.kint("stampedCritter", match self.stamped {
+                Stamped::Critter(i) => i as i64,
+                _ => -1,
+            });
+            j.kb("stampOn", self.stamped != Stamped::Nothing);
+            j.key("stampShots");
+            j.ch('[');
+            for (k, s) in self.stamp_shots.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(s.x);
+                j.ch(',');
+                j.f1(s.y);
+            }
+            j.raw("],");
+        }
+        if self.realm == RealmId::Fossil {
+            j.kb("nubOn", self.nub_on);
+            j.kint("nubCool", self.nub_cool as i64);
+            j.kint("nubCharge", self.nub_charge as i64);
+            j.kint("nubChargeCool", self.nub_charge_cool as i64);
+            j.kint("boneDir", if self.bone_dir < 0.0 { -1 } else { 1 });
+            j.kint("boneRams", self.bone_rams as i64);
+            j.key("pebbles");
+            j.ch('[');
+            for (k, s) in self.pebbles.iter().enumerate() {
+                if k > 0 {
+                    j.ch(',');
+                }
+                j.f1(s.x);
+                j.ch(',');
+                j.f1(s.y);
+            }
+            j.raw("],");
+        }
         if self.realm == RealmId::Flipper {
             fn flat(j: &mut Json, key: &str, vals: &[f32]) {
                 j.key(key);
@@ -1396,6 +1470,20 @@ impl RealmWorld {
         j.kint("cauldronsLit", self.cauldrons_lit as i64);
         j.kint("fizzBoosts", self.fizz_boosts as i64);
         j.kint("alembicDrops", self.alembic_drops as i64);
+        j.kint("stitches", self.stitches as i64);
+        j.kint("scarves", self.scarves as i64);
+        j.kint("unravels", self.unravels as i64);
+        j.kint("knobsPulled", self.knobs_pulled as i64);
+        j.kint("tangleFalls", self.tangle_falls as i64);
+        j.kint("stampsThrown", self.stamps_thrown as i64);
+        j.kint("swaps", self.swaps as i64);
+        j.kint("scalesTipped", self.scales_tipped as i64);
+        j.kint("frankerJams", self.franker_jams as i64);
+        j.kint("nubRides", self.nub_rides as i64);
+        j.kint("nubLeaps", self.nub_leaps as i64);
+        j.kint("bouldersSmashed", self.boulders_smashed as i64);
+        j.kint("chimesRung", self.chimes_rung as i64);
+        j.kint("boneFalls", self.bone_falls as i64);
         j.kint("wondersSeen", self.wonders_seen as i64);
         j.kint("showerOrbs", self.shower_orbs as i64);
         j.kint("wishStars", self.wish_stars as i64);

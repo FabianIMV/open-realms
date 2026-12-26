@@ -142,7 +142,9 @@ fn reachable(w: &RealmWorld) -> Vec<bool> {
         // Corrupted gates (R-27) open when a heavy byte presses their plate
         // Inflatables (R-29) go flat with the valve
         // Drop targets and lit gates (R-30) go down and open
-        if !is_solid(t) || t == tile::CRACKED || t == tile::VEIN || t == tile::GEM_VEIN || t == tile::GATE || t == tile::BEAT_RED || t == tile::BEAT_BLUE || t == tile::ICE_WALL || t == tile::BRAZIER || t == tile::UMBRA || t == tile::RATONERA || t == tile::GALLETA || t == tile::METEOR || t == tile::PAPER || t == tile::FOLD || t == tile::DUNE || t == tile::NIGHTMARE || t == tile::POWDER || t == tile::GIFT || t == tile::BAMBOO || t == tile::HAUNTED || t == tile::IRON_GATE || t == tile::RUIN || t == tile::WAKE_SOLID || t == tile::SEAM || t == tile::GLITCH_GATE || t == tile::SHUTTER || t == tile::PUFF_SOFT || t == tile::PUFF_TAUT || t == tile::DOME_SOFT || t == tile::DOME_TAUT || t == tile::TUBE_SOFT || t == tile::TUBE_TAUT || t == tile::DROP_TARGET || t == tile::FLIP_GATE || t == tile::SCREEN || t == tile::ARM || t == tile::REED_GATE || t == tile::WAX_GATE || t == tile::BRITTLE_CORAL || t == tile::REEF_GATE || t == tile::RUBY_ON || t == tile::EMERALD_ON || t == tile::SAPPHIRE_ON || t == tile::CRYSTAL_GATE || t == tile::RUNE_GATE {
+        // Loose-knit walls (R-39) unravel, slots (R-40) are crossed by mail and
+        // boulders (R-41) break; reach.rs plays all three for real
+        if !is_solid(t) || t == tile::CRACKED || t == tile::VEIN || t == tile::GEM_VEIN || t == tile::GATE || t == tile::BEAT_RED || t == tile::BEAT_BLUE || t == tile::ICE_WALL || t == tile::BRAZIER || t == tile::UMBRA || t == tile::RATONERA || t == tile::GALLETA || t == tile::METEOR || t == tile::PAPER || t == tile::FOLD || t == tile::DUNE || t == tile::NIGHTMARE || t == tile::POWDER || t == tile::GIFT || t == tile::BAMBOO || t == tile::HAUNTED || t == tile::IRON_GATE || t == tile::RUIN || t == tile::WAKE_SOLID || t == tile::SEAM || t == tile::GLITCH_GATE || t == tile::SHUTTER || t == tile::PUFF_SOFT || t == tile::PUFF_TAUT || t == tile::DOME_SOFT || t == tile::DOME_TAUT || t == tile::TUBE_SOFT || t == tile::TUBE_TAUT || t == tile::DROP_TARGET || t == tile::FLIP_GATE || t == tile::SCREEN || t == tile::ARM || t == tile::REED_GATE || t == tile::WAX_GATE || t == tile::BRITTLE_CORAL || t == tile::REEF_GATE || t == tile::RUBY_ON || t == tile::EMERALD_ON || t == tile::SAPPHIRE_ON || t == tile::CRYSTAL_GATE || t == tile::RUNE_GATE || t == tile::LOCK_GATE || t == tile::LOOSE || t == tile::SLOT || t == tile::BOULDER {
             return true;
         }
         w.realm == RealmId::Roots && tile_hardness(t, true) < i32::MAX
@@ -4722,4 +4724,372 @@ fn the_first_realm_has_no_tiles_that_need_cleaning_in_its_save() {
         RUBY_ON, RUBY_OFF, EMERALD_ON, EMERALD_OFF, SAPPHIRE_ON, SAPPHIRE_OFF,
     ];
     assert!(w.pristine_tiles.iter().all(|t| !cleaned.contains(t) && !crate::sim::fair::is_inflatable(*t)));
+}
+
+// ----------------------------------------------------------------------------
+// 3.53: BEYOND THE MAP (R-39 to R-41)
+// ----------------------------------------------------------------------------
+
+/// The realm without its critters
+fn quiet(level: usize) -> RealmWorld {
+    let mut w = build_realm_world(level);
+    for e in &mut w.enemies {
+        e.alive = false;
+        e.respawn_timer = 1_000_000;
+    }
+    w.projectiles.clear();
+    w
+}
+
+fn face(w: &mut RealmWorld, dir: f32) {
+    w.player.facing = dir;
+}
+
+#[test]
+fn yarn_bridges_scarves_and_threads() {
+    let mut w = quiet(38);
+    assert_eq!(w.realm, RealmId::Yarn);
+    // Five stitches over the dye, and what was under them comes back
+    place_on(&mut w, 82.0 * TS + 16.0, 50.0 * TS);
+    run(&mut w, 0, 3);
+    face(&mut w, 1.0);
+    run(&mut w, X, 1);
+    run(&mut w, 0, 14);
+    assert_eq!((84..=88).filter(|&c| w.tile_at(c, 50) == tile::KNIT).count(), 5);
+    assert_eq!(w.tile_at(89, 50), tile::REALM_SEA);
+    // Not saved: the save has the dye there
+    let mut w2 = build_realm_world(38);
+    assert!(w2.apply_save(&w.to_save_string()));
+    assert_eq!(w2.tile_at(86, 50), tile::REALM_SEA);
+    assert_eq!(w2.stitches, 5);
+    // No knitting from a bridge
+    place_on(&mut w, 87.0 * TS + 16.0, 50.0 * TS);
+    run(&mut w, 0, 3);
+    face(&mut w, 1.0);
+    run(&mut w, X, 1);
+    run(&mut w, 0, 14);
+    assert_eq!(w.tile_at(89, 50), tile::REALM_SEA);
+    assert!(w.player.on_ground, "it holds you");
+    // Only fifteen stitches at once
+    for (c, r) in [(98, 50), (133, 50)] {
+        place_on(&mut w, c as f32 * TS - 40.0, r as f32 * TS);
+        run(&mut w, 0, 3);
+        for _ in 0..2 {
+            face(&mut w, if c == 98 { -1.0 } else { 1.0 });
+            run(&mut w, X, 1);
+            run(&mut w, 0, 14);
+        }
+    }
+    assert!(w.knit.len() <= crate::sim::yarn::KNIT_MAX);
+    // The scarf: up to the peg of the village
+    place_on(&mut w, 75.0 * TS + 16.0, 50.0 * TS);
+    run(&mut w, UP | X, 1);
+    assert_eq!(w.tile_at(75, 45), tile::SCARF);
+    run(&mut w, UP, 60);
+    assert!(w.player.climbing && w.player.y < 46.0 * TS);
+    // Loose knit comes apart for good
+    place_on(&mut w, 111.0 * TS, 41.0 * TS);
+    face(&mut w, 1.0);
+    assert_eq!(w.tile_at(113, 38), tile::LOOSE);
+    run(&mut w, Y, 1);
+    assert!((37..41).all(|r| w.tile_at(113, r) == tile::AIR && w.tile_at(114, r) == tile::AIR));
+    // The knob of the tower
+    place_on(&mut w, 145.0 * TS + 16.0, 50.0 * TS);
+    run(&mut w, 0, 14);
+    run(&mut w, UP | Y, 1);
+    assert_eq!(w.tile_at(145, 45), tile::LOCK_LIT);
+    assert_eq!(w.tile_at(147, 48), tile::AIR);
+    let mut w2 = build_realm_world(38);
+    assert!(w2.apply_save(&w.to_save_string()));
+    assert_eq!(w2.tile_at(147, 48), tile::AIR);
+    assert_eq!(w2.tile_at(113, 38), tile::AIR);
+    assert_eq!(w2.tile_at(75, 45), tile::AIR, "scarves aren't saved");
+    assert_eq!((w2.unravels, w2.knobs_pulled, w2.scarves), (1, 1, 1));
+}
+
+#[test]
+fn stamps_swaps_and_scales() {
+    let mut w = quiet(39);
+    assert_eq!(w.realm, RealmId::Post);
+    // Across the glue, and back
+    place_on(&mut w, 90.0 * TS + 16.0, 84.0 * TS);
+    w.parcels[0].x = 86.0 * TS; // (out of the way: this is the one on this side)
+    face(&mut w, 1.0);
+    run(&mut w, X, 1);
+    run(&mut w, 0, 56);
+    assert_eq!(w.stamped, Stamped::Parcel(1));
+    run(&mut w, Y, 1);
+    run(&mut w, 0, 30);
+    assert!(w.pcx() > 104.0 * TS && w.player.on_ground, "across");
+    assert!(w.parcels[1].x < 92.0 * TS, "the parcel is where you were");
+    run(&mut w, Y, 1);
+    run(&mut w, 0, 5);
+    assert!(w.pcx() < 92.0 * TS, "and back");
+    // You can stand on a parcel
+    let b = w.parcels[1];
+    place_on(&mut w, b.x, b.y - 80.0);
+    run(&mut w, 0, 40);
+    assert_eq!(w.riding_parcel, Some(1));
+    // A scale only opens with a parcel on it
+    place_on(&mut w, 141.0 * TS + 16.0, 84.0 * TS);
+    run(&mut w, 0, 20);
+    assert_eq!(w.tile_at(132, 81), tile::LOCK_GATE);
+    face(&mut w, -1.0);
+    run(&mut w, X, 1);
+    run(&mut w, 0, 40);
+    assert!(matches!(w.stamped, Stamped::Parcel(_)));
+    run(&mut w, Y, 1);
+    run(&mut w, 0, 20);
+    assert_eq!(w.tile_at(132, 81), tile::AIR);
+    assert_eq!(w.scales_tipped, 1);
+    let mut w2 = build_realm_world(39);
+    assert!(w2.apply_save(&w.to_save_string()));
+    assert_eq!(w2.tile_at(132, 81), tile::AIR);
+    assert_eq!((w2.swaps, w2.scales_tipped), (w.swaps, 1));
+    // Parcels far away come back on their own
+    run(&mut w, 0, crate::sim::post::PARCEL_AWAY as usize + 60);
+    assert!(w.parcels.iter().all(|p| (p.x - p.home_x).abs() < 1.0 && (p.y - p.home_y).abs() < 1.0));
+}
+
+#[test]
+fn you_trade_places_with_a_critter_and_it_never_leaves_you_in_a_wall() {
+    let mut w = build_realm_world(39);
+    let k = w.enemies.iter().position(|e| e.kind == EnemyKind::StampRoller).unwrap();
+    for (i, e) in w.enemies.iter_mut().enumerate() {
+        e.alive = i == k;
+    }
+    let (ex, ey) = (w.enemies[k].x, w.enemies[k].y + w.enemies[k].h);
+    place_on(&mut w, ex - 100.0, ey);
+    face(&mut w, 1.0);
+    let x0 = w.player.x;
+    run(&mut w, X, 1);
+    run(&mut w, 0, 12);
+    assert_eq!(w.stamped, Stamped::Critter(k));
+    run(&mut w, Y, 1);
+    assert!(w.player.x > x0 + 60.0);
+    assert!((w.enemies[k].x - x0).abs() < 20.0);
+    assert!(w.box_free(w.player.x, w.player.y, w.player.w, w.player.h - 1.0));
+}
+
+#[test]
+fn nub_carries_you_through_tar_and_boulders_and_takes_a_blow() {
+    let mut w = quiet(40);
+    assert_eq!(w.realm, RealmId::Fossil);
+    place_on(&mut w, 80.0 * TS, 40.0 * TS);
+    run(&mut w, 0, 5);
+    run(&mut w, Y, 1);
+    assert!(w.nub_on);
+    let hp = w.player.hp;
+    run(&mut w, R, 220);
+    run(&mut w, R | A, 40);
+    assert!(w.pcx() > 98.0 * TS && w.player.hp == hp, "through the tar: {}", w.pcx() / TS);
+    // Through the mound
+    place_on(&mut w, 111.0 * TS, 40.0 * TS);
+    face(&mut w, 1.0);
+    run(&mut w, X, 1);
+    run(&mut w, 0, 30);
+    assert_eq!(w.tile_at(114, 38), tile::AIR);
+    assert_eq!(w.boulders_smashed, 1);
+    // A blow only scares Nub
+    let mut ev = Vec::new();
+    w.player.invuln = 0;
+    w.hurt_player(&mut ev, w.pcx() + 10.0);
+    assert!(!w.nub_on && w.player.hp == hp && w.player.h == 28.0);
+    assert!(w.nub_cool > 100);
+    // On foot the tar burns
+    let mut w = quiet(40);
+    place_on(&mut w, 81.0 * TS, 40.0 * TS);
+    let hp = w.player.hp;
+    run(&mut w, R, 80);
+    assert!(w.player.hp < hp);
+    // A pebble rings the chime over your head
+    let mut w = quiet(40);
+    place_on(&mut w, 146.0 * TS + 16.0, 40.0 * TS);
+    run(&mut w, 0, 4);
+    run(&mut w, UP | X, 1);
+    run(&mut w, 0, 60);
+    assert_eq!(w.tile_at(146, 33), tile::LOCK_LIT);
+    assert_eq!(w.tile_at(150, 35), tile::AIR);
+    // You load on foot
+    run(&mut w, Y, 1);
+    assert!(w.nub_on);
+    let mut w2 = build_realm_world(40);
+    assert!(w2.apply_save(&w.to_save_string()));
+    assert!(!w2.nub_on && w2.player.h == 28.0);
+    assert_eq!((w2.chimes_rung, w2.nub_rides), (1, 1));
+}
+
+/// Plays a whole fight with buttons only and the reflexes of a person (it
+/// sees everything twelve frames late). Returns seconds, blows and moments
+fn duel(level: usize, fury: bool, brain: impl Fn(&RealmWorld, &Guardian, bool, usize) -> u32) -> (f32, usize, Vec<(u8, u8)>) {
+    let mut w = quiet(level);
+    let g = w.guardian.as_ref().unwrap();
+    let (gx, floor) = (g.x + g.w * 0.5, match level {
+        38 => 53.0,
+        39 => 20.0,
+        _ => 43.0,
+    });
+    place_on(&mut w, gx - 9.0 * TS, floor * TS);
+    w.fury = fury;
+    {
+        let g = w.guardian.as_mut().unwrap();
+        g.active = true;
+        if fury {
+            g.phase = 2;
+        }
+    }
+    let mut seen: VecDeque<(Guardian, bool)> = VecDeque::new();
+    let (mut hits, mut hp) = (0, w.player.hp);
+    let mut moments: Vec<(u8, u8)> = Vec::new();
+    let mut jump = 0;
+    let mut was_nub = false;
+    for f in 0..60 * 150 {
+        let g = w.guardian.clone().unwrap();
+        if g.defeated {
+            return (f as f32 / 60.0, hits, moments);
+        }
+        if !moments.contains(&(g.phase, g.state)) {
+            moments.push((g.phase, g.state));
+        }
+        let (px, py) = (w.pcx(), w.player.y + w.player.h);
+        let danger = w.projectiles.iter().any(|p| {
+            // About a third of a second before it gets here
+            let closing = (p.vx - w.player.vx).hypot(p.vy);
+            !p.player_owned && (p.x - px).hypot(p.y - py) < 36.0 + closing * 18.0 && p.vx * (px - p.x) + p.vy * (py - p.y) > 0.0
+        });
+        seen.push_back((g, danger));
+        if seen.len() > 12 {
+            seen.pop_front();
+        }
+        let (g, danger) = seen[0].clone();
+        let mut b = brain(&w, &g, danger, f);
+        // A jump is held for a while, and let go in between
+        if b & A != 0 && w.player.on_ground && jump == 0 {
+            jump = 18;
+        }
+        b = if jump > 1 { b | A } else { b & !A };
+        jump = (jump - 1).max(0);
+        w.step(RealmInput::from_bits(b), 640.0, 360.0);
+        let blow = w.player.hp < hp || (was_nub && !w.nub_on && w.nub_cool > 60);
+        if blow && std::env::var("DUEL").is_ok() {
+            let g = w.guardian.as_ref().unwrap();
+            println!("  {f}: blow in {}:{} at {:.0} ({:.0} over), shots {}", g.phase, g.state, g.x + g.w * 0.5 - w.pcx(), g.y - w.player.y - w.player.h, w.projectiles.len());
+        }
+        hits += blow as usize;
+        was_nub = w.nub_on;
+        hp = w.player.hp;
+        assert!(w.player.death_timer == 0 && w.player.hp > 0, "R-{}: beaten after {} s", level + 1, f / 60);
+    }
+    let g = w.guardian.as_ref().unwrap();
+    panic!("R-{}: still fighting: phase {} hp {} state {} at {}, you at {}", level + 1, g.phase, g.hp, g.state, g.x / TS, w.pcx() / TS);
+}
+
+fn go(dx: f32) -> u32 {
+    if dx > 6.0 {
+        R
+    } else if dx < -6.0 {
+        L
+    } else {
+        0
+    }
+}
+
+fn check_duel(name: &str, (s, hits, moments): (f32, usize, Vec<(u8, u8)>), must: &[(u8, u8)]) {
+    println!("{name}: {s:.1} s, {hits} blows, {moments:?}");
+    assert!((20.0..120.0).contains(&s), "{name}: {s} s");
+    assert!(must.iter().all(|m| moments.contains(m)), "{name}: {moments:?}");
+}
+
+#[test]
+fn king_tangle_falls_to_real_buttons() {
+    for fury in [false, true] {
+        let r = duel(38, fury, |w, g, danger, f| {
+            let dx = g.x + g.w * 0.5 - w.pcx();
+            let near = dx.abs() < 120.0;
+            match g.state {
+                3 => go(dx) | if dx.abs() < 90.0 { A } else { 0 },
+                1 if dx.abs() > 165.0 && !danger => go(dx),
+                1 if danger => A,
+                1 if dx.abs() < 60.0 => go(-dx),
+                1 if (dx > 0.0) != (w.player.facing > 0.0) => go(dx),
+                1 => if f % 2 == 0 { Y } else { 0 },
+                // Over it when it comes: towards it, at the last moment
+                6 if dx.abs() < if g.phase == 2 { 190.0 } else { 175.0 } && w.tangle_dir * dx < 0.0 => go(dx) | A,
+                6 => 0,
+                2 | 4 | 5 => if danger { A } else if dx.abs() < 170.0 { go(-dx) } else { 0 },
+                _ if danger => A,
+                _ => if near { go(-dx) } else { 0 },
+            }
+        });
+        check_duel("King Tangle", r, &[(2, 0), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (2, 6)]);
+    }
+}
+
+#[test]
+fn the_grand_franker_falls_to_real_buttons() {
+    for fury in [false, true] {
+        let r = duel(39, fury, |w, g, danger, f| {
+            let dx = g.x + g.w * 0.5 - w.pcx();
+            let hop = if danger { A } else { 0 };
+            if g.state == 3 {
+                return go(dx) | if dx.abs() < 90.0 { A } else { 0 };
+            }
+            let Stamped::Parcel(k) = w.stamped else {
+                // Stamp the nearest one that is home
+                let Some(b) = w
+                    .parcels
+                    .iter()
+                    .filter(|p| p.lost == 0 && p.y < 21.0 * TS && p.x > 128.0 * TS)
+                    .min_by(|a, b| (a.x - w.pcx()).abs().total_cmp(&(b.x - w.pcx()).abs()))
+                else {
+                    return go(-dx) | hop;
+                };
+                let d = b.x - w.pcx();
+                if d.abs() < 40.0 {
+                    return go(-d) | hop;
+                }
+                return if (d > 0.0) != (w.player.facing > 0.0) || d.abs() > 400.0 { go(d) } else if f % 3 == 0 { X } else { 0 } | hop;
+            };
+            let far = (w.parcels[k].x - w.pcx()).abs();
+            match g.state {
+                // It comes down where you are: trade places
+                2 if dx.abs() < 60.0 && far > 90.0 => (if f % 2 == 0 { Y } else { 0 }) | hop,
+                2 | 1 if far <= 90.0 => go(-dx),
+                0 | 4 | 5 if far < 130.0 => go(w.pcx() - w.parcels[k].x) | hop,
+                _ => hop,
+            }
+        });
+        check_duel("Grand Franker", r, &[(2, 0), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5)]);
+    }
+}
+
+#[test]
+fn old_bonehorn_falls_to_real_buttons() {
+    for fury in [false, true] {
+        let r = duel(40, fury, |w, g, danger, f| {
+            let dx = g.x + g.w * 0.5 - w.pcx();
+            let hop = if danger { A } else { 0 };
+            if g.state == 3 {
+                return go(dx) | if dx.abs() < 110.0 { A } else { 0 };
+            }
+            if !w.nub_on && w.nub_cool == 0 && g.state != 2 {
+                return if f % 2 == 0 { Y } else { 0 };
+            }
+            // Out from under the rocks
+            if let Some(q) = w.projectiles.iter().find(|q| q.y > 35.0 * TS && (q.x - w.pcx()).abs() < 44.0) {
+                return if q.x > w.pcx() { L } else { R };
+            }
+            match g.state {
+                5 if !w.nub_on => 0,
+                5 if dx.abs() > 200.0 => go(dx),
+                5 if (dx > 0.0) != (w.player.facing > 0.0) => go(dx),
+                5 => if f % 2 == 0 { X } else { 0 },
+                // Over it, off Nub's back if it takes one more leap
+                2 if dx.abs() < 170.0 => go(dx) | A | if w.nub_on && !w.player.on_ground && w.player.vy > -4.0 { Y } else { 0 },
+                2 => 0,
+                _ => (if dx.abs() < 220.0 { go(-dx) } else { 0 }) | hop,
+            }
+        });
+        check_duel("Old Bonehorn", r, &[(2, 0), (2, 1), (2, 2), (2, 3), (2, 4), (2, 5)]);
+    }
 }

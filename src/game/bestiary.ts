@@ -166,6 +166,18 @@ export const BEASTS: BeastInfo[] = [
   { kind: 'homunculus', name: 'Homunculus', realms: [37], tip: 'A tiny clay apprentice that scurries across the cellar stone and leaps at visitors.' },
   { kind: 'fume_bat', name: 'Fume Bat', realms: [37], tip: 'A violet cellar bat trailing glowing vapor. Swoops down when you pass beneath its perch.' },
   { kind: 'mortar_golem', name: 'Mortar Golem', realms: [37], tip: 'A sturdy stone pestle-and-mortar construct that stomps along the vaults. Takes two hits to crack.' },
+  { kind: 'pin_hog', name: 'Pin Hog', realms: [38], tip: 'A pincushion on trotters. It lowers its head and charges when it sees you: jump over it. It takes two stomps, between the pins.' },
+  { kind: 'button_bug', name: 'Button Bug', realms: [38], tip: 'A lost coat button that hops along the hills. One stomp, or a good pull of the thread (Y), and it pops off.' },
+  { kind: 'wool_moth', name: 'Wool Moth', realms: [38], tip: 'It flutters over the dye pools, right where your bridges go. Stomp it from the last stitch, or jump over it.' },
+  { kind: 'sock_snake', name: 'Sock Snake', realms: [38], tip: 'Somebody is missing a sock. It stops now and then to look around: that is the moment to stomp it.' },
+  { kind: 'box_hopper', name: 'Box Hopper', realms: [39], tip: 'A box that got tired of waiting to be delivered. Stomp it, or stamp it (X) and trade places with it (Y).' },
+  { kind: 'letter_owl', name: 'Letter Owl', realms: [39], tip: 'It flies the night mail over the glue vats. Stamp it and press Y: for a moment you are the one in the air.' },
+  { kind: 'stamp_roller', name: 'Stamp Roller', realms: [39], tip: 'A heavy ink roller that charges in a straight line. It takes two stomps, or one parcel dropped on its head.' },
+  { kind: 'tube_mouse', name: 'Tube Mouse', realms: [39], tip: 'It carries one letter at a time through the pneumatic tubes, and it is always late. One stomp.' },
+  { kind: 'raptorling', name: 'Raptorling', realms: [40], tip: 'Fresh out of the egg, and still wearing half of it. It hops at you: stomp it, or bowl it over with Nub (X).' },
+  { kind: 'pterling', name: 'Pterling', realms: [40], tip: 'A little glider that circles over the tar. Throw a pebble up at it (▲ + X), or leap off Nub onto its back.' },
+  { kind: 'ammonite', name: 'Ammonite', realms: [40], tip: 'It tucks into its spiral shell and rolls at you. Two stomps, or one charge of Nub.' },
+  { kind: 'tar_blob', name: 'Tar Blob', realms: [40], tip: 'A piece of the pit that went for a walk. One stomp and it is a puddle again.' },
 ];
 
 export const GUARDIANS: GuardianInfo[] = [
@@ -207,6 +219,9 @@ export const GUARDIANS: GuardianInfo[] = [
   { kind: 'steam_nautilus', name: 'STEAM NAUTILUS', realm: 35, sprite: 'b_steam_nautilus0', tip: 'A brass-shelled nautilus that glides round you, spits foam and rolls along the floor in its shell (jump over it). Only a fresh eruption flips it: keep the geysers calm until the vents boil, lead it over one and press Y, then stomp its belly once. When it gets angry it rolls back too and clogs two vents with coral: blast them open with the jet (X).' },
   { kind: 'prism_gargoyle', name: 'PRISM GARGOYLE', realm: 36, sprite: 'b_prism_gargoyle0', tip: 'A winged cathedral sentinel wrapped in a colored crystal shield. Shift your lens (X) to match the color of its aura and fire a Prism Ray (Y) to shatter the shield—then stomp it while it lies dazed!' },
   { kind: 'grand_alembic', name: 'GRAND ALEMBIC', realm: 37, sprite: 'b_grand_alembic0', tip: 'A towering copper still with its lid clamped shut. When the lid rattles and opens, toss a Transmute Flask (X) in to make it foam over, then stomp it. Half beaten, it leaps, sends waves along the floor and takes two flasks!' },
+  { kind: 'king_tangle', name: 'KING TANGLE', realm: 38, sprite: 'b_king_tangle0', tip: 'A ball of wool with a crown that rolls from wall to wall: jump over it. When it stops, out of breath, its loose end comes out: pull it (Y) and it falls apart. Stomp it before it winds itself up. Half beaten, it leaps at you, sends waves along the lawn and takes two pulls!' },
+  { kind: 'grand_franker', name: 'GRAND FRANKER', realm: 39, sprite: 'b_grand_franker0', tip: 'A flying franking machine that presses whatever is under it. Stamp a parcel (X), stand under the machine until it takes aim, and trade places (Y): it jams on the parcel. Then jump on it. Half beaten, it aims faster and drops paper darts.' },
+  { kind: 'bonehorn', name: 'OLD BONEHORN', realm: 40, sprite: 'b_bonehorn0', tip: 'It paws the ground and charges until its horns stick in the wall: leap over it. While it is stuck, ram it with Nub (X) and it falls to pieces. Stomp its skull! Half beaten, it charges twice, shakes rocks off the ceiling and takes two rams.' },
 ];
 
 const BY_KIND = new Map<string, BeastInfo>(BEASTS.map((b) => [b.kind, b]));

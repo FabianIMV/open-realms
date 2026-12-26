@@ -304,6 +304,27 @@ export const OUTFITS: Outfit[] = [
     colors: { r: '#10b981', R: '#065f46', w: '#d1fae5', y: '#c084fc', Y: '#7e22ce', b: '#334155', B: '#1e293b', u: '#064e3b' },
   },
   {
+    id: 'tejedor',
+    name: 'Woolly Jumper',
+    realm: 38,
+    how: 'Beat King Tangle (R-39)',
+    colors: { r: '#e5484d', R: '#9f2430', w: '#fff1dc', y: '#2bb3a3', Y: '#17756b', b: '#f3d9b0', B: '#8e5bb5', u: '#7a4a2a' },
+  },
+  {
+    id: 'cartero',
+    name: 'Night Courier',
+    realm: 39,
+    how: 'Beat the Grand Franker (R-40)',
+    colors: { r: '#34508c', R: '#1f3260', w: '#ffe6a8', y: '#d6404a', Y: '#8f2430', b: '#4a69ad', B: '#1c2a4e', u: '#6e4526' },
+  },
+  {
+    id: 'jinete',
+    name: 'Dino Rider',
+    realm: 40,
+    how: 'Beat Old Bonehorn (R-41)',
+    colors: { r: '#9a5bc4', R: '#643488', w: '#fff3dc', y: '#4fae5a', Y: '#2c7440', b: '#d9a566', B: '#8a5f3c', u: '#5a3a26' },
+  },
+  {
     id: 'dorado',
     name: 'Golden Suit',
     realm: -1,

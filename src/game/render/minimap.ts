@@ -223,6 +223,18 @@ const TILE_RGB: Record<number, [number, number, number]> = {
   [T.CAULDRON]: [180, 83, 9],
   [T.CAULDRON_LIT]: [251, 191, 36],
   [T.RUNE_GATE]: [139, 92, 246],
+  [T.REALM_TOP]: [140, 190, 120],
+  [T.REALM_WALL]: [176, 98, 90],
+  [T.REALM_SEA]: [92, 72, 170],
+  [T.LOCK]: [250, 204, 21],
+  [T.LOCK_LIT]: [74, 222, 128],
+  [T.LOCK_GATE]: [226, 232, 240],
+  [T.KNIT]: [255, 138, 92],
+  [T.SCARF]: [255, 93, 108],
+  [T.PEG]: [201, 138, 74],
+  [T.LOOSE]: [255, 224, 138],
+  [T.SLOT]: [226, 176, 74],
+  [T.BOULDER]: [122, 94, 76],
 };
 
 /** Con el Detector de Vetas (3.11) las vetas brillan aunque la zona no esté explorada. */
