@@ -30,8 +30,8 @@ The `slug` must match the EAS project that `projectId` points to. Changing only 
 
 ### Steps
 
-1. **First check expo.dev.** Open the project on expo.dev → *Settings*. If it offers renaming the project, rename it to `open-realms` and set `"slug": "open-realms"` in `app.json`. The `projectId` stays the same, so the installed app keeps receiving updates. Done; skip step 2.
-2. **If renaming isn't offered, create a new project:**
+1. **The name people see (no build, no risk):** expo.dev → the project → *Settings* → display name: `Open Realms`. It only changes how the project is shown. The slug, the `projectId` and the updates stay the same, so nothing changes in `app.json`. The slug itself can't be renamed ([expo.fyi](https://expo.fyi/eas-project-id)). For most purposes this is enough; skip step 2.
+2. **Only if the slug has to change too, create a new project:**
    1. In `app.json`, set `"slug": "open-realms"` and remove `extra.eas.projectId` and `updates.url`.
    2. Run `eas init`. It creates the `open-realms` project and writes the new `projectId`.
    3. Run `eas update:configure`. It writes the new `updates.url`.
