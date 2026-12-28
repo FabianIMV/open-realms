@@ -12,7 +12,7 @@ How to work on this repository **without a local machine**: you edit the code an
 4. Open a PR against `main`. The **Motor Rust** check runs on its own: `cargo test`, builds the engine, checks the types and plays the 30 realms.
 5. If the check fails, read the job log in *Actions* (if your tools can't show it, ask the owner to copy the error for you), fix it on the same branch and push again.
 6. With the check green, merge the PR if the owner asked you to (or ask them to do it).
-7. Done: when it reaches `main`, the cloud rebuilds `reinosEngine.js`, pushes it in a bot commit and publishes the update with **EAS Update**. Nothing else to do.
+7. Done: when it reaches `main`, the cloud rebuilds `reinosEngine.js`, pushes it in a bot commit, and **EAS Workflows** publishes the update. Nothing else to do.
 
 ## The project in 30 seconds
 
@@ -25,17 +25,17 @@ How to work on this repository **without a local machine**: you edit the code an
 
 1. **Never edit `src/engine/generated/reinosEngine.js`.** It's a generated file (8.5 MB); the cloud regenerates it on its own. If it shows up in a conflict, keep the `main` version.
 2. **Work on your own branch and open a PR against `main`.** Create the branch from the latest `main` (suggestion: `gemini/<topic>`). Don't commit directly to `main`.
-3. **If you change the Rust engine, always bump its version** (`VERSION` and `VERSION_CSTR` in `src/lib.rs`, and `version` in `Cargo.toml`). The installed app only uses its native engine if it has exactly the same version as the JS engine that arrives through EAS Update; otherwise it uses the JS one. With the version bumped, phones always run the new logic.
+3. **If you change the Rust engine, always bump its version** (`VERSION` and `VERSION_CSTR` in `src/lib.rs`, and `version` in `Cargo.toml`). The installed app only uses its native engine if it has exactly the same version as the JS engine that arrives through EAS Update; otherwise it uses the JS one. With the version bumped, phones always run the new logic. The version is also how `publish-update.yml` knows that `reinosEngine.js` is still the old one and waits for the bot's commit.
 4. **Before merging, the PR's «Motor Rust» check has to be green.** If it fails, open the job log in the *Actions* tab (the failed step says which test or which realm), fix it on the same branch and push again.
 5. **Game texts, code comments and commit messages in English.** Many older code comments and the check labels in `scripts/verify-reinos.ts` are still in Spanish: translate them little by little when you touch a file, never in a PR that also changes logic. Every new text the player sees also needs its Spanish in `src/i18n/es.ts` (the language selector): `npm run verify` lists the missing ones. Texts with numbers or names inside (`format!`) need a template in `src/i18n/index.ts`, and in the client you write them with `trf('Text {0}', value)`.
 6. **Don't add dependencies to the Rust crate.** The engine uses none at runtime and everything has to compile to `wasm32` and then to JavaScript with `wasm2js`.
-7. **Don't touch `.github/workflows/` or the secrets** unless the repository owner asks for it.
+7. **Don't touch `.github/workflows/`, `.eas/workflows/` or the secrets** unless the repository owner asks for it.
 8. **Players' saved games are never lost.** Don't change the AsyncStorage keys (`src/storage/saveStorage.ts`) or the ids that get saved (outfits, achievements, stats, Bestiary species), and `save.rs` must keep reading old saves. `npm run verify` loads the real saves in `scripts/fixtures/saves-3.24.json` and fails if anything is lost. That file is never regenerated.
 
 ## What the cloud does
 
 - **Motor Rust** (`.github/workflows/engine.yml`), on every PR and every push to `main`: `cargo test` → rebuilds `reinosEngine.js` → `npm run typecheck` → `npm run verify` (plays the 30 realms with the freshly built engine). On `main`, if the JS changed, it pushes it in an automatic commit by `github-actions[bot]`.
-- **EAS Update** (`.github/workflows/eas-update.yml`): when Motor Rust finishes successfully on `main`, it publishes the game's OTA update. If anything fails, nothing is published.
+- **Publish update** (`.eas/workflows/publish-update.yml`, on Expo's servers through the Expo GitHub App, without `EXPO_TOKEN`): on every push to `main` it publishes the game's OTA update. If the merge changed the engine, it skips that push (`scripts/engine-is-fresh.mjs`) and publishes with the bot's commit, which only exists if Motor Rust passed. Other merges publish right away: never merge with the PR's check red.
 
 ## Code map
 
@@ -92,7 +92,7 @@ How to work on this repository **without a local machine**: you edit the code an
 | `game/outfits.ts` | Wardrobe outfits: one per realm (won by beating its guardian) and 4 specials. If you add a realm, add its outfit: `npm run verify` checks it. An outfit only changes the letters `r R w y Y b B u` of Rumbo's art and is repainted inside the atlas (`setPlayerOutfit` in `render/assets.ts`) |
 | `i18n/` | Language selector (`phoneLanguage.ts` picks the one of the first start): `tr`/`trf` translate the English texts to the chosen language right before they are drawn. `es.ts` is the Spanish dictionary (keyed by the English text) and `index.ts` has the templates for engine texts with numbers or names inside |
 
-**Scripts**: `scripts/verify-reinos.ts` (the `npm run verify` check), `scripts/build-engine-js.mjs` (Rust → JS) and `scripts/preview/` (README screenshots and clips).
+**Scripts**: `scripts/verify-reinos.ts` (the `npm run verify` check), `scripts/build-engine-js.mjs` (Rust → JS), `scripts/engine-is-fresh.mjs` (is `reinosEngine.js` the version of `Cargo.toml`?) and `scripts/preview/` (README screenshots and clips).
 
 ## Recipe: adding something to the engine
 

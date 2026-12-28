@@ -1,0 +1,32 @@
+name: Publish update
+
+# Publishes the game's OTA update on every push to main, through the Expo
+# GitHub App (no EXPO_TOKEN). A merge that changes the Rust engine reaches main
+# with the old compiled reinosEngine.js: "Motor Rust" (GitHub Actions) tests it
+# and pushes the new one a few minutes later. The `engine` job skips the first
+# push, so phones never get new screens with an old engine; the second one
+# publishes.
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  engine:
+    name: Is the compiled engine up to date?
+    outputs:
+      fresh: ${{ steps.check.outputs.fresh }}
+    steps:
+      - uses: eas/checkout
+      - id: check
+        run: |
+          set -eo pipefail
+          FRESH=$(node scripts/engine-is-fresh.mjs)
+          set-output fresh "$FRESH"
+
+  update:
+    name: Publish OTA update
+    needs: [engine]
+    if: ${{ needs.engine.outputs.fresh == 'true' }}
+    type: update
+    params:
+      branch: main

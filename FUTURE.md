@@ -26,12 +26,12 @@ The GitHub repository is already renamed: **`fabianimv/open-realms`**.
 
 ### Why it waits
 
-The `slug` must match the EAS project that `projectId` points to. Changing only the slug in `app.json` makes `eas update` fail (and the **EAS Update** workflow with it). And the phone that has the app installed only receives OTA updates from the project it was built with. So the rename goes together with a new native build.
+The `slug` must match the EAS project that `projectId` points to. Changing only the slug in `app.json` makes `eas update` fail (and the **Publish update** workflow with it). And the phone that has the app installed only receives OTA updates from the project it was built with. So the rename goes together with a new native build.
 
 ### Steps
 
-1. **First check expo.dev.** Open the project on expo.dev → *Settings*. If it offers renaming the project, rename it to `open-realms` and set `"slug": "open-realms"` in `app.json`. The `projectId` stays the same, so the installed app keeps receiving updates. Done; skip step 2.
-2. **If renaming isn't offered, create a new project:**
+1. **The name people see (no build, no risk):** expo.dev → the project → *Settings* → display name: `Open Realms`. It only changes how the project is shown. The slug, the `projectId` and the updates stay the same, so nothing changes in `app.json`. The slug itself can't be renamed ([expo.fyi](https://expo.fyi/eas-project-id)). For most purposes this is enough; skip step 2.
+2. **Only if the slug has to change too, create a new project:**
    1. In `app.json`, set `"slug": "open-realms"` and remove `extra.eas.projectId` and `updates.url`.
    2. Run `eas init`. It creates the `open-realms` project and writes the new `projectId`.
    3. Run `eas update:configure`. It writes the new `updates.url`.
@@ -39,7 +39,7 @@ The `slug` must match the EAS project that `projectId` points to. Changing only 
    5. The old installed app stays on the old project and stops getting updates. Delete it once the new one works.
 3. **Display name:** `"name": "Open Realms"` is already in `app.json`. It's the name under the icon. It only changes with a new build.
 4. **Bundle id (optional):** `com.fabianimv.openrealms` looks nicer, but it is a *different app* for iOS: a new App Store Connect / TestFlight record, and the saved games (AsyncStorage) of the old app don't carry over. Players never see the bundle id. **Recommendation: keep `com.fabianimv.superplomerobros`** unless the game goes to the App Store under the new name. If it changes, the **save backup code** (Settings on the title screen → Share save code, then Restore from code in the new app) carries every saved game over.
-5. **CI:** the `EXPO_TOKEN` secret belongs to the account, not the project, so `.github/workflows/eas-update.yml` keeps working without changes.
+5. **CI:** `.eas/workflows/publish-update.yml` runs in the Expo project that this repository is connected to (expo.dev → the project → *GitHub*). A new project needs that connection again, and the old one has to be disconnected.
 
 If the native module gets renamed (see step 5 of part 2), do it in the same release as this build, so only one new install is needed.
 
