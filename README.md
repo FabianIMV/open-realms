@@ -12,7 +12,7 @@ An open-world 2D pixel-art platformer starring **Rumbo**, an explorer with an av
 
 </div>
 
-> 🤖 **Are you an AI agent (Gemini, Claude or another)?** Read [`AGENTS.md`](AGENTS.md) first. You don't need to build anything: you edit, open a PR, and GitHub Actions builds the Rust engine, tests it and publishes with EAS Update.
+> 🤖 **Are you an AI agent (Gemini, Claude or another)?** Read [`AGENTS.md`](AGENTS.md) first. You don't need to build anything: you edit, open a PR, GitHub Actions builds the Rust engine and tests it, and EAS Workflows publishes the update.
 
 > 🔮 **Plans for later** (renaming the Expo project to `open-realms` and the remaining English work): [`FUTURE.md`](FUTURE.md).
 
@@ -626,9 +626,9 @@ After changing Rust code locally, run `npm run engine:build`. You don't need to 
 
 The gallery pictures come from `npm run preview:frames` (the game's own engine and renderer, no emulator) and are saved to `docs/screenshots/` reduced to 256 colors, without losing the pixel art.
 
-## In the cloud (GitHub Actions)
+## In the cloud (GitHub Actions and EAS Workflows)
 
-You don't need a machine with Rust to work on this: everything is built and tested on GitHub Actions with two separate workflows.
+You don't need a machine with Rust to work on this: GitHub Actions builds and tests everything, and EAS Workflows publishes it.
 
 **1. Motor Rust** (`.github/workflows/engine.yml`): runs on every PR and every push to `main`. The rules for working with AI agents (Gemini, Claude) are in [`AGENTS.md`](AGENTS.md).
 
@@ -639,6 +639,6 @@ You don't need a machine with Rust to work on this: everything is built and test
 5. **On a PR** it only checks: if the PR's JS is out of date, it says so and leaves the compiled JS as an artifact, but it doesn't touch the branch.
 6. **On `main`**, if the JS (or `Cargo.lock`) changed, it pushes it in an automatic commit by `github-actions[bot]`.
 
-**2. EAS Update** (`.github/workflows/eas-update.yml`): waits for **Motor Rust** to finish successfully on `main` and only then publishes the OTA update with `eas update`, starting from the latest `main` (including the engine's automatic commit). If the tests or the verification fail, nothing is published. It can also be run by hand from the Actions tab.
+**2. Publish update** (`.eas/workflows/publish-update.yml`): runs on Expo's servers on every push to `main`, through the **Expo GitHub App**, and publishes the OTA update to the `main` branch of EAS Update. It needs no `EXPO_TOKEN` and no GitHub secret. When a merge changes the Rust engine, `main` has the old `reinosEngine.js` until **Motor Rust** passes and pushes the new one: `scripts/engine-is-fresh.mjs` compares the versions, so that first push is skipped and the engine's automatic commit is the one that publishes (if the tests fail, there is no such commit and nothing is published). A merge that doesn't change the engine version publishes right away, without waiting for **Motor Rust** on `main`: that's why the PR's check has to be green before merging. The runs are on expo.dev → the project → *Workflows*, and `eas workflow:run publish-update.yml` publishes by hand.
 
 So you can edit the Rust code in a PR (from any app), merge it, and the cloud takes care of building, testing and publishing.

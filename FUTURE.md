@@ -26,7 +26,7 @@ The GitHub repository is already renamed: **`fabianimv/open-realms`**.
 
 ### Why it waits
 
-The `slug` must match the EAS project that `projectId` points to. Changing only the slug in `app.json` makes `eas update` fail (and the **EAS Update** workflow with it). And the phone that has the app installed only receives OTA updates from the project it was built with. So the rename goes together with a new native build.
+The `slug` must match the EAS project that `projectId` points to. Changing only the slug in `app.json` makes `eas update` fail (and the **Publish update** workflow with it). And the phone that has the app installed only receives OTA updates from the project it was built with. So the rename goes together with a new native build.
 
 ### Steps
 
@@ -39,7 +39,7 @@ The `slug` must match the EAS project that `projectId` points to. Changing only 
    5. The old installed app stays on the old project and stops getting updates. Delete it once the new one works.
 3. **Display name:** `"name": "Open Realms"` is already in `app.json`. It's the name under the icon. It only changes with a new build.
 4. **Bundle id (optional):** `com.fabianimv.openrealms` looks nicer, but it is a *different app* for iOS: a new App Store Connect / TestFlight record, and the saved games (AsyncStorage) of the old app don't carry over. Players never see the bundle id. **Recommendation: keep `com.fabianimv.superplomerobros`** unless the game goes to the App Store under the new name. If it changes, the **save backup code** (Settings on the title screen → Share save code, then Restore from code in the new app) carries every saved game over.
-5. **CI:** the `EXPO_TOKEN` secret belongs to the account, not the project, so `.github/workflows/eas-update.yml` keeps working without changes.
+5. **CI:** `.eas/workflows/publish-update.yml` runs in the Expo project that this repository is connected to (expo.dev → the project → *GitHub*). A new project needs that connection again, and the old one has to be disconnected.
 
 If the native module gets renamed (see step 5 of part 2), do it in the same release as this build, so only one new install is needed.
 
